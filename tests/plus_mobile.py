@@ -166,6 +166,7 @@ with sync_playwright() as pw:
     expect(credits_page.get_by_text("2 crédits de préproduction ajoutés.")).to_be_visible()
     expect(credits_page.locator("[data-ad-remaining]")).to_have_text("9/10")
     expect(page.locator("#crHeaderCreditCount")).to_have_text("8")
+    credits_page.get_by_role("button", name="Retour").click()
     page.locator("#nav-analyse").click()
     analysis_click = """() => {
       document.getElementById('analyseList').innerHTML = '<div id="analyseLoading"></div>';
@@ -214,6 +215,8 @@ with sync_playwright() as pw:
     assert "redeem" in calls
     panel.get_by_role("button", name="Retour").click()
     expect(page.locator("#crV07Title")).to_have_text("Compte")
+    page.locator("#crV07Close").click()
+    alerts.get_by_role("button", name="Retour").click()
     page.locator("#crV07Close").click()
     expect(panel).to_be_hidden()
     page.locator("#nav-trajet").click()

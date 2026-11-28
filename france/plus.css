@@ -306,6 +306,9 @@ header .menu-btn { margin: 0; }
   color-scheme: dark;
 }
 .page.cr-money-page { min-height: calc(100dvh - 80px); padding: 0 16px 0; background: var(--money-bg); color: white; font-family: system-ui, sans-serif; }
+body:has(.cr-money-page.active) { padding-bottom: 0; background: #0e0e14; }
+body:has(.cr-money-page.active) .nav-bar { display: none; }
+.cr-money-inner { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 .cr-money-inner { max-width: 480px; min-height: calc(100dvh - 180px); margin: auto; padding-top: 16px; display: flex; flex-direction: column; }
 .cr-money-page h1 { margin: 0; font-size: 22px; line-height: 1.2; }
 .cr-money-page h2, .cr-money-page h4 { margin: 0 0 8px; font-size: 19px; }
