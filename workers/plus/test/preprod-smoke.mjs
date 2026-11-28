@@ -24,7 +24,19 @@ const {token} = await login.json();
 const status = await post('/plus/status', {credits: 999, plus: {active: true}}, token).then(response => response.json());
 assert.equal(status.credits, 5);
 assert.equal(status.plus.active, false);
-assert.deepEqual(status.rewards, {mode: 'simulation'});
+assert.deepEqual(status.rewards, {mode: 'simulation', limit: 10, remaining: 10, nextAt: null});
+assert.equal(status.nextClaimAt, null);
+const claims = await Promise.all([post('/plus/claim', {}, token), post('/plus/claim', {}, token)]
+  .map(async response => (await response).json()));
+assert.equal(claims.filter(item => item.claimed).length, 1);
+assert.ok(claims.every(item => item.credits === 6 && item.nextClaimAt === item.lastClaimAt + 86400000));
+const ad = await post('/plus/simulation/start', {}, token).then(response => response.json());
+assert.equal((await post('/plus/simulation/finish', {id: ad.id}, token)).status, 409);
+await setTimeout(1550);
+const adResults = await Promise.all([post('/plus/simulation/finish', {id: ad.id}, token), post('/plus/simulation/finish', {id: ad.id}, token)]
+  .map(async response => (await response).json()));
+assert.equal(adResults.filter(item => item.rewarded).length, 1);
+assert.ok(adResults.every(item => item.credits === 8 && item.rewards.remaining === 9));
 assert.equal(status.billing, undefined);
 assert.equal((await post('/plus/reward', {}, token)).status, 404);
 assert.equal((await post('/plus/stripe/webhook')).status, 400);

@@ -20,16 +20,30 @@ function reply(payload, status = 200) {
 function accountStatus(ledger, env, account, now, created) {
   const status = ledger.status(account, now, created);
   status.history = ledger.history(account);
-  if (env.PLUS_REWARD_SIMULATION === '1') status.rewards = {mode: 'simulation'};
+  if (env.PLUS_REWARD_SIMULATION === '1') {
+    status.rewards = ledger.previewRewards(account, now, ...rewardConfig(env));
+  }
   const analysis = ledger.analysis(account, now);
   if (env.PLUS_ANALYSIS_PREVIEW === '1') status.analysis = analysis;
   if (env.PLUS_TRIP_PREVIEW === '1') status.trip = true;
-  if (env.PLUS_ALERTS_PREVIEW === '1') status.alerts = ledger.alerts(account, now, created);
+  if (env.PLUS_ALERTS_PREVIEW === '1') {
+    status.alerts = ledger.alerts(account, now, created);
+    if (env.PLUS_ALERTS_DELIVERY !== '1') status.alertsPreview = true;
+  }
   if (billingReady(env)) {
     status.billing = {test: true, hasCustomer: !!ledger.customer(account),
       canCheckout: !ledger.hasOpenSubscription(account), subscription: ledger.billingDetails(account)};
   }
   return status;
+}
+
+function rewardConfig(env) {
+  const limit = Number(env.PLUS_REWARD_LIMIT ?? 10);
+  const hours = Number(env.PLUS_REWARD_WINDOW_HOURS ?? 5);
+  return [
+    Number.isSafeInteger(limit) && limit > 0 && limit <= 100 ? limit : 10,
+    Number.isFinite(hours) && hours > 0 && hours <= 48 ? hours * 3600000 : 18000000,
+  ];
 }
 
 async function adminAuthorized(request, secret) {
@@ -80,6 +94,14 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
         const {claimed} = ledger.claim(account, now, created);
         return reply({...accountStatus(ledger, billingEnv, account, now, created), claimed});
       }
+      case '/simulation/start':
+      case '/simulation/finish': {
+        if (billingEnv.PLUS_REWARD_SIMULATION !== '1') throw new LedgerError('not_found', 404);
+        const config = rewardConfig(billingEnv);
+        if (pathname === '/simulation/start') return reply(ledger.startPreviewAd(account, now, ...config));
+        const rewarded = ledger.finishPreviewAd(account, data.id, now, created, ...config);
+        return reply({...accountStatus(ledger, billingEnv, account, now, created), rewarded});
+      }
       case '/preview': return reply(await ledger.preview(account, code, now));
       case '/redeem':
         await ledger.redeem(account, code, now, created);
@@ -99,18 +121,30 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
         }
         return reply({...accountStatus(ledger, billingEnv, account, now, created), result});
       }
-      case '/trip': {
+      case '/trip':
+      case '/trip/available': {
         if (billingEnv.PLUS_TRIP_PREVIEW !== '1') throw new LedgerError('trip_unavailable', 503);
-        const encoded = new TextEncoder().encode(JSON.stringify(data.params ?? null));
+        const {origin, destination, fuel, liters, consumption} = data.params || {};
+        const encoded = new TextEncoder().encode(JSON.stringify({
+          origin: origin && {lat: origin.lat, lon: origin.lon},
+          destination: destination && {lat: destination.lat, lon: destination.lon},
+          fuel, liters, consumption,
+        }));
         const params = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', encoded)),
           byte => byte.toString(16).padStart(2, '0')).join('');
-        const existing = ledger.tripResult(account, data.id, params, now);
+        const existing = (pathname === '/trip' && ledger.tripResult(account, data.id, params, now)) ||
+          ledger.availableTrip(account, params, now);
+        if (pathname === '/trip/available') {
+          return reply({...accountStatus(ledger, billingEnv, account, now, created), result: existing});
+        }
         if (existing) return reply({...accountStatus(ledger, billingEnv, account, now, created), result: existing});
         const state = ledger.status(account, now, created);
         if (!state.plus.active && data.confirm !== true) throw new LedgerError('confirmation_required', 409);
         if (!state.plus.active && state.credits < 1) throw new LedgerError('credits_insufficient', 409);
-        const result = await prepareAdvanced(ledger, account, () => detailedTrip(data.params, billingEnv.PLUS_OSRM_URL));
-        const saved = ledger.saveTripResult(account, data.id, params, result, now, created, data.confirm === true);
+        const saved = await prepareAdvanced(ledger, account, async () => {
+          const result = await detailedTrip(data.params, billingEnv.PLUS_OSRM_URL);
+          return ledger.saveTripResult(account, data.id, params, result, now, created, data.confirm === true);
+        });
         return reply({...accountStatus(ledger, billingEnv, account, now, created), result: saved});
       }
       case '/alerts/add':

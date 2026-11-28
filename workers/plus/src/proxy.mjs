@@ -1,5 +1,6 @@
 const operationRoutes = new Set(['/trip', '/alerts/add', '/alerts/renew', '/alerts/remove']);
-const routes = new Set(['/status', '/claim', '/preview', '/redeem', '/issue', '/checkout', '/portal', '/stripe/webhook', '/analysis', ...operationRoutes]);
+const routes = new Set(['/status', '/claim', '/preview', '/redeem', '/issue', '/checkout', '/portal',
+  '/stripe/webhook', '/analysis', '/trip/available', '/simulation/start', '/simulation/finish', ...operationRoutes]);
 
 export async function forwardPlus(request, env, headers, authenticate, isAdmin) {
   const action = new URL(request.url).pathname.slice('/plus'.length);
@@ -44,13 +45,13 @@ export async function forwardPlus(request, env, headers, authenticate, isAdmin) 
       if (body?.plan !== 'month' && body?.plan !== 'year') return fail('plan_invalid', 400);
       payload.plan = body.plan;
     }
-    if (operationRoutes.has(action) || action === '/analysis') {
+    if (operationRoutes.has(action) || ['/analysis', '/trip/available', '/simulation/finish'].includes(action)) {
       const body = await request.json().catch(() => null);
-      if (operationRoutes.has(action)) {
+      if (operationRoutes.has(action) || action === '/simulation/finish') {
         if (typeof body?.id !== 'string' || body.id.length !== 36) return fail('operation_invalid', 400);
         payload.id = body.id;
       }
-      if (action === '/trip' || action === '/analysis') {
+      if (action === '/trip' || action === '/trip/available' || action === '/analysis') {
         payload.confirm = body?.confirm === true;
         const params = body?.params;
         if (!params || JSON.stringify(params).length > 512) return fail('advanced_input_invalid', 400);

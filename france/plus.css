@@ -296,3 +296,74 @@ header .menu-btn { margin: 0; }
   .cr-header-brand .h1 { font-size: 15px; }
   .cr-header-credits { padding-inline: 6px; }
 }
+
+.cr-money-page, .cr-credit-confirm {
+  --money-bg: #0e0e14;
+  --money-panel: #191922;
+  --money-accent: #ffad24;
+  --money-border: #353440;
+  --money-muted: #aaa8b8;
+  color-scheme: dark;
+}
+.page.cr-money-page { min-height: calc(100dvh - 80px); padding: 0 16px 0; background: var(--money-bg); color: white; font-family: system-ui, sans-serif; }
+.cr-money-inner { max-width: 480px; min-height: calc(100dvh - 180px); margin: auto; padding-top: 16px; display: flex; flex-direction: column; }
+.cr-money-page h1 { margin: 0; font-size: 22px; line-height: 1.2; }
+.cr-money-page h2, .cr-money-page h4 { margin: 0 0 8px; font-size: 19px; }
+.cr-money-row { display: flex; align-items: center; gap: 12px; }
+.cr-money-row > :first-child:not(button) { flex: 1; }
+.cr-money-page button, .cr-credit-confirm button { margin: 0; border-radius: 12px; font: inherit; font-weight: 650; }
+.cr-money-page button:focus-visible, .cr-credit-confirm button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+.cr-money-page .cr-money-back { width: 40px; min-height: 40px; padding: 8px; background: transparent; color: white; display: grid; place-items: center; }
+.cr-money-hero { padding: 28px 0; text-align: center; }
+.cr-money-hero > svg, .cr-money-hero h1 span, .cr-money-advantages svg { color: var(--money-accent); }
+.cr-money-hero strong { display: block; color: var(--money-accent); font-size: 44px; line-height: 1.2; }
+.cr-money-hero > span, .cr-money-hero p, .cr-money-page small { color: var(--money-muted); }
+.cr-money-plus-hero { padding: 16px 0; }
+.cr-money-hero p { margin: 8px 0; }
+.cr-money-panel, .cr-money-page .cr-plus-card { background: var(--money-panel); border: 1px solid var(--money-border); border-radius: 16px; padding: 16px; margin: 12px 0; }
+.cr-money-page .cr-money-ad-button { display: flex; align-items: center; gap: 12px; width: 100%; background: transparent; color: white; text-align: left; padding: 0; }
+.cr-money-ad-button > :nth-child(2) { flex: 1; min-width: 0; }
+.cr-money-ad-button > :last-child, .cr-money-page .cr-money-ad-button small { color: var(--money-accent); }
+.cr-money-circle { display: grid; place-items: center; width: 58px; height: 58px; margin: 0 auto 12px; border-radius: 50%; background: #362a19; color: var(--money-accent); }
+.cr-money-ad-button .cr-money-circle { flex: 0 0 48px; height: 48px; margin: 0; }
+.cr-money-panel hr { border: 0; border-top: 1px solid var(--money-border); margin: 14px 0; }
+.cr-money-bar { height: 5px; background: var(--money-border); border-radius: 9px; margin-top: 12px; overflow: hidden; }
+.cr-money-bar > div { height: 100%; background: var(--money-accent); border-radius: inherit; }
+.cr-money-ad [data-ad-clock] { display: block; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.cr-money-notice { color: var(--money-muted); font-size: 12px; text-align: center; line-height: 1.45; margin: 8px 0; }
+.cr-money-notice:empty { display: none; }
+.cr-money-bottom { margin-top: auto; padding-top: 28px; }
+.cr-money-page .cr-money-outline { width: 100%; color: var(--money-accent); background: transparent; border: 1px solid var(--money-accent); }
+.cr-money-page .cr-money-outline svg, .cr-money-page [data-plus-claim] svg, .cr-credit-cost svg { vertical-align: middle; }
+.cr-money-page [data-plus-claim], .cr-credit-confirm [value="use"], .cr-credit-confirm [value="credits"], .cr-ad-dialog [data-plus-start] { background: var(--money-accent); color: #17171e; }
+.cr-money-cooldown { padding: 14px; border-radius: 12px; text-align: center; background: var(--money-panel); }
+.cr-money-cooldown strong { display: block; color: var(--money-accent); font-size: 24px; margin-top: 5px; font-variant-numeric: tabular-nums; }
+.cr-money-advantages { margin: 0; padding: 8px 0; list-style: none; }
+.cr-money-advantages li { display: flex; align-items: center; gap: 10px; margin: 14px 0; }
+.cr-money-advantages svg { flex: none; }
+.cr-money-page .cr-plus { display: block; padding: 0; color: white; }
+.cr-money-page [data-plus-billing] { padding: 0; border: 0; background: transparent; }
+.cr-money-page .cr-plus-offers { gap: 12px; }
+.cr-money-page .cr-plus-offers article { display: block; padding: 16px; background: var(--money-panel); border: 1px solid var(--money-border); border-radius: 16px; }
+.cr-money-page .cr-plus-offers .cr-plus-annual { position: relative; border-color: var(--money-accent); background: #201b15; }
+.cr-money-page .cr-plus-offers .cr-plus-saving { position: absolute; top: 16px; right: 16px; background: transparent; padding: 0; color: var(--money-accent); font-size: 13px; }
+.cr-money-page .cr-plus-offers h4 { font-size: 19px; }
+.cr-money-page .cr-plus-price { font-size: 30px; }
+.cr-money-page .cr-plus-price span { font-size: 14px; color: var(--money-muted); }
+.cr-money-page .cr-plus-offers button { width: 100%; margin-top: 12px; min-height: 48px; border: 1px solid #494751; }
+.cr-money-page .cr-plus .cr-plus-annual button[data-plus-plan] { background: var(--money-accent); color: #17171e; border-color: transparent; }
+.cr-money-page .cr-plus h4 { color: white; }
+.cr-money-page [data-plus-history] { font-size: 12px; color: var(--money-muted); }
+.cr-money-page [data-plus-history] ul { margin-top: 6px; padding-left: 18px; }
+.cr-credit-confirm { width: min(390px, calc(100% - 32px)); padding: 24px; background: var(--money-panel); border-color: var(--money-border); border-radius: 20px; color: white; font-family: system-ui, sans-serif; }
+.cr-credit-confirm::backdrop { background: #000b; }
+.cr-credit-confirm form { text-align: center; }
+.cr-credit-confirm h2 { font-size: 22px; }
+.cr-credit-confirm p, .cr-credit-confirm small { color: var(--money-muted); }
+.cr-credit-cost { margin: 16px 0 4px; color: var(--money-accent); font-size: 20px; font-weight: 700; }
+.cr-credit-actions { display: grid; gap: 0; margin-top: 12px; }
+.cr-credit-actions button, .cr-ad-dialog button { width: 100%; min-height: 48px; }
+.cr-credit-actions [value="later"], .cr-ad-dialog [data-plus-skip] { background: transparent; color: var(--money-muted); border: 0; }
+.cr-ad-dialog > button { margin-top: 12px; }
+.cr-ad-dialog label { display: block; color: var(--money-muted); font-size: 12px; margin: 8px 0; }
+.cr-money-page [hidden], .cr-credit-confirm [hidden] { display: none !important; }

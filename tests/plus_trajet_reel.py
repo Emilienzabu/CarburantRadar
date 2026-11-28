@@ -71,8 +71,8 @@ with sync_playwright() as pw:
         expect(compare).to_be_visible()
         with page.expect_response(lambda response: response.url == ORIGIN + "/plus/trip", timeout=55000) as call:
             compare.click()
-            confirmation = page.get_by_role("dialog", name="Comparer les stations du trajet")
-            expect(confirmation.get_by_text("1 crédit nécessaire · 4 crédits restants")).to_be_visible()
+            confirmation = page.get_by_role("dialog", name="Comparer les stations")
+            expect(confirmation.get_by_text("Il te restera 4 crédits.")).to_be_visible()
             confirmation.get_by_role("button", name="Utiliser 1 crédit").click()
         response = call.value
         assert response.ok, response.text()

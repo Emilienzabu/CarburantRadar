@@ -12,8 +12,11 @@
   "vars": {
     "PLUS_BILLING_TEST": "1",
     "PLUS_REWARD_SIMULATION": "1",
+    "PLUS_REWARD_LIMIT": "10",
+    "PLUS_REWARD_WINDOW_HOURS": "5",
     "PLUS_ANALYSIS_PREVIEW": "1",
     "PLUS_TRIP_PREVIEW": "1",
+    "PLUS_ALERTS_PREVIEW": "1",
     "STRIPE_MONTHLY_PRICE": "price_1UgB34AG9FOoIq59oIUGRJMb",
     "STRIPE_YEARLY_PRICE": "price_1UgB6bAG9FOoIq59cxU8lRPu",
     "STRIPE_RETURN_URL": "https://carburant-plus-preprod.emilienzabukovec09.workers.dev/france/"

@@ -4,8 +4,7 @@
 
     const dialog = document.createElement('section');
     dialog.className = 'cr-plus';
-    dialog.hidden = true;
-    dialog.setAttribute('aria-labelledby', 'crV07Title');
+    dialog.setAttribute('aria-labelledby', 'crPlusTitle');
     dialog.innerHTML = `
       <div class="cr-plus-card">
         <p data-plus-status>Chargement de ton compte…</p>
@@ -41,12 +40,6 @@
           </article>
         </div>
       </section>
-      <section class="cr-plus-card" data-plus-credits hidden aria-labelledby="crPlusCreditsTitle">
-        <h3 id="crPlusCreditsTitle">Crédits disponibles</h3>
-        <p data-plus-balance></p>
-        <button type="button" data-plus-claim hidden>Réclamer mon crédit quotidien</button>
-        <p class="cr-plus-note" data-plus-daily-note></p>
-      </section>
       <section class="cr-plus-card" data-plus-alerts hidden aria-labelledby="crExtraAlertsTitle">
         <h3 id="crExtraAlertsTitle">Alertes supplémentaires</h3>
         <ul data-plus-alert-list></ul>
@@ -68,25 +61,10 @@
           <button type="submit" data-plus-add-alert></button>
         </form>
       </section>
-      <section class="cr-plus-card" data-plus-rewards hidden aria-labelledby="crPlusRewardTitle">
-        <h3 id="crPlusRewardTitle">Publicité récompensée · simulation</h3>
-        <p>Regarde une publicité de démonstration pour obtenir 2 crédits simulés.</p>
-        <label><input type="checkbox" data-plus-no-ad> Simuler une annonce indisponible</label>
-        <button type="button" data-plus-watch>Regarder une publicité</button>
-        <button type="button" data-plus-start hidden>Regarder</button>
-        <button type="button" data-plus-skip hidden>Refuser</button>
-        <p data-plus-reward-message role="status"></p>
-      </section>
-      <section class="cr-plus-card" data-plus-guide aria-labelledby="crCreditGuide">
-        <h3 id="crCreditGuide">Comment fonctionnent les crédits ?</h3>
-        <p class="cr-plus-note">Les crédits donnent accès à certaines fonctionnalités. Ils ne représentent pas de l’argent. Tu démarres avec 5 crédits et tu peux obtenir 1 crédit gratuit par jour à partir du lendemain.</p>
-        <details data-plus-history hidden><summary>Historique des crédits</summary><ul></ul></details>
       </section>`;
     const select = selector => dialog.querySelector(selector);
     const form = select('#crPlusCode').form;
     const code = select('#crPlusCode');
-    const claim = select('[data-plus-claim]');
-    const balance = select('[data-plus-balance]');
     const status = select('[data-plus-status]');
     const message = select('[data-plus-message]');
     const confirm = select('[data-plus-confirm]');
@@ -95,35 +73,133 @@
     const billing = select('[data-plus-billing]');
     const portal = select('[data-plus-portal]');
     const subscription = select('[data-plus-subscription]');
-    const creditsCard = select('[data-plus-credits]');
+    const alertSection = select('[data-plus-alerts]');
     const waiting = select('[data-plus-wait]');
     const plans = dialog.querySelectorAll('[data-plus-plan]');
-    const creditHistory = select('[data-plus-history]');
-    const rewards = select('[data-plus-rewards]');
-    const watch = select('[data-plus-watch]');
-    const startAd = select('[data-plus-start]');
-    const skipAd = select('[data-plus-skip]');
-    const rewardMessage = select('[data-plus-reward-message]');
-    const dailyNote = select('[data-plus-daily-note]');
     const headerCredits = document.getElementById('crHeaderCredits');
     const headerCount = document.getElementById('crHeaderCreditCount');
-    dialog.prepend(creditsCard, rewards, billing, select('[data-plus-guide]'));
+    const artwork = {
+      coins: '<ellipse cx="9" cy="6" rx="6" ry="3"/><path d="M3 6v8c0 2 3 3 6 3m-6-7c0 2 3 3 6 3"/><ellipse cx="16" cy="13" rx="5" ry="3"/><path d="M11 13v5c0 4 10 4 10 0v-5"/>',
+      gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13M12 8C2 8 6 0 12 8c6-8 10 0 0 0"/>',
+      play: '<circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/>',
+      crown: '<path d="m3 6 5 5 4-8 4 8 5-5-2 13H5z"/>',
+      check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+      route: '<circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 5h9a4 4 0 0 1 0 8H8a3 3 0 0 0 0 6h9"/>',
+      chart: '<path d="M3 3v18h18M7 16v-5m5 5V6m5 10V9"/>',
+    };
+    const icon = (name, size = 24) => artwork[name]
+      ? '<svg aria-hidden="true" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + artwork[name] + '</svg>'
+      : ic(name, size + 'px');
+    const makePage = (name, title, content) => {
+      const page = document.createElement('main');
+      page.id = 'page-' + name;
+      page.className = 'page cr-money-page';
+      page.innerHTML = '<div class="cr-money-inner"><div class="cr-money-row"><button type="button" class="cr-money-back" aria-label="Retour">' +
+        icon('back', 20) + '</button>' + title + '</div>' + content + '</div>';
+      document.querySelector('.nav-bar').after(page);
+      page.querySelector('.cr-money-back').addEventListener('click', goBack);
+      return page;
+    };
+    const creditPage = makePage('credits', '<h1>Mes crédits</h1>', `
+      <div class="cr-money-hero">${icon('coins', 48)}<strong data-credit-number>—</strong><span>Crédits disponibles</span></div>
+      <div data-credit-actions>
+        <button type="button" data-plus-claim hidden>${icon('gift')} Réclamer 1 crédit gratuitement</button>
+        <div class="cr-money-cooldown" hidden>Nouveau crédit gratuit dans<strong>24:00:00</strong></div>
+        <section class="cr-money-panel cr-money-ad" hidden>
+          <button class="cr-money-ad-button" type="button"><span class="cr-money-circle">${icon('play')}</span>
+            <span>Regarder une publicité<br><small>+2 crédits gratuits</small></span><span aria-hidden="true">›</span>
+          </button><hr>
+          <div class="cr-money-row"><small>Publicités disponibles</small><span data-ad-remaining></span></div>
+          <div class="cr-money-bar"><div></div></div><small data-ad-clock hidden></small>
+        </section>
+      </div>
+      <p class="cr-money-notice">Les crédits donnent accès aux fonctionnalités avancées. Ils ne sont pas de l’argent.</p>
+      <details data-plus-history hidden><summary>Historique des crédits</summary><ul></ul></details>
+      <p class="cr-money-notice" data-credit-message role="status"></p>
+      <div class="cr-money-bottom"><button type="button" class="cr-money-outline" data-credit-plus>${icon('crown')} Passer à CarburantRadar Plus ›</button></div>`);
+    const plusPage = makePage('plus', '', `
+      <div class="cr-money-hero cr-money-plus-hero">${icon('crown', 48)}
+        <h1 id="crPlusTitle">CarburantRadar <span>Plus</span></h1><p>Profite pleinement de CarburantRadar.</p>
+      </div><ul class="cr-money-advantages"></ul>`);
+    const alertsPage = makePage('alertes-plus', '<h1>Alertes supplémentaires</h1>',
+      '<p class="cr-money-notice" data-alert-message role="status"></p><p class="cr-money-notice" data-alert-preview hidden>En préproduction, tu peux configurer les alertes. Les notifications de test sont désactivées.</p>');
+    alertSection.querySelector('h3').textContent = 'Configurer une alerte';
+    const creditsMessage = creditPage.querySelector('[data-credit-message]');
+    const alertsMessage = alertsPage.querySelector('[data-alert-message]');
+    const creditActions = creditPage.querySelector('[data-credit-actions]');
+    const creditNumber = creditPage.querySelector('[data-credit-number]');
+    const claim = creditPage.querySelector('[data-plus-claim]');
+    const countdown = creditPage.querySelector('.cr-money-cooldown');
+    const rewards = creditPage.querySelector('.cr-money-ad');
+    const watch = rewards.querySelector('button');
+    const creditHistory = creditPage.querySelector('[data-plus-history]');
+    const adRemaining = rewards.querySelector('[data-ad-remaining]');
+    const adClock = rewards.querySelector('[data-ad-clock]');
+    const adBar = rewards.querySelector('.cr-money-bar > div');
+    const adDialog = document.createElement('dialog');
+    adDialog.className = 'cr-credit-confirm cr-ad-dialog';
+    adDialog.setAttribute('aria-labelledby', 'crAdTitle');
+    adDialog.innerHTML = '<h2 id="crAdTitle">Publicité de démonstration</h2><p>Termine la simulation pour obtenir 2 crédits de préproduction.</p>' +
+      '<label><input type="checkbox" data-plus-no-ad> Simuler une annonce indisponible</label>' +
+      '<p data-plus-reward-message role="status"></p><button type="button" data-plus-start>Simuler la récompense</button>' +
+      '<button type="button" data-plus-skip>Plus tard</button>';
+    document.body.append(adDialog);
+    const adUnavailable = adDialog.querySelector('[data-plus-no-ad]');
+    const startAd = adDialog.querySelector('[data-plus-start]');
+    const skipAd = adDialog.querySelector('[data-plus-skip]');
+    const rewardMessage = adDialog.querySelector('[data-plus-reward-message]');
+    const advantages = plusPage.querySelector('.cr-money-advantages');
+    billing.querySelector('h3').remove();
+    billing.querySelector('.cr-plus-note').remove();
+    billing.querySelector('[data-plus-plan=month]').textContent = 'Choisir l’offre mensuelle';
+    billing.querySelector('[data-plus-plan=year]').textContent = 'Choisir l’offre annuelle';
+    billing.insertAdjacentHTML('beforeend', '<p class="cr-money-notice">Offres Stripe de test. Renouvellement automatique. Résiliable à tout moment, avec accès jusqu’à la fin de la période payée.</p>');
+    plusPage.querySelector('.cr-money-inner').append(dialog);
+    dialog.prepend(billing);
+    alertsPage.querySelector('.cr-money-inner').append(alertSection);
+    const creditLogin = login.cloneNode(true);
+    creditActions.prepend(creditLogin);
+    const alertsLogin = login.cloneNode(true);
+    alertsPage.querySelector('.cr-money-inner').append(alertsLogin);
     headerCredits.hidden = false;
-    headerCredits.addEventListener('click', () => openMenu('plus'));
+    headerCredits.addEventListener('click', () => openMoney('credits'));
+    creditPage.querySelector('[data-credit-plus]').addEventListener('click', () => openMoney('plus'));
+    const moneyPages = ['credits', 'plus', 'alertes-plus'];
+    let returnStack = [];
+    function openMoney(name, menu) {
+      const current = pageActuelle();
+      if (current === name && !menu) return;
+      if (!moneyPages.includes(current)) returnStack = [];
+      if (current !== name || menu) returnStack.push({page: current, menu});
+      closeMenu();
+      showPage(name);
+      document.querySelector('#page-' + name + ' .cr-money-back').focus({preventScroll: true});
+    }
+    function goBack() {
+      const previous = returnStack.pop() || {page: 'radar'};
+      showPage(previous.page);
+      if (previous.menu) openMenu(previous.menu);
+    }
+    function currentMessage(text) {
+      const page = pageActuelle();
+      const target = page === 'credits' ? creditsMessage : page === 'alertes-plus' ? alertsMessage : message;
+      target.textContent = text;
+    }
 
     const creditDialog = document.createElement('dialog');
     creditDialog.className = 'cr-credit-confirm';
     creditDialog.setAttribute('aria-labelledby', 'crCreditConfirmTitle');
-    creditDialog.setAttribute('aria-describedby', 'crCreditConfirmDetail crCreditConfirmMoney');
+    creditDialog.setAttribute('aria-describedby', 'crCreditConfirmDetail');
     creditDialog.innerHTML = `
       <form method="dialog">
+        <div class="cr-money-circle" data-credit-icon></div>
         <h2 id="crCreditConfirmTitle"></h2>
         <p id="crCreditConfirmDetail"></p>
-        <p class="cr-credit-summary" data-credit-summary></p>
-        <p id="crCreditConfirmMoney">Aucun paiement réel n’est effectué.</p>
+        <div class="cr-credit-cost">${icon('coins')} <span></span></div>
+        <small data-credit-summary></small>
         <div class="cr-credit-actions">
-          <button type="submit" value="later" autofocus>Plus tard</button>
           <button type="submit" value="use"></button>
+          <button type="submit" value="later" autofocus>Plus tard</button>
         </div>
       </form>`;
     document.body.append(creditDialog);
@@ -132,38 +208,38 @@
       const answer = creditAnswer;
       creditAnswer = undefined;
       answer?.(creditDialog.returnValue === 'use');
+      if (creditDialog.returnValue === 'credits') openMoney('credits');
     });
-    function askCredit(state, count, title, detail) {
+    function askCredit(state, count, title, detail, feature) {
       if (state.plus.active || count === 0) return Promise.resolve(true);
       if (creditAnswer) return Promise.resolve(false);
       const remaining = state.credits - count;
       creditDialog.querySelector('h2').textContent = title;
       creditDialog.querySelector('#crCreditConfirmDetail').textContent = detail;
+      creditDialog.querySelector('[data-credit-icon]').innerHTML = icon(feature);
+      creditDialog.querySelector('.cr-credit-cost span').textContent = count + (count === 1 ? ' crédit' : ' crédits');
       creditDialog.querySelector('[data-credit-summary]').textContent = remaining < 0
-        ? count + (count === 1 ? ' crédit nécessaire' : ' crédits nécessaires') + ' · Solde : ' + state.credits
-        : count + (count === 1 ? ' crédit nécessaire' : ' crédits nécessaires') + ' · ' +
-          remaining + (remaining === 1 ? ' crédit restant' : ' crédits restants');
-      const use = creditDialog.querySelector('[value="use"]');
-      use.textContent = 'Utiliser ' + count + (count === 1 ? ' crédit' : ' crédits');
-      use.disabled = remaining < 0;
+        ? 'Tu peux obtenir des crédits gratuitement.'
+        : 'Il te restera ' + remaining + (remaining <= 1 ? ' crédit.' : ' crédits.');
+      const use = creditDialog.querySelector('.cr-credit-actions button');
+      use.textContent = remaining < 0 ? 'Obtenir des crédits gratuits' : 'Utiliser ' + count + (count === 1 ? ' crédit' : ' crédits');
+      use.value = remaining < 0 ? 'credits' : 'use';
       creditDialog.returnValue = '';
       creditDialog.showModal();
       return new Promise(resolve => { creditAnswer = resolve; });
     }
     let stopAd;
     let rewardRun = 0;
-    const creditReasons = {daily: 'Crédit du jour', reward: 'Publicité', analysis: 'Analyse détaillée',
+    const creditReasons = {daily: 'Crédit gratuit', reward: 'Publicité', preview_reward: 'Publicité simulée', analysis: 'Analyse détaillée',
       trip: 'Comparaison de trajet', alert: 'Alerte supplémentaire'};
-    const alertSection = select('[data-plus-alerts]');
-    const alertForm = select('[data-plus-alert-form]');
+    const alertForm = alertSection.querySelector('[data-plus-alert-form]');
     const alertPlace = alertForm.elements.place;
-    const alertList = select('[data-plus-alert-list]');
-    const addAlert = select('[data-plus-add-alert]');
+    const alertList = alertSection.querySelector('[data-plus-alert-list]');
+    const addAlert = alertSection.querySelector('[data-plus-add-alert]');
     let alertPlaces = [];
     let alertRetry;
     let tripComparison;
     let analysisState;
-    let pendingPeriod;
     let panelRun = 0;
     const back = new URL(location.href);
     let billingReturn = back.searchParams.get('plus');
@@ -179,6 +255,7 @@
       checkout_other_plan_pending: 'Un autre paiement de test est déjà en cours. Tu peux reprendre la même offre.',
       credits_insufficient: 'Ton solde de crédits est insuffisant.',
       confirmation_required: 'Ton accès a changé. Relance l’action pour vérifier les crédits nécessaires.',
+      reward_limit: 'La limite des publicités est atteinte.',
       analysis_unavailable: 'L’analyse détaillée est indisponible pour le moment.',
       extra_alert_invalid: 'Choisis un repère valide et un appareil compatible avec les notifications.',
       extra_alert_limit: 'Ton compte a atteint la limite d’alertes supplémentaires.',
@@ -192,7 +269,7 @@
     let checked = '';
 
     function showState(data) {
-      const {credits, canClaimToday, plus} = data;
+      const {credits, plus} = data;
       const subscriptionInfo = data.billing?.subscription;
       status.textContent = plus.lifetime ? 'Ton accès Plus est actif à vie.'
         : plus.active ? 'Ton accès Plus est actif jusqu’au ' + date(plus.until) + '.'
@@ -208,12 +285,8 @@
           (subscriptionInfo.status === 'active' && paid && subscriptionInfo.periodEnd ? ' · ' + next + date(subscriptionInfo.periodEnd)
             : ' · Paiement en attente');
       }
-      balance.textContent = credits + (credits === 1 ? ' crédit disponible' : ' crédits disponibles');
-      creditsCard.hidden = false;
-      claim.hidden = false;
-      claim.disabled = !canClaimToday;
-      dailyNote.textContent = canClaimToday ? '1 crédit gratuit à réclamer aujourd’hui.'
-        : 'Crédit quotidien indisponible jusqu’à demain (heure de Paris).';
+      creditNumber.textContent = String(credits);
+      renderClocks();
       creditHistory.hidden = !data.history?.length;
       creditHistory.querySelector('ul').replaceChildren(...(data.history || []).map(entry => {
         const row = document.createElement('li');
@@ -221,15 +294,29 @@
           ' · ' + (creditReasons[entry.reason] || 'Crédits') + ' · ' + date(entry.time);
         return row;
       }));
-      rewards.hidden = data.rewards?.mode !== 'simulation';
       billing.hidden = data.billing?.test !== true || plus.active || !data.billing?.canCheckout || !waiting.hidden;
       portal.hidden = data.billing?.test !== true || !data.billing.hasCustomer;
       analysisState = data.analysis ? {token: getToken(), expires: data.analysis.expires,
         plusUntil: plus.until, lifetime: plus.lifetime} : null;
-      unlock.hidden = !pendingPeriod || !analysisState;
-      unlock.textContent = hasDetailedAnalysis() ? 'Afficher l’analyse détaillée' : 'Accéder à l’analyse détaillée · 1 crédit';
       alertSection.hidden = !Array.isArray(data.alerts);
+      alertsPage.querySelector('[data-alert-preview]').hidden = !data.alertsPreview;
       if (!alertSection.hidden) renderAlerts(data.alerts, plus.active);
+      if (data.analysis || data.trip || data.alerts) {
+        const lines = [
+          data.analysis && 'Analyses détaillées illimitées',
+          data.trip && 'Comparaisons de trajets illimitées',
+          Array.isArray(data.alerts) && 'Alertes supplémentaires',
+          'Aucun crédit nécessaire pour les avantages Plus',
+        ].filter(Boolean);
+        if (advantages.textContent !== lines.join('')) {
+          advantages.replaceChildren(...lines.map(line => {
+            const item = document.createElement('li');
+            item.innerHTML = icon('check');
+            item.append(line);
+            return item;
+          }));
+        }
+      }
     }
 
     function date(timestamp) {
@@ -238,6 +325,7 @@
 
     let observedToken;
     let accountState;
+    let accountClock = {server: 0, local: 0};
     let balanceRevision = 0;
     let headerRefresh;
     function showHeader(credits) {
@@ -245,6 +333,37 @@
       headerCredits.setAttribute('aria-label', Number.isSafeInteger(credits)
         ? 'Crédits disponibles : ' + credits : 'Ouvrir les crédits');
     }
+    function clockText(ms) {
+      const seconds = Math.max(0, Math.ceil(ms / 1000));
+      return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+        .map(value => String(value).padStart(2, '0')).join(':');
+    }
+    function renderClocks() {
+      const state = accountState;
+      if (!state) return;
+      const now = accountClock.server + (performance.now() - accountClock.local);
+      const waiting = Number.isFinite(state.nextClaimAt) && state.nextClaimAt > now;
+      claim.hidden = waiting;
+      claim.disabled = busy;
+      countdown.hidden = !waiting;
+      if (waiting) countdown.querySelector('strong').textContent = clockText(state.nextClaimAt - now);
+      const ad = state.rewards;
+      rewards.hidden = ad?.mode !== 'simulation';
+      if (rewards.hidden) return;
+      adRemaining.textContent = ad.remaining + '/' + ad.limit;
+      adBar.style.width = (100 * ad.remaining / ad.limit) + '%';
+      watch.disabled = ad.remaining === 0 || adDialog.open;
+      adClock.hidden = ad.remaining !== 0;
+      if (!adClock.hidden) {
+        adClock.textContent = 'Nouvelle publicité dans ' + clockText(ad.nextAt - now);
+        if (ad.nextAt <= now && Date.now() >= nextAdCheck) {
+          nextAdCheck = Date.now() + 5000;
+          refreshHeader(true);
+        }
+      }
+    }
+    let nextAdCheck = 0;
+    setInterval(() => { if (pageActuelle() === 'credits') renderClocks(); }, 1000);
     async function requestPlus(action, token, data = {}, timeout = 10000) {
       const revision = balanceRevision;
       const response = await fetch(PROXY + '/plus/' + action, {
@@ -256,11 +375,15 @@
       const payload = await response.json();
       if (!response.ok) throw Object.assign(new Error(payload.error), {status: response.status});
       if (token === getToken() && Number.isSafeInteger(payload.credits) && payload.plus) {
-        if (action !== 'status') balanceRevision++;
-        if (action !== 'status' || revision === balanceRevision) {
+        const inquiry = action === 'status' || action === 'trip/available';
+        if (!inquiry) balanceRevision++;
+        if (!inquiry || revision === balanceRevision) {
           accountState = payload;
+          accountClock = {server: payload.serverTime ?? Date.now(), local: performance.now()};
           showHeader(payload.credits);
-        } else if (accountState) return accountState;
+          creditNumber.textContent = String(payload.credits);
+          if (pageActuelle() === 'credits') renderClocks();
+        } else if (accountState) return {...accountState, result: payload.result};
       }
       return payload;
     }
@@ -272,6 +395,10 @@
         accountState = undefined;
         balanceRevision++;
         showHeader();
+        creditNumber.textContent = '—';
+        claim.hidden = true;
+        countdown.hidden = true;
+        rewards.hidden = true;
         if (creditDialog.open) creditDialog.close('later');
       }
       if (!token || !force || headerRefresh?.token === token) return;
@@ -297,15 +424,15 @@
       busy = true;
       const run = panelRun;
       dialog.setAttribute('aria-busy', 'true');
-      message.textContent = '';
+      currentMessage('');
       try {
         const payload = await requestPlus(action, token, data, action === 'analysis' ? 35000 : 10000);
-        if (token !== getToken() || dialog.hidden || run !== panelRun) return null;
+        if (token !== getToken() || run !== panelRun) return null;
         return payload;
       } catch (error) {
-        if (token === getToken() && !dialog.hidden && run === panelRun) {
+        if (token === getToken() && run === panelRun) {
           if (error.status === 401) login.hidden = false;
-          message.textContent = errors[error.message] || 'Le service Plus est indisponible. Réessaie dans un instant.';
+          currentMessage(errors[error.message] || 'Le service Plus est indisponible. Réessaie dans un instant.');
           if (action === 'status') status.textContent = 'Solde indisponible.';
           if (action === 'checkout' && ['plus_already_active', 'stripe_subscription_pending'].includes(error.message)) {
             void refreshStatus('retour');
@@ -314,6 +441,7 @@
         return null;
       } finally {
         busy = false;
+        if (pageActuelle() === 'credits') renderClocks();
         dialog.removeAttribute('aria-busy');
       }
     }
@@ -331,52 +459,75 @@
       clearPreview();
       if (!form.hidden) code.focus();
     });
-    watch.addEventListener('click', async () => {
-      const run = ++rewardRun;
-      const token = getToken();
-      const current = () => run === rewardRun && !dialog.hidden && getToken() === token;
-      const rewardAvailable = !select('[data-plus-no-ad]').checked;
-      watch.disabled = true;
-      rewardMessage.textContent = 'Préparation de la publicité de démonstration…';
-      function finish(reason) {
-        if (!current()) return;
-        watch.disabled = false;
-        startAd.hidden = skipAd.hidden = true;
-        rewardMessage.textContent = reason === 'complete' ? '2 crédits simulés obtenus.'
-          : reason === 'closed' ? 'Publicité passée. Aucun crédit simulé.'
-          : 'Aucune publicité disponible pour le moment.';
-      }
-      try {
-        const {watchRewarded, simulatedTag} = await import('./plus-rewarded.mjs');
-        if (!current()) return;
-        stopAd = watchRewarded(simulatedTag(rewardAvailable), '/simulation/rewarded', {
-          ready(play) {
-            if (!current()) return stopAd?.();
-            startAd.hidden = skipAd.hidden = false;
-            skipAd.textContent = 'Refuser';
-            rewardMessage.textContent = 'Publicité prête. Récompense simulée de 2 crédits.';
-            startAd.onclick = () => {
-              startAd.hidden = true;
-              skipAd.textContent = 'Fermer la publicité';
-              rewardMessage.textContent = 'Publicité de démonstration en cours…';
-              play();
-            };
-            skipAd.onclick = () => stopAd();
-          },
-          granted() {
-            if (current()) rewardMessage.textContent = 'Récompense simulée confirmée.';
-          },
-          end: finish,
-        });
-      } catch { finish('unavailable'); }
+    watch.addEventListener('click', () => {
+      if (adDialog.open) return;
+      rewardMessage.textContent = '';
+      startAd.hidden = skipAd.hidden = false;
+      startAd.disabled = false;
+      skipAd.textContent = 'Plus tard';
+      adUnavailable.checked = false;
+      adDialog.showModal();
+      renderClocks();
     });
-    function resetReward() {
+    skipAd.addEventListener('click', () => adDialog.close());
+    adDialog.addEventListener('close', () => {
       rewardRun++;
       stopAd?.();
       stopAd = undefined;
-      watch.disabled = false;
-      startAd.hidden = skipAd.hidden = true;
-      rewardMessage.textContent = '';
+      if (pageActuelle() === 'credits') renderClocks();
+    });
+    startAd.addEventListener('click', async () => {
+      if (startAd.disabled) return;
+      const run = ++rewardRun;
+      const token = getToken();
+      const current = () => run === rewardRun && adDialog.open && getToken() === token;
+      const available = !adUnavailable.checked;
+      startAd.disabled = true;
+      skipAd.textContent = 'Fermer la publicité';
+      rewardMessage.textContent = 'Préparation de la publicité de démonstration…';
+      try {
+        const {watchRewarded, simulatedTag} = await import('./plus-rewarded.mjs');
+        const session = available ? await requestPlus('simulation/start', token) : null;
+        if (!current()) return;
+        stopAd = watchRewarded(simulatedTag(available), '/simulation/rewarded', {
+          ready(play) {
+            if (!current()) return stopAd?.();
+            rewardMessage.textContent = 'Publicité de démonstration en cours…';
+            play();
+          },
+          granted() {},
+          async end(reason) {
+            if (!current()) return;
+            if (reason !== 'complete') {
+              rewardMessage.textContent = 'Aucune publicité disponible pour le moment.';
+              startAd.disabled = false;
+              return;
+            }
+            skipAd.disabled = true;
+            try {
+              const data = await requestPlus('simulation/finish', token, {id: session.id});
+              if (current()) {
+                showState(data);
+                currentMessage('2 crédits de préproduction ajoutés.');
+              }
+            } catch (error) {
+              if (current()) currentMessage(errors[error.message] || 'Récompense indisponible.');
+              refreshHeader(true);
+            } finally {
+              skipAd.disabled = false;
+              if (current()) adDialog.close();
+            }
+          },
+        });
+      } catch (error) {
+        if (!current()) return;
+        rewardMessage.textContent = errors[error.message] || 'Aucune publicité disponible pour le moment.';
+        startAd.disabled = false;
+        refreshHeader(true);
+      }
+    });
+    function resetReward() {
+      if (adDialog.open) adDialog.close();
     }
     async function openBilling(action, fields, host) {
       const session = await act(action, fields);
@@ -388,19 +539,17 @@
     plans.forEach(button => button.addEventListener('click', () =>
       openBilling('checkout', {plan: button.dataset.plusPlan}, 'checkout.stripe.com')));
     portal.addEventListener('click', () => openBilling('portal', {}, 'billing.stripe.com'));
-    login.addEventListener('click', () => {
-      openMenu('compte');
-    });
+    [login, creditLogin, alertsLogin].forEach(button => button.addEventListener('click', () => openMenu('compte')));
     claim.addEventListener('click', async () => {
       if (busy) return;
       claim.disabled = true;
       const data = await act('claim');
       if (!data) {
-        claim.disabled = accountState?.canClaimToday !== true;
+        renderClocks();
         return;
       }
       showState(data);
-      message.textContent = data.claimed ? 'Ton crédit du jour a été ajouté.' : 'Ton crédit du jour a déjà été réclamé.';
+      currentMessage(data.claimed ? '1 crédit gratuit ajouté.' : '');
     });
     form.addEventListener('submit', async event => {
       event.preventDefault();
@@ -436,7 +585,7 @@
       }
       const run = panelRun;
       const payment = returned === 'retour';
-      const isCurrent = () => !dialog.hidden && run === panelRun && token === getToken();
+      const isCurrent = () => run === panelRun && token === getToken();
       if (payment) {
         waiting.hidden = false;
         billing.hidden = true;
@@ -477,40 +626,50 @@
       void task.finally(() => { if (statusRefresh === task) statusRefresh = null; });
       return task;
     }
-    function openPanel() {
+    function openPanel(page) {
       panelRun++;
+      statusRefresh = null;
       form.hidden = true;
       code.value = '';
       toggle.setAttribute('aria-expanded', 'false');
       clearPreview();
-      creditsCard.hidden = true;
-      claim.hidden = true;
+      [login, creditLogin, alertsLogin].forEach(button => { button.hidden = !!getToken(); });
+      if (!getToken()) {
+        claim.hidden = true;
+        countdown.hidden = true;
+        rewards.hidden = true;
+      }
       creditHistory.hidden = true;
-      rewards.hidden = true;
-      unlock.hidden = true;
       alertSection.hidden = true;
-      login.hidden = true;
       billing.hidden = true;
       portal.hidden = true;
       subscription.hidden = true;
       waiting.hidden = true;
       status.textContent = 'Chargement de ton compte…';
-      const returned = billingReturn;
-      if (getToken()) billingReturn = null;
-      void refreshStatus(returned || (pendingPeriod ? undefined : 'gestion'));
+      currentMessage('');
+      if (accountState && getToken()) showState(accountState);
+      const returned = page === 'plus' ? billingReturn : null;
+      if (page === 'plus' && getToken()) billingReturn = null;
+      void refreshStatus(returned || (page === 'plus' ? 'gestion' : undefined));
     }
     function closePanel() {
       panelRun++;
       statusRefresh = null;
       resetReward();
-      if (pendingPeriod?.req === analyseReqId) showAnalysisError('Sélectionne une période pour afficher le graphique.');
-      pendingPeriod = undefined;
+      if (creditDialog.open) creditDialog.close('later');
     }
-    window.crRegisterPlus(dialog, openPanel, closePanel);
+    window.crRegisterPlus(openMoney);
+    window.addEventListener('cr-page-shown', event => {
+      closePanel();
+      if (moneyPages.includes(event.detail)) openPanel(event.detail);
+    });
+    window.addEventListener('cr-account-updated', () => {
+      if (moneyPages.includes(pageActuelle()) && accountState === undefined) openPanel(pageActuelle());
+    });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden || busy) return;
-      if (dialog.hidden) refreshHeader(true);
-      else void refreshStatus('gestion');
+      if (moneyPages.includes(pageActuelle())) void refreshStatus(pageActuelle() === 'plus' ? 'gestion' : undefined);
+      else refreshHeader(true);
     });
     function renderAlerts(alerts, hasPlus) {
       alertList.replaceChildren();
@@ -528,7 +687,7 @@
           button.addEventListener('click', async () => {
             const before = accountState;
             if (action === 'renew' && (!before || !await askCredit(before, 2, 'Renouveler l’alerte',
-              'Reçois les alertes de prix pour « ' + item.name + ' » pendant 7 jours.'))) return;
+              'Reçois les alertes de prix pour « ' + item.name + ' » pendant 7 jours.', 'bell'))) return;
             if (!button.isConnected) return;
             const state = await act('alerts/' + action, {id: item.id, confirm: action === 'renew' && !before?.plus.active});
             if (state) showState(state);
@@ -561,8 +720,8 @@
       try {
         const before = accountState;
         if (!before || !await askCredit(before, 2, 'Activer une alerte supplémentaire',
-          'Reçois les alertes de prix pour « ' + place.name + ' » pendant 7 jours.')) return;
-        if (token !== getToken() || dialog.hidden) return;
+          'Reçois les alertes de prix pour « ' + place.name + ' » pendant 7 jours.', 'bell')) return;
+        if (token !== getToken() || pageActuelle() !== 'alertes-plus') return;
         if (!('Notification' in window) || !navigator.serviceWorker || !('PushManager' in window)) {
           throw new Error('Cet appareil ne prend pas en charge les notifications.');
         }
@@ -573,7 +732,7 @@
         if (!subscription) subscription = await registration.pushManager.subscribe({
           userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
         });
-        if (token !== getToken() || dialog.hidden) return;
+        if (token !== getToken() || pageActuelle() !== 'alertes-plus') return;
         const settings = {name: place.name, lat: place.lat, lon: place.lon, sub: subscription.toJSON(),
           carburant: values.get('carburant'), rayon: Number(values.get('rayon')), seuil: Number(values.get('seuil'))};
         const fingerprint = JSON.stringify(settings);
@@ -584,9 +743,9 @@
         if (!state) return;
         alertRetry = undefined;
         showState(state);
-        message.textContent = 'Alerte supplémentaire activée.';
+        currentMessage('Alerte supplémentaire activée.');
       } catch (error) {
-        if (!dialog.hidden && token === getToken()) message.textContent = error.message || 'Impossible d’activer l’alerte.';
+        if (pageActuelle() === 'alertes-plus' && token === getToken()) currentMessage(error.message || 'Impossible d’activer l’alerte.');
       } finally {
         preparingAlert = false;
         addAlert.disabled = !alertPlaces.length;
@@ -791,9 +950,17 @@
       const comparison = tripComparison;
       if (comparison.result) return showTripResult(alternatives, comparison.result);
       alternatives.hidden = true;
-      requestPlus('status', token).then(state => {
+      const vehicle = radarVehicleConfig();
+      const {origin, destination, fuel} = trip;
+      comparison.params ||= vehicle && {origin: {lat: origin.lat, lon: origin.lon},
+        destination: {lat: destination.lat, lon: destination.lon}, fuel, ...vehicle};
+      (comparison.params ? requestPlus('trip/available', token, {params: comparison.params}) : requestPlus('status', token)).then(state => {
         if (!alternatives.isConnected || comparison.run !== crTripRun || token !== getToken()) return;
         if (comparison.result) return showTripResult(alternatives, comparison.result);
+        if (state.result) {
+          comparison.result = state.result;
+          return showTripResult(alternatives, state.result);
+        }
         if (!state.trip) {
           alternatives.hidden = false;
           return;
@@ -810,15 +977,11 @@
           button.disabled = true;
           try {
             const before = accountState || state;
-            const allowed = await askCredit(before, 1, 'Comparer les stations du trajet',
-              'Compare le prix au litre, les détours et le coût total des stations vérifiées sur ton trajet.');
+            const allowed = await askCredit(before, 1, 'Comparer les stations',
+              'Trouve la station la plus économique, détour compris.', 'route');
             if (!allowed || token !== getToken() || comparison.run !== crTripRun || !button.isConnected) return;
             button.textContent = 'Comparaison en cours…';
-            const vehicle = radarVehicleConfig();
-            if (!vehicle) throw new Error('vehicle');
-            const {origin, destination, fuel} = trip;
-            comparison.params ||= {origin: {lat: origin.lat, lon: origin.lon},
-              destination: {lat: destination.lat, lon: destination.lon}, fuel, ...vehicle};
+            if (!comparison.params) throw new Error('vehicle');
             const result = await requestPlus('trip', token, {id: comparison.id, confirm: !before.plus.active,
               params: comparison.params}, 42000);
             if (token !== getToken() || comparison.run !== crTripRun) return;
@@ -844,11 +1007,6 @@
         });
       }).catch(() => { alternatives.hidden = false; });
     };
-    const unlock = document.createElement('button');
-    unlock.type = 'button';
-    unlock.textContent = 'Accéder à l’analyse détaillée · 1 crédit';
-    unlock.hidden = true;
-    dailyNote.after(unlock);
     function hasDetailedAnalysis() {
       return analysisState?.token === getToken() &&
         (analysisState.lifetime || analysisState.expires > Date.now() || analysisState.plusUntil > Date.now());
@@ -873,17 +1031,17 @@
           if (!current()) return;
           if (!state.analysis) return original(...args);
           showState(state);
-          if (hasDetailedAnalysis()) {
-            const data = await requestPlus('analysis', token, {params}, 35000);
-            if (current()) {
-              showState(data);
-              showAnalysis(data.result, params);
-            }
+          const needsCredit = !hasDetailedAnalysis();
+          if (!await askCredit(state, needsCredit ? 1 : 0, 'Analyse détaillée',
+            'Accède aux historiques détaillés pendant 24 h.', 'chart') || !current()) {
+            if (current()) showAnalysisError('Sélectionne une période pour afficher le graphique.');
             return;
           }
-          pendingPeriod = {params, token, req};
-          if (dialog.hidden) openMenu('plus');
-          else showState(state);
+          const data = await requestPlus('analysis', token, {params, confirm: needsCredit}, 35000);
+          if (current()) {
+            showState(data);
+            showAnalysis(data.result, params);
+          }
         } catch (error) {
           if (!current()) return;
           if (analysisState?.token !== token) return original(...args);
@@ -900,27 +1058,10 @@
       return protectAnalysis(analyzeStation, arguments, {center: {lat: station.lat, lon: station.lon}, radius: 5,
         period, fuel, stationId: String(station.id)}, req);
     };
-    unlock.addEventListener('click', async () => {
-      const pending = pendingPeriod;
-      if (!pending || pending.token !== getToken() || !accountState || busy) return;
-      const needsCredit = !hasDetailedAnalysis();
-      const allowed = await askCredit(accountState, needsCredit ? 1 : 0, 'Accéder à l’analyse détaillée',
-        'Ouvre les graphiques détaillés sur 30, 90 et 365 jours pendant 24 heures.');
-      if (!allowed || pendingPeriod !== pending || pending.token !== getToken() || pending.req !== analyseReqId) return;
-      const state = await act('analysis', {params: pending.params, confirm: needsCredit});
-      if (!state) return;
-      showState(state);
-      message.textContent = needsCredit ? 'Analyse détaillée accessible pendant 24 h.' : 'Analyse détaillée accessible.';
-      if (pending.req === analyseReqId && pending.token === getToken()) {
-        showAnalysis(state.result, pending.params);
-        pendingPeriod = undefined;
-        closeMenu();
-      }
-    });
     if (['retour', 'annule', 'gestion'].includes(billingReturn)) {
       back.searchParams.delete('plus');
       history.replaceState(history.state, '', back);
-      openMenu('plus');
+      openMoney('plus');
     } else refreshHeader(true);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

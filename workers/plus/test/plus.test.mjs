@@ -44,17 +44,29 @@ function request(path, body, headers = {}) {
   return new Request('https://example.test' + path, {method: 'POST', headers, body: JSON.stringify(body)});
 }
 
-test('cinq crédits une fois et un seul crédit par jour à Paris', () => {
+test('première récupération immédiate puis délai glissant de 24 heures', () => {
   const store = ledger();
   assert.equal(store.status('a', start, start).credits, 5);
-  assert.equal(store.claim('a', start, start).claimed, false);
-  assert.equal(store.claim('a', tomorrow, start).credits, 6);
-  assert.equal(store.claim('a', tomorrow + 100, start).claimed, false);
-  assert.equal(store.claim('a', tomorrow + 3 * 86400000, start).credits, 7);
-  assert.equal(store.status('ancien', tomorrow, start).canClaimToday, true);
-  const summer = Date.parse('2026-07-26T21:59:59Z');
-  assert.equal(store.claim('été', summer, summer).claimed, false);
-  assert.equal(store.claim('été', summer + 1000, summer).claimed, true);
+  assert.equal(store.status('a', start, start).nextClaimAt, null);
+  assert.equal(store.claim('a', start, start).claimed, true);
+  assert.equal(store.claim('a', tomorrow, start).claimed, false);
+  assert.equal(store.claim('a', start + 86399999).claimed, false);
+  assert.equal(store.claim('a', start + 86400000).credits, 7);
+  assert.equal(store.status('a', start + 86400000).nextClaimAt, start + 172800000);
+});
+
+test('la migration conserve les soldes et retrouve l’heure des anciennes récupérations', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE member(account TEXT PRIMARY KEY, credits INTEGER, last_claim TEXT NOT NULL,
+    gift_until INTEGER, gift_lifetime INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE credit_entry(id INTEGER PRIMARY KEY, account TEXT, amount INTEGER, reason TEXT, time INTEGER);
+    INSERT INTO member(account, credits, last_claim) VALUES ('a', 4, '2026-11-26'), ('b', 8, '2026-11-26');
+    INSERT INTO credit_entry(account, amount, reason, time) VALUES ('b', 1, 'daily', ${start});`);
+  const store = ledger(db);
+  assert.equal(store.status('a', tomorrow).nextClaimAt, null);
+  assert.equal(store.status('a', tomorrow).credits, 4);
+  assert.equal(store.status('b', tomorrow).lastClaimAt, start);
+  assert.equal(store.status('b', tomorrow).credits, 8);
 });
 
 test('deux demandes simultanées de crédit quotidien ne donnent qu’un crédit', async () => {
@@ -133,6 +145,7 @@ test('le proxy ne fait confiance qu’à la session et contrôle la création de
   assert.equal(redeemed.headers.get('cache-control'), 'no-store');
   assert.deepEqual(await (await call('status', {}, {authorization: 'two'})).json(), {
     credits: 6, canClaimToday: false, plus: {active: true, lifetime: true, until: null},
+    lastClaimAt: tomorrow, nextClaimAt: tomorrow + 86400000, serverTime: tomorrow,
     history: [{id: 1, amount: 1, reason: 'daily', time: tomorrow}],
   });
 });
@@ -198,6 +211,37 @@ test('une recharge confirmée vaut deux crédits et un identifiant ne compte qu�
   assert.deepEqual(store.history('b'), []);
 });
 
+test('le quota de simulation compte uniquement les récompenses confirmées sur cinq heures', async () => {
+  const store = ledger();
+  const env = {PLUS_REWARD_SIMULATION: '1'};
+  const post = (action, now, account = 'a', body = {}, flags = env) =>
+    handleRequest(request('/simulation/' + action, {account, ...body}), store, adminToken, now, flags);
+  assert.equal((await post('start', start, 'a', {}, {})).status, 404);
+  const abandoned = await (await post('start', start)).json();
+  const first = start + 3000;
+  for (let i = 0; i < 10; i++) {
+    const now = start + 1500 + i * 2000;
+    const {id} = await (await post('start', now)).json();
+    if (i === 0) {
+      assert.equal((await post('finish', now + 1499, 'a', {id})).status, 409);
+      assert.equal((await post('finish', now + 1500, 'b', {id})).status, 409);
+      assert.equal((await post('finish', now + 1500, 'a', {id: abandoned.id})).status, 409);
+    }
+    const [a,b] = await Promise.all([post('finish', now + 1500, 'a', {id}), post('finish', now + 1500, 'a', {id})]
+      .map(async response => (await response).json()));
+    assert.equal(Number(a.rewarded) + Number(b.rewarded), 1);
+    assert.equal(a.credits, 7 + 2 * i);
+    assert.equal(a.rewards.remaining, 9 - i);
+  }
+  const windowMs = 18000000;
+  assert.deepEqual(store.previewRewards('a', first + windowMs - 1, 10, windowMs),
+    {mode: 'simulation', limit: 10, remaining: 0, nextAt: first + windowMs});
+  assert.equal((await post('start', first + windowMs - 1)).status, 409);
+  assert.equal((await post('start', first + windowMs)).status, 200);
+  assert.equal((await post('start', first + 20000, 'b')).status, 200);
+  assert.equal((await post('start', first + 20000, 'a', {}, {...env, PLUS_REWARD_LIMIT: '12'})).status, 200);
+});
+
 test('le serveur vérifie les détours, garde le résultat et refuse de débiter en cas d’échec', async t => {
   const store = ledger();
   const id = crypto.randomUUID();
@@ -240,6 +284,10 @@ test('le serveur vérifie les détours, garde le résultat et refuse de débiter
   assert.equal(roads[0].searchParams.get('timeUnit'), 'second');
   assert.ok(roads.some(url => url.searchParams.get('intermediates') === '2.31,48.81'));
   assert.deepEqual(await (await call('a', id, undefined, {confirm: false})).json(), completed);
+  const cached = await handleRequest(request('/trip/available', {account: 'a', params}), store, adminToken, start, {PLUS_TRIP_PREVIEW: '1'});
+  assert.deepEqual(await cached.json(), completed);
+  assert.deepEqual(await (await call('a', crypto.randomUUID(), undefined, {confirm: false})).json(), completed);
+  assert.equal(store.history('a').filter(entry => entry.reason === 'trip').length, 1);
   assert.equal((await call('a', id, undefined, {params: {...params, liters: 43}})).status, 409);
   store.saveStripeSubscription('sub_Trip', 'b', {plan: 'year', status: 'active',
     until: start + 86400000, periodEnd: start + 86400000, cancelAtPeriodEnd: false}, null, start);
