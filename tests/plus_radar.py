@@ -204,7 +204,6 @@ def check_swipes(context, page, backend, detailed=False):
     expect_tab(page, 'radar')
     expect(page.locator('#crRadarSessionTimer')).to_be_visible()
     expect(page.locator('#content .card')).to_have_count(2)
-    check_swipes(context, page, backend, detailed=True)
     expect(page.locator('#crHeaderCreditCount')).to_have_text(str(backend.credits))
     assert not requests and len(backend.searches) == searches
     page.remove_listener('request', monitor)
@@ -262,6 +261,7 @@ with sync_playwright() as pw:
     page.locator('#nav-radar').click()
     expect(page.locator('#crRadarSessionTimer')).to_be_visible()
     expect(page.locator('#content .card')).to_have_count(2)
+    check_swipes(context, page, backend, detailed=True)
 
     second_context, second_page = open_radar(browser, pw.devices['iPhone 13'], backend)
     expect(second_page.locator('#crRadarSessionTimer')).to_be_visible()
