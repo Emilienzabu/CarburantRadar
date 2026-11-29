@@ -204,17 +204,33 @@ with sync_playwright() as pw:
     page.locator("#crV07Main").get_by_role("button", name="Mes alertes", exact=True).click()
     alerts = page.locator("#page-alertes-plus")
     activate = alerts.get_by_role("button", name="Activer l’alerte", exact=False)
-    alerts.get_by_text("Choisir une adresse", exact=True).click()
+    place_select = alerts.get_by_role("combobox", name="Lieu à surveiller")
+    fuel_select = alerts.get_by_role("combobox", name="Carburant", exact=True)
+    radius_select = alerts.get_by_role("combobox", name="Rayon", exact=True)
+    expect(place_select).to_have_text("Ma position")
+    expect(radius_select).to_have_text("5 km")
+    place_select.click()
+    expect(page.get_by_role("option", name="Ma position", selected=True)).to_be_visible()
+    page.get_by_role("option", name="Choisir une adresse").click()
+    expect(place_select).to_have_attribute("aria-expanded", "false")
     activate.click()
     expect(alerts.get_by_text("Choisis une adresse dans les suggestions.")).to_be_visible()
     assert "alerts/add" not in calls
-    address = alerts.get_by_role("combobox")
+    address = alerts.get_by_role("combobox", name="Adresse à surveiller")
     address.fill("10 rue de Paris")
     expect(alerts.get_by_role("option", name="10 Rue de Paris, Vincennes")).to_be_visible()
     address.press("ArrowDown")
     address.press("Enter")
     expect(address).to_have_value("10 Rue de Paris, Vincennes")
-    alerts.get_by_text("E10", exact=True).click()
+    fuel_select.press("ArrowDown")
+    fuels = page.get_by_role("listbox", name="Carburant", exact=True)
+    expect(fuels.get_by_role("option")).to_have_count(6)
+    expect(fuels.get_by_role("option", selected=True).locator(".cr-ui-select-check")).to_be_visible()
+    if "PLUS_SCREENSHOTS_DIR" in environ:
+        page.screenshot(path=Path(environ["PLUS_SCREENSHOTS_DIR"]) / "alertes-menu-carburant-android.png", animations="disabled")
+    fuels.get_by_role("option", name="E10", exact=True).click()
+    expect(fuel_select).to_have_text("E10")
+    expect(fuels).to_be_hidden()
     activate.click()
     confirmation.get_by_role("button", name="Plus tard").click()
     assert "alerts/add" not in calls
@@ -227,7 +243,12 @@ with sync_playwright() as pw:
     expect(page.get_by_text("Alerte activée", exact=True)).to_be_visible()
     expect(page.locator("#crHeaderCreditCount")).to_have_text("5")
     saved_alert.get_by_role("button", name="Modifier").click()
-    alerts.get_by_text("20 km", exact=True).click()
+    expect(fuel_select).to_have_text("E10")
+    radius_select.click()
+    radii = page.get_by_role("listbox", name="Rayon", exact=True)
+    expect(radii.get_by_role("option")).to_have_count(4)
+    radii.get_by_role("option", name="20 km", exact=True).click()
+    expect(radius_select).to_have_text("20 km")
     alerts.get_by_role("slider").press("ArrowRight")
     alerts.get_by_role("button", name="Enregistrer les modifications").click()
     expect(saved_alert.get_by_text("E10 · 20 km · seuil 4 %")).to_be_visible()
@@ -335,7 +356,13 @@ with sync_playwright() as pw:
         page.route("**/*", billing_response)
         page.add_init_script("""localStorage.setItem('cr_onboarding_vu', 'true');
             localStorage.setItem('cr_tuto_vu', 'true');
-            localStorage.setItem('cr_account_token', 'session-fixture');""")
+            localStorage.setItem('cr_account_token', 'session-fixture');
+            localStorage.setItem('cr_vehicles', JSON.stringify([
+                {id:'fixture', nom:'Véhicule E85', reservoir:45, conso:6, type:'e85'}
+            ]));
+            localStorage.setItem('cr_vehicle_default', 'fixture');""")
+        if name == "android":
+            page.add_init_script("localStorage.setItem('cr_preferred_fuel', 'SP98');")
         page.goto(ORIGIN + "/france/")
         expect(page.locator("#splash")).to_be_hidden()
         expect(page.get_by_role("button", name="Crédits disponibles : 5")).to_be_visible()
@@ -343,7 +370,11 @@ with sync_playwright() as pw:
         page.locator("#crV07Main").get_by_role("button", name="Mes alertes", exact=True).click()
         current_alerts = page.locator("#page-alertes-plus")
         expect(current_alerts.get_by_role("heading", name="Nouvelle alerte")).to_be_visible()
-        expect(current_alerts.get_by_role("radio")).to_have_count(12)
+        expect(current_alerts.get_by_role("combobox")).to_have_count(3)
+        expect(current_alerts.get_by_role("combobox", name="Carburant", exact=True)).to_have_text(
+            "SP98" if name == "android" else "E85")
+        expect(current_alerts.get_by_role("combobox", name="Lieu à surveiller")).to_have_text("Ma position")
+        expect(current_alerts.get_by_role("combobox", name="Rayon", exact=True)).to_have_text("5 km")
         expect(current_alerts.get_by_text("E10 · 20 km · seuil 4 %")).to_be_visible()
         if name in ("android", "iphone"):
             assert current_alerts.locator(".cr-alert-form").bounding_box()["height"] <= 400

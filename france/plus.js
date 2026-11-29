@@ -113,9 +113,6 @@
       <div class="cr-money-hero cr-money-plus-hero">${icon('crown', 48)}
         <h1 id="crPlusTitle">CarburantRadar <span>Plus</span></h1><p>Profite pleinement de CarburantRadar.</p>
       </div><ul class="cr-money-advantages"></ul>`);
-    const alertChoice = (group, value, label, checked = false, image = '') =>
-      '<label class="cr-alert-choice"><input type="radio" name="' + group + '" value="' + value + '"' + (checked ? ' checked' : '') +
-      '><span>' + image + label + '</span>' + (image ? '<i>' + icon('tick', 15) + '</i>' : '') + '</label>';
     const alertsPage = makePage('alertes-plus', '<h1>Mes alertes</h1>', `
       <p class="cr-money-notice" data-alert-preview hidden>Les notifications sont désactivées en préproduction.</p>
       <p class="cr-alert-message" data-alert-message role="status" aria-live="polite"></p>
@@ -124,11 +121,12 @@
           <div class="cr-alert-intro"><span class="cr-money-circle">${icon('bell', 17)}</span><div>
             <h2 id="crAlertTitle" tabindex="-1">Nouvelle alerte</h2><p>Sois informé lorsque les prix baissent.</p>
           </div></div>
-          <fieldset class="cr-alert-places"><legend>Lieu à surveiller</legend>
-            <div class="cr-alert-options">
-              ${alertChoice('place', 'position', 'Ma position', true, icon('location', 15))}
-              ${alertChoice('place', 'address', 'Choisir une adresse', false, icon('pin', 15))}
-            </div>
+          <div>
+            <label class="cr-alert-select-label" for="crAlertPlace">Lieu à surveiller</label>
+            <select id="crAlertPlace" name="place" data-cr-select>
+              <option value="position">Ma position</option>
+              <option value="address">Choisir une adresse</option>
+            </select>
             <div class="cr-alert-address" hidden>
               <label class="cr-alert-visually-hidden" for="crAlertAddress">Adresse à surveiller</label>
               <input id="crAlertAddress" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
@@ -136,14 +134,18 @@
               <ul id="crAlertSuggestions" role="listbox" aria-label="Suggestions d’adresse" hidden></ul>
               <p data-alert-address-message role="status" aria-live="polite"></p>
             </div>
-          </fieldset>
+          </div>
           <div class="cr-alert-parameters">
-            <fieldset><legend>Carburant</legend><div class="cr-alert-options cr-alert-fuels">
-              ${Object.entries(FL).map(([fuel, label]) => alertChoice('carburant', fuel, label, fuel === (Object.hasOwn(FL, fu) ? fu : 'Gazole'))).join('')}
-            </div></fieldset>
-            <fieldset><legend>Rayon</legend><div class="cr-alert-options cr-alert-radii">
-              ${[5, 10, 20, 50].map(radius => alertChoice('rayon', radius, radius + ' km', radius === 5)).join('')}
-            </div></fieldset>
+            <div><label class="cr-alert-select-label" for="crAlertFuel">Carburant</label>
+              <select id="crAlertFuel" name="carburant" data-cr-select>
+                ${Object.entries(FL).map(([fuel, label]) => '<option value="' + fuel + '">' + label + '</option>').join('')}
+              </select>
+            </div>
+            <div><label class="cr-alert-select-label" for="crAlertRadius">Rayon</label>
+              <select id="crAlertRadius" name="rayon" data-cr-select>
+                ${[5, 10, 20, 50].map(radius => '<option value="' + radius + '">' + radius + ' km</option>').join('')}
+              </select>
+            </div>
           </div>
           <div class="cr-alert-threshold">
             <div><label for="crPlusAlertThreshold">Baisse par rapport à la moyenne</label><output for="crPlusAlertThreshold" data-alert-threshold>3 %</output></div>
@@ -688,6 +690,7 @@
     }
     function openPanel(page) {
       panelRun++;
+      if (page === 'alertes-plus' && !alertEditing && !alertFuelChosen) setAlertDefaultFuel();
       statusRefresh = null;
       form.hidden = true;
       code.value = '';
@@ -743,7 +746,17 @@
     const alertAddressMessage = alertForm.querySelector('[data-alert-address-message]');
     const alertAddressResults = alertForm.querySelector('#crAlertSuggestions');
     const alertRange = alertForm.elements.seuil;
+    const alertPlace = alertForm.elements.place;
+    const alertFuel = alertForm.elements.carburant;
+    const alertRadius = alertForm.elements.rayon;
+    const alertSelects = [alertPlace, alertFuel, alertRadius];
+    window.crUi.enhanceSelects(alertForm);
+    ['pin', 'fuel', 'compass'].forEach((name, index) => {
+      const button = alertSelects[index].nextElementSibling.querySelector('.cr-ui-select-button');
+      button.insertAdjacentHTML('afterbegin', '<span class="cr-alert-select-icon" aria-hidden="true">' + icon(name, 15) + '</span>');
+    });
     let alertEditing;
+    let alertFuelChosen = false;
     let alertPosition;
     let alertSelection;
     let alertRetry;
@@ -778,29 +791,40 @@
     }
 
     function setAlertAddressMode() {
-      const manual = alertForm.elements.place.value === 'address';
+      const manual = alertPlace.value === 'address';
       alertAddress.closest('.cr-alert-address').hidden = !manual;
       closeAlertSuggestions();
       alertAddressMessage.textContent = '';
       return manual;
     }
 
+    function setAlertDefaultFuel() {
+      const preferred = localStorage.getItem('cr_preferred_fuel');
+      const active = window.crActiveVehicle?.();
+      const vehicleFuel = active?.type && window.crFuelForActive?.();
+      alertFuel.value = Object.hasOwn(FL, preferred) ? preferred
+        : Object.hasOwn(FL, vehicleFuel) ? vehicleFuel : 'Gazole';
+      window.crUi.refreshSelect(alertFuel);
+    }
+
     function showAlertForm(item) {
       alertEditing = item;
       alertPosition = undefined;
       alertSelection = undefined;
+      alertFuelChosen = false;
       alertForm.reset();
-      alertForm.elements.carburant.value = item?.carburant || (Object.hasOwn(FL, fu) ? fu : 'Gazole');
       if (item) {
+        alertFuel.value = item.carburant;
         const place = {name: item.name, lat: item.lat, lon: item.lon};
         if (['Ma position', 'Position actuelle'].includes(item.name)) alertPosition = place;
         else {
-          alertForm.elements.place.value = 'address';
+          alertPlace.value = 'address';
           alertSelection = place;
           alertAddress.value = item.name;
         }
-        alertForm.elements.rayon.value = String(item.rayon);
-      }
+        alertRadius.value = String(item.rayon);
+      } else setAlertDefaultFuel();
+      alertSelects.forEach(window.crUi.refreshSelect);
       alertRange.max = item?.seuil === 8 ? '8' : '6';
       alertRange.value = item?.seuil ?? 3;
       alertForm.querySelector('.cr-alert-range-labels span:last-child').textContent = alertRange.max + ' %';
@@ -840,10 +864,11 @@
     }
 
     alertRange.addEventListener('input', updateAlertRange);
-    alertForm.elements.place.forEach(button => button.addEventListener('change', () => {
+    alertFuel.addEventListener('change', () => { alertFuelChosen = true; });
+    alertPlace.addEventListener('change', () => {
       alertPosition = undefined;
       if (setAlertAddressMode() && !alertSelection) alertAddress.focus();
-    }));
+    });
     alertAddress.addEventListener('input', () => {
       alertSelection = undefined;
       closeAlertSuggestions();
