@@ -1,6 +1,7 @@
 import {accountIdentity} from './proxy.mjs';
 
-const publicRoutes = new Set(['/register', '/verify-email', '/login', '/logout', '/logout-all', '/account', '/account/delete']);
+const publicRoutes = new Set(['/register', '/verify-email', '/login', '/logout', '/logout-all', '/account', '/account/delete',
+  '/account/recover', '/account/reset', '/account/confirm-delete']);
 const origins = new Set(['https://carburantradar.fr', 'https://www.carburantradar.fr']);
 const headers = {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin'};
 
@@ -37,7 +38,7 @@ async function serveAccount(request, env, url) {
       if (done) break;
       bytes += value.byteLength;
       if (bytes > 20000) {
-        await reader.cancel();
+        void reader.cancel().catch(() => {});
         return fail('invalid_request', 413);
       }
       body += decoder.decode(value, {stream: true});
@@ -52,6 +53,7 @@ async function serveAccount(request, env, url) {
   } else return fail('method_not_allowed', 405);
   if (path === '/verify-email') path = '/verify';
   if (path === '/account/delete') path = '/delete';
+  if (['/account/recover', '/account/reset', '/account/confirm-delete'].includes(path)) path = path.slice('/account'.length);
   const result = await accountRequest(env, path, data);
   return new Response(result.body, {status: result.status, headers: responseHeadersWithJson(responseHeaders)});
 }

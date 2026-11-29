@@ -11,6 +11,8 @@ const files = [
 ];
 await Promise.all(['france', 'icons'].map(directory => mkdir(resolve(out, directory), {recursive: true})));
 await Promise.all(files.map(file => copyFile(resolve(root, file), resolve(out, file))));
+await Promise.all(['compte.html', 'compte-preprod.css', 'compte-preprod.js'].map(file =>
+  copyFile(resolve(root, 'workers/plus/preview', file), resolve(out, 'france', file))));
 
 const input = await readFile(resolve(root, 'france/index.html'), 'utf8');
 const html = input
@@ -23,6 +25,13 @@ if (!html.includes('var PROXY=location.origin;') ||
   throw new Error('La page de préproduction contient encore une intégration publicitaire ou analytique, ou le proxy historique.');
 }
 await writeFile(resolve(out, 'france/index.html'), html
+  .replace(/(id="compteAvertRecup"[^>]*>)[^<]*/, '$1Les adresses de test autorisées reçoivent un lien par e-mail.')
+  .replace('<div id="compteFormulaire">', '<div id="compteFormulaire"><p><a style="color:var(--accent)" href="./compte#recuperation">Mot de passe oublié</a></p>')
+  .replace('<div id="compteConnecte" style="display:none">', '<div id="compteConnecte" style="display:none"><p><a id="crPreviewDelete" style="color:var(--accent)" href="./compte#suppression" hidden>Supprimer mon compte de test</a></p>')
+  .replace(/(function updateCompteUI\(\)\{)/, '$1\n  document.getElementById("crPreviewDelete").hidden = !/^[a-f0-9]{64}$/.test(localStorage.getItem(CR_TOKEN_KEY) || "");')
+  .replace("    var mdpConfirm=document.getElementById('compteMdpConfirm').value;", "    if(!email.toLowerCase().endsWith('@carburantradar.invalid')){location.href='./compte#inscription';return;}\n    var mdpConfirm=document.getElementById('compteMdpConfirm').value;")
+  .replace("localStorage.setItem(CR_EMAIL_KEY,email);", "localStorage.setItem(CR_EMAIL_KEY,email.trim().toLowerCase());")
+  .replace("localStorage.setItem(CR_EMAIL_KEY,email);", "localStorage.setItem(CR_EMAIL_KEY,email.trim().toLowerCase());")
   .replace(/<title>/, '<title>Préproduction · ')
   .replace('</head>', '<script>window.CR_PLUS_PREVIEW=true;</script></head>'));
 const manifest = JSON.parse(await readFile(resolve(root, 'manifest.json'), 'utf8'));

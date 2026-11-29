@@ -10,6 +10,7 @@
     "run_worker_first": true
   },
   "vars": {
+    "BREVO_TEST_RECIPIENTS": "contact@carburantradar.fr",
     "PLUS_BILLING_TEST": "1",
     "PLUS_REWARD_SIMULATION": "1",
     "PLUS_RADAR_PREVIEW": "1",
@@ -23,8 +24,12 @@
   "durable_objects": {
     "bindings": [
       {"name": "PLUS_STATE", "class_name": "PlusState"},
-      {"name": "PREVIEW_ACCOUNTS", "class_name": "PreviewAccounts"}
+      {"name": "PREVIEW_ACCOUNTS", "class_name": "PreviewAccounts"},
+      {"name": "SECURE_ACCOUNTS", "class_name": "PreviewSecureAccounts"}
     ]
   },
-  "migrations": [{"tag": "v1", "new_sqlite_classes": ["PlusState", "PreviewAccounts"]}]
+  "migrations": [
+    {"tag": "v1", "new_sqlite_classes": ["PlusState", "PreviewAccounts"]},
+    {"tag": "v2", "new_sqlite_classes": ["PreviewSecureAccounts"]}
+  ]
 }

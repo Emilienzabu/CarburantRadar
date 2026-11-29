@@ -1,0 +1,36 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {sendBrevo, messageFor} from '../src/brevo.mjs';
+
+test('Brevo refuse les adresses hors liste avant tout appel réseau', async () => {
+  const never = () => assert.fail('unexpected network call');
+  await assert.rejects(sendBrevo({BREVO_API_KEY: 'fixture'}, 'contact@carburantradar.fr', 'verified', null, never));
+  await assert.rejects(sendBrevo({BREVO_API_KEY: 'fixture', BREVO_TEST_RECIPIENTS: 'contact@carburantradar.fr'},
+    'contact@carburantradar.fr.example.test', 'verified', null, never));
+});
+
+test('les trois liens restent dans le fragment de la préproduction et les reçus ne contiennent aucun jeton', async () => {
+  const email = 'contact@carburantradar.fr';
+  const code = 'a'.repeat(48);
+  const env = {BREVO_API_KEY: 'fixture', BREVO_TEST_RECIPIENTS: email};
+  for (const kind of ['verify', 'reset', 'delete']) {
+    await sendBrevo(env, email, kind, code, async (url, options) => {
+      assert.equal(url, 'https://api.brevo.com/v3/smtp/email');
+      assert.equal(options.headers['api-key'], 'fixture');
+      assert.equal(options.redirect, 'error');
+      const mail = JSON.parse(options.body);
+      assert.deepEqual(mail.to, [{email}]);
+      assert.match(mail.htmlContent, /lang="fr"/);
+      const link = new URL(mail.htmlContent.match(/href="([^"]+)"/)[1]);
+      assert.equal(link.search, '');
+      assert.equal(link.hash, '#' + kind + '=' + code);
+      assert.equal(link.hostname, 'carburant-plus-preprod.emilienzabukovec09.workers.dev');
+      assert.ok(mail.textContent.includes(link.href));
+      return new Response('{}', {status: 201});
+    });
+  }
+  for (const kind of ['verified', 'reset-done', 'deleted']) {
+    assert.doesNotMatch(messageFor(email, kind, code).htmlContent, /href=|a{48}/);
+  }
+  await assert.rejects(sendBrevo(env, email, 'verify', code, async () => new Response('{}', {status: 429})));
+});

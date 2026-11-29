@@ -25,6 +25,7 @@ test('la boîte doit être vérifiée avant la création du compte et les sessio
   const settings = {
     now: () => now, deliver: async (email, code) => { sent.set(email, code); },
     erase: async (email, created) => { erased.push({email, created}); },
+    notify: async () => {},
   };
   let accounts = new Accounts(storage, settings);
   const call = (path, data) => accounts.fetch(new Request('https://accounts.internal' + path, {
@@ -52,9 +53,19 @@ test('la boîte doit être vérifiée avant la création du compte et les sessio
   assert.equal((await call('/identity', {token: first})).status, 401);
   assert.equal((await call('/identity', {token: other})).status, 200);
   const last = await login(a);
-  assert.equal((await call('/delete', {token: last, password})).status, 200);
-  assert.deepEqual(erased, [{email: a, created: now}]);
+  assert.equal((await call('/recover', {email: a})).status, 202);
+  const reset = {code: sent.get(a), password: 'new-test-password'};
+  assert.deepEqual((await Promise.all([call('/reset', reset), call('/reset', reset)])).map(r => r.status).sort(), [200, 400]);
   assert.equal((await call('/identity', {token: last})).status, 401);
+  assert.equal((await call('/login', {email: a, password})).status, 401);
+  const changed = (await (await call('/login', {email: a, password: reset.password})).json()).token;
+  assert.equal((await call('/delete', {token: changed, password: reset.password})).status, 202);
+  assert.equal(erased.length, 0);
+  const deletion = {code: sent.get(a)};
+  assert.equal((await call('/confirm-delete', {code: reset.code})).status, 400);
+  assert.deepEqual((await Promise.all([call('/confirm-delete', deletion), call('/confirm-delete', deletion)])).map(r => r.status).sort(), [200, 400]);
+  assert.deepEqual(erased, [{email: a, created: now}]);
+  assert.equal((await call('/identity', {token: changed})).status, 401);
   now += 14 * 86400000;
   assert.equal((await call('/identity', {token: other})).status, 401);
   for (let index = 0; index < 6; index++) {

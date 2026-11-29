@@ -1,10 +1,42 @@
 import {DurableObject} from 'cloudflare:workers';
 import plus, {PlusState as BasePlusState} from './index.mjs';
 import {nearby} from './advanced.mjs';
-import {forwardPlus} from './proxy.mjs';
+import {accountIdentity, forwardPlus} from './proxy.mjs';
+import {Accounts} from './accounts.mjs';
+import {accountGateway, accountRequest} from './account-gateway.mjs';
+import {allowedTestRecipient, sendBrevo} from './brevo.mjs';
 
 export class PlusState extends BasePlusState {
   get preview() { return true; }
+
+  erasePreviewAccount(account) {
+    try { this.ledger.erase(account); return true; }
+    catch (error) { if (error.status === 409) return false; throw error; }
+  }
+}
+
+export class PreviewSecureAccounts extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    const send = async (email, kind, code) => {
+      if (!env.BREVO_API_KEY || !allowedTestRecipient(env, email)) throw new Error('Mail unavailable');
+      // One shard for every mail operation, with a rolling 24-hour budget.
+      if (!this.accounts.limit('brevo:daily', Date.now(), 25, 86400000)) throw new Error('Mail quota reached');
+      return sendBrevo(env, email, kind, code);
+    };
+    this.accounts = new Accounts(ctx.storage, {
+      deliver: (email, code, kind) => send(email, kind, code),
+      notify: (email, kind) => send(email, kind),
+      erase: async (email, created) => {
+        const id = await accountIdentity(email, created);
+        if (!await env.PLUS_STATE.getByName('credits-and-gifts').erasePreviewAccount(id)) {
+          throw Object.assign(new Error('Subscription open'), {status: 409});
+        }
+      },
+    });
+  }
+
+  fetch(request) { return this.accounts.fetch(request); }
 }
 const headers = {
   'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff',
@@ -98,6 +130,8 @@ export class PreviewAccounts extends DurableObject {
 }
 
 function tokenFrom(request) { return request.headers.get('Authorization')?.match(/^Bearer (.+)$/)?.[1]; }
+const fixtureEmail = /^[a-z0-9._-]{1,48}@carburantradar\.invalid$/;
+const secureToken = value => /^[a-f0-9]{64}$/.test(value || '');
 
 export async function servePreview(request, env) {
   const url = new URL(request.url);
@@ -113,27 +147,48 @@ export async function servePreview(request, env) {
       PLUS_ADMIN_TOKEN: env.PLUS_ADMIN_TOKEN,
       PLUS: {fetch: (input, init) => plus.fetch(new Request(input, init), env)},
       USERS: {async get(key) {
-        const response = await call('/user', {email: key.slice(5)});
+        const email = key.slice(5);
+        const response = await (fixtureEmail.test(email) ? call('/user', {email})
+          : accountRequest(env, '/user', {email}));
         const account = await response.json();
         return account && JSON.stringify(account);
       }},
     };
     const authenticate = async request => {
-      const response = await call('/identity', {token: tokenFrom(request)});
+      const token = tokenFrom(request);
+      const response = await (secureToken(token) ? accountRequest(env, '/identity', {token}) : call('/identity', {token}));
       return (await response.json()).email || null;
     };
     return forwardPlus(request, bindings, headers, authenticate, () => false, true);
+  }
+  if (['/france/compte', '/france/compte.html', '/france/compte-preprod.js', '/france/compte-preprod.css'].includes(pathname)) {
+    const asset = await env.ASSETS.fetch(request);
+    const isolated = new Headers(asset.headers);
+    for (const [key, value] of Object.entries(headers)) isolated.set(key, value);
+    isolated.set('Referrer-Policy', 'no-referrer');
+    isolated.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+    return new Response(asset.body, {status: asset.status, headers: isolated});
+  }
+  if (pathname.startsWith('/account/') || pathname === '/verify-email' || pathname === '/logout-all' ||
+      (pathname === '/account' && secureToken(tokenFrom(request)))) {
+    return accountGateway(request, env) ?? json({error: 'Page introuvable.'}, 404);
   }
   if (['/login', '/register', '/logout', '/account'].includes(pathname)) {
     const method = request.method;
     if (method === 'GET' && pathname === '/account') return call('/account', {token: tokenFrom(request)});
     if (method !== 'POST') return json({error: 'Méthode invalide.'}, 405);
-    const body = await request.json().catch(() => null);
+    const body = await readAccountBody(request.clone());
     if (!body || Array.isArray(body) || typeof body !== 'object') return json({error: 'Requête invalide.'}, 400);
     if (pathname === '/login' || pathname === '/register') {
-      return call('/login', {email: typeof body.email === 'string' ? body.email.toLowerCase().trim() : '',
-        password: body.password});
+      const email = typeof body.email === 'string' ? body.email.toLowerCase().trim() : '';
+      if (!fixtureEmail.test(email)) {
+        if (pathname === '/register' && !allowedTestRecipient(env, email)) return json({verificationRequired: true}, 202);
+        if (pathname === '/login' && !allowedTestRecipient(env, email)) return json({error: 'Identifiants invalides.'}, 401);
+        return accountGateway(request, env);
+      }
+      return call('/login', {email, password: body.password});
     }
+    if (pathname === '/logout' && secureToken(body.token || tokenFrom(request))) return accountGateway(request, env);
     if (pathname === '/logout') return call('/logout', {token: body.token});
     return call('/save', {token: tokenFrom(request), data: body.data});
   }
@@ -153,6 +208,27 @@ export async function servePreview(request, env) {
     if (name !== 'Cache-Control') response.headers.set(name, value);
   }
   return response;
+}
+
+async function readAccountBody(request) {
+  if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/json' || !request.body) return null;
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let body = '';
+  for (;;) {
+    const {done, value} = await reader.read();
+    if (done) break;
+    bytes += value.byteLength;
+    if (bytes > 20000) {
+      // Canceling just one branch of a cloned request does not settle until the other is released.
+      void reader.cancel().catch(() => {});
+      return null;
+    }
+    body += decoder.decode(value, {stream: true});
+  }
+  try { return JSON.parse(body + decoder.decode()); }
+  catch { return null; }
 }
 
 export default {fetch: servePreview};

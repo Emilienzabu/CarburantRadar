@@ -25,9 +25,10 @@ function equal(a, b) {
 // This handler is reachable only through a Worker binding. The caller supplies
 // the trusted client address and implements delivery and external erasure.
 export class Accounts {
-  constructor(storage, {deliver, erase, now = Date.now}) {
+  constructor(storage, {deliver, notify, erase, now = Date.now}) {
     this.storage = storage;
     this.deliver = deliver;
+    this.notify = notify;
     this.erase = erase;
     this.now = now;
     this.sql = storage.sql;
@@ -36,6 +37,10 @@ export class Accounts {
         data TEXT, deleting INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS signup (email TEXT PRIMARY KEY, code TEXT, expires INTEGER, tries INTEGER);
       CREATE INDEX IF NOT EXISTS signup_expires ON signup(expires);
+      CREATE TABLE IF NOT EXISTS account_link (
+        kind TEXT, email TEXT, hash TEXT UNIQUE, expires INTEGER, PRIMARY KEY(kind, email)
+      );
+      CREATE INDEX IF NOT EXISTS account_link_expires ON account_link(expires);
       CREATE TABLE IF NOT EXISTS session (hash TEXT PRIMARY KEY, email TEXT, expires INTEGER);
       CREATE INDEX IF NOT EXISTS session_email ON session(email);
       CREATE INDEX IF NOT EXISTS session_expires ON session(expires);
@@ -54,7 +59,7 @@ export class Accounts {
   }
 
   cleanup(now) {
-    for (const table of ['session', 'signup', 'auth_limit']) {
+    for (const table of ['session', 'signup', 'account_link', 'auth_limit']) {
       this.sql.exec('DELETE FROM ' + table + ' WHERE rowid IN (SELECT rowid FROM ' + table + ' WHERE expires <= ? LIMIT 32)', now);
     }
   }
@@ -65,8 +70,13 @@ export class Accounts {
     const data = await request.json().catch(() => null);
     if (!data || Array.isArray(data) || typeof data !== 'object') return json({error: 'invalid_request'}, 400);
     const now = this.now();
+    if (path === '/reset' || path === '/confirm-delete') {
+      if (typeof data.ip !== 'string' || !data.ip || data.ip.length > 80) return json({error: 'invalid_request'}, 400);
+      if (!this.limit(path + ':' + await digest(data.ip), now, 20, 15 * minute)) return json({error: 'rate_limited'}, 429);
+      return this.confirmLink(path === '/reset' ? 'reset' : 'delete', data, now);
+    }
     const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
-    if (['/register', '/verify', '/login'].includes(path)) {
+    if (['/register', '/verify', '/login', '/recover'].includes(path)) {
       if (email.length > 254 || !emailPattern.test(email) || typeof data.ip !== 'string' || data.ip.length > 80 || !data.ip) {
         return json({error: 'invalid_request'}, 400);
       }
@@ -84,12 +94,18 @@ export class Accounts {
     if (path === '/register') return this.register(email, data, now);
     if (path === '/verify') return this.verify(email, data, now);
     if (path === '/login') return this.login(email, data.password, now);
+    if (path === '/recover') {
+      const account = this.row('SELECT email, created FROM account WHERE email = ? AND deleting = 0', email);
+      if (account) await this.sendLink('reset', email, now);
+      return json({accepted: true}, 202);
+    }
+    if (path === '/user') return json(this.row('SELECT email, created AS cree FROM account WHERE email = ? AND deleting = 0', email) || null);
 
     if (typeof data.token !== 'string' || !/^[a-f0-9]{64}$/.test(data.token)) return json({error: 'authentication_required'}, 401);
     const hash = await digest(data.token);
     const account = this.row(`SELECT a.* FROM account a JOIN session s ON s.email = a.email
       WHERE s.hash = ? AND s.expires > ?`, hash, now);
-    if (!account || (account.deleting && path !== '/delete')) return json({error: 'authentication_required'}, 401);
+    if (!account || account.deleting) return json({error: 'authentication_required'}, 401);
     switch (path) {
       case '/identity': return json({email: account.email, created: account.created});
       case '/account': return json({ok: true, email: account.email, data: JSON.parse(account.data)});
@@ -103,7 +119,7 @@ export class Accounts {
       case '/logout-all':
         this.sql.exec('DELETE FROM session WHERE email = ?', account.email);
         return json({ok: true});
-      case '/delete': return this.deleteAccount(account, data.password);
+      case '/delete': return this.requestDeletion(account, data.password, now);
       default: return json({error: 'not_found'}, 404);
     }
   }
@@ -116,12 +132,33 @@ export class Accounts {
     const existing = this.row('SELECT expires FROM signup WHERE email = ?', email);
     if (existing?.expires > now) return json({verificationRequired: true}, 202);
     this.sql.exec('INSERT OR REPLACE INTO signup VALUES (?, ?, ?, 0)', email, codeHash, now + 15 * minute);
-    try { await this.deliver(email, code); }
+    try { await this.deliver(email, code, 'verify'); }
     catch {
       this.sql.exec('DELETE FROM signup WHERE email = ? AND code = ?', email, codeHash);
       return json({error: 'verification_unavailable'}, 503);
     }
     return json({verificationRequired: true}, 202);
+  }
+
+  async sendLink(kind, email, now) {
+    if (!this.deliver) return false;
+    const code = random(24);
+    const hash = await digest(code);
+    const inserted = this.row(`INSERT INTO account_link VALUES (?, ?, ?, ?)
+      ON CONFLICT(kind, email) DO UPDATE SET hash = excluded.hash, expires = excluded.expires
+      WHERE account_link.expires <= ? RETURNING hash`, kind, email, hash, now + 15 * minute, now);
+    if (!inserted) return true;
+    try { await this.deliver(email, code, kind); }
+    catch {
+      this.sql.exec('DELETE FROM account_link WHERE hash = ?', hash);
+      return false;
+    }
+    return true;
+  }
+
+  async receipt(email, kind) {
+    try { await this.notify?.(email, kind); }
+    catch { /* The operation committed already, even when the receipt fails. */ }
   }
 
   async verify(email, {code, password, data}, now) {
@@ -143,7 +180,9 @@ export class Accounts {
       this.sql.exec('DELETE FROM signup WHERE email = ?', email);
       return true;
     });
-    return verified ? json({verified: true}) : json({error: 'verification_invalid'}, 400);
+    if (!verified) return json({error: 'verification_invalid'}, 400);
+    await this.receipt(email, 'verified');
+    return json({verified: true});
   }
 
   async login(email, password, now) {
@@ -154,7 +193,8 @@ export class Accounts {
     const token = random(32);
     const hash = await digest(token);
     const issued = this.storage.transactionSync(() => {
-      if (!this.row('SELECT 1 FROM account WHERE email = ? AND created = ? AND deleting = 0', email, account.created)) return false;
+      if (!this.row('SELECT 1 FROM account WHERE email = ? AND created = ? AND password = ? AND deleting = 0',
+        email, account.created, account.password)) return false;
       this.sql.exec('DELETE FROM session WHERE email = ? AND expires <= ?', email, now);
       this.sql.exec(`DELETE FROM session WHERE hash IN
         (SELECT hash FROM session WHERE email = ? ORDER BY expires DESC, rowid DESC LIMIT -1 OFFSET 4)`, email);
@@ -164,29 +204,65 @@ export class Accounts {
     return issued ? json({ok: true, token, data: JSON.parse(account.data)}) : json({error: 'invalid_credentials'}, 401);
   }
 
-  async deleteAccount(account, password) {
+  async requestDeletion(account, password, now) {
     if (!this.erase) return json({error: 'erasure_unavailable'}, 503);
-    if (!this.limit('delete:' + await digest(account.email), this.now(), 6, 15 * minute)) {
+    if (!this.limit('delete:' + await digest(account.email), now, 6, 15 * minute)) {
       return json({error: 'rate_limited'}, 429);
     }
     if (!validPassword(password) || !equal(await passwordHash(password, account.salt), account.password)) {
       return json({error: 'invalid_credentials'}, 401);
     }
-    this.sql.exec('UPDATE account SET deleting = 1 WHERE email = ? AND created = ?', account.email, account.created);
+    if (!this.row('SELECT 1 FROM account WHERE email = ? AND password = ? AND deleting = 0', account.email, account.password)) {
+      return json({error: 'invalid_credentials'}, 401);
+    }
+    return await this.sendLink('delete', account.email, now) ? json({accepted: true}, 202)
+      : json({error: 'verification_unavailable'}, 503);
+  }
+
+  async confirmLink(kind, {code, password}, now) {
+    if (typeof code !== 'string' || !/^[a-f0-9]{48}$/.test(code) || (kind === 'reset' && !validPassword(password))) {
+      return json({error: 'link_invalid'}, 400);
+    }
+    const hash = await digest(code);
+    const find = () => this.row(`SELECT a.email, a.created FROM account_link l JOIN account a ON a.email = l.email
+      WHERE l.kind = ? AND l.hash = ? AND l.expires > ? AND a.deleting = 0`, kind, hash, this.now());
+    if (!find()) return json({error: 'link_invalid'}, 400);
+    const salt = kind === 'reset' ? random(16) : null;
+    const updated = salt ? await passwordHash(password, salt) : null;
+    const account = this.storage.transactionSync(() => {
+      const current = find();
+      if (!current) return null;
+      this.sql.exec('DELETE FROM account_link WHERE hash = ?', hash);
+      if (kind === 'reset') {
+        this.sql.exec('UPDATE account SET password = ?, salt = ? WHERE email = ?', updated, salt, current.email);
+        this.sql.exec('DELETE FROM session WHERE email = ?', current.email);
+        this.sql.exec('DELETE FROM account_link WHERE email = ?', current.email);
+      } else {
+        this.sql.exec('UPDATE account SET deleting = 1 WHERE email = ?', current.email);
+      }
+      return current;
+    });
+    if (!account) return json({error: 'link_invalid'}, 400);
+    if (kind === 'delete') return this.deleteAccount(account);
+    await this.receipt(account.email, 'reset-done');
+    return json({reset: true, email: account.email});
+  }
+
+  async deleteAccount(account) {
     try { await this.erase(account.email, account.created); }
     catch (error) {
-      if (error.status === 409 && !account.deleting) {
-        this.sql.exec('UPDATE account SET deleting = 0 WHERE email = ? AND created = ?', account.email, account.created);
-      }
+      this.sql.exec('UPDATE account SET deleting = 0 WHERE email = ? AND created = ?', account.email, account.created);
       return json({error: error.status === 409 ? 'subscription_open' : 'erasure_pending'}, error.status === 409 ? 409 : 503);
     }
     this.storage.transactionSync(() => {
       const current = this.row('SELECT 1 FROM account WHERE email = ? AND created = ?', account.email, account.created);
       if (!current) return;
       this.sql.exec('DELETE FROM signup WHERE email = ?', account.email);
+      this.sql.exec('DELETE FROM account_link WHERE email = ?', account.email);
       this.sql.exec('DELETE FROM session WHERE email = ?', account.email);
       this.sql.exec('DELETE FROM account WHERE email = ?', account.email);
     });
-    return json({deleted: true});
+    await this.receipt(account.email, 'deleted');
+    return json({deleted: true, email: account.email});
   }
 }

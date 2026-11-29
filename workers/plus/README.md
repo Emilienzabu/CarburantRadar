@@ -78,6 +78,12 @@ Le point d’attribution privé `/reward` accepte un compte vérifié et un iden
 
 ## Avant le lancement commercial
 
+### Recette des e-mails Brevo
+
+Les comptes de préproduction liés à une adresse réelle utilisent une base de test séparée. Seule l’adresse exacte `contact@carburantradar.fr` est autorisée. La clé `BREVO_API_KEY` reste un secret Cloudflare. Le plafond commun est de 25 tentatives d’envoi sur une fenêtre de 24 h, avec des limites supplémentaires par adresse et par réseau. Les liens expirent après 15 minutes et nécessitent une confirmation dans la page. Les reçus n’incluent aucun lien secret. [API Brevo](https://developers.brevo.com/reference/send-transac-email)
+
+Dans le menu Compte de préproduction, créer un compte avec l’adresse autorisée, ouvrir le lien reçu, choisir un mot de passe, puis se connecter. Demander ensuite un nouveau lien via **Mot de passe oublié** et vérifier que l’ancienne session et l’ancien mot de passe ne fonctionnent plus. Terminer par **Supprimer mon compte de test**, saisir le mot de passe, puis confirmer depuis le message. Un abonnement de test actif doit être résilié avant la suppression. Les reçus et les éventuelles factures restent respectivement dans la boîte de test et chez Stripe. Les comptes fictifs en `@carburantradar.invalid` continuent à fonctionner avec le mot de passe de préproduction.
+
 La continuité Stripe est limitée à deux heures depuis la dernière échéance payée. Elle concerne uniquement un abonnement récurrent toujours actif, dont la prochaine facture est en brouillon avec finalisation automatique. Un refus de paiement met fin à cette continuité. Une résiliation immédiate retire les droits Stripe dès le traitement du changement.
 
 Le module `src/secure-account-state.mjs` et la passerelle `src/account-gateway.mjs` sont prêts pour l'intégration au proxy historique. Le parcours demande un code par e-mail avec `POST /register`, puis crée le compte avec `POST /verify-email` et les champs `email`, `code`, `password` et `data`. `POST /login` émet une session de 14 jours et `POST /logout-all` révoque toutes les sessions du compte. La passerelle doit être appelée avant le CORS global du proxy. Le proxy doit utiliser l'identité issue de `/identity` sur le même objet sécurisé pour toutes ses routes privées, avec la date de création d'origine lors de la migration.
