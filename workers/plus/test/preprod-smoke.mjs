@@ -36,7 +36,7 @@ await setTimeout(1550);
 const adResults = await Promise.all([post('/plus/simulation/finish', {id: ad.id}, token), post('/plus/simulation/finish', {id: ad.id}, token)]
   .map(async response => (await response).json()));
 assert.equal(adResults.filter(item => item.rewarded).length, 1);
-assert.ok(adResults.every(item => item.credits === 8 && item.rewards.remaining === 9));
+assert.ok(adResults.every(item => item.credits === 7 && item.rewards.remaining === 9));
 assert.equal(status.billing, undefined);
 assert.equal((await post('/plus/reward', {}, token)).status, 404);
 assert.equal((await post('/plus/stripe/webhook')).status, 400);

@@ -40,13 +40,14 @@ export async function deliverExtraAlerts(env, sendNotification, loadStations = s
       if (percent < alert.seuil || !best.station.id ||
           !Number.isFinite(best.station.geom?.lat) || !Number.isFinite(best.station.geom?.lon)) continue;
       const {account, id} = alert;
-      if (!(await call('reserve', {account, id})).reserved) continue;
+      const endpoint = alert.sub.endpoint;
+      if (!(await call('reserve', {account, id, endpoint})).reserved) continue;
       const {station} = best;
       const result = await sendNotification(alert.sub, '⛽ ' + alert.name,
         `${alert.carburant} · ${best.price.toFixed(3).replace('.', ',')} €/L · ${station.adresse || station.ville || 'Station-service'}`,
         env, {stationId: String(station.id), lat: station.geom.lat, lon: station.geom.lon,
           carburant: alert.carburant, country: 'france'});
-      if (result?.expire) await call('remove', {account, id});
+      if (result?.expire) await call('remove', {account, id, endpoint});
     }
     cursor = page.cursor;
   } while (cursor);

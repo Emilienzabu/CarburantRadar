@@ -195,7 +195,102 @@ test('les stations arrivent en JSON et toute redirection du fournisseur est refu
     {code: 'advanced_service_unavailable', status: 503});
 });
 
-test('une recharge confirmée vaut deux crédits et un identifiant ne compte qu’une fois', async () => {
+test('Radar ouvre pour 10 minutes après le premier résultat utilisable et persiste entre appareils', async t => {
+  const db = new DatabaseSync(':memory:');
+  let store = ledger(db);
+  let now = start;
+  let completeAt = start + 3000;
+  let searches = [];
+  let upstream = new Response(null, {status: 503});
+  const params = {lat: 48.8566, lon: 2.3522, radius: 5, fuel: 'E10'};
+  const station = {id: 94160001, geom: {lat: 48.9, lon: 2.35}, e10_prix: 1.65, gazole_prix: 1.75,
+    horaires_automate_24_24: 'Oui'};
+  t.mock.method(globalThis, 'fetch', async url => {
+    searches.push(new URL(url).searchParams.get('where'));
+    await new Promise(resolve => setImmediate(resolve));
+    return upstream.clone();
+  });
+  const env = {
+    USERS: {get: async key => key === 'user:a@example.test' && JSON.stringify({cree: start})},
+    PLUS: {fetch: (url, init) => handleRequest(new Request(url, init), store, adminToken, now,
+      {PLUS_RADAR_PREVIEW: '1'}, () => completeAt)},
+  };
+  const identity = req => ['device-1', 'device-2'].includes(req.headers.get('authorization')) ? 'a@example.test' : null;
+  const call = (path, body, device = 'device-1') =>
+    forwardPlus(request('/plus/' + path, body, {authorization: device}), env, {}, identity, () => false);
+  const radar = (activate, values = params, device) => call('radar', {activate, params: values}, device);
+  const status = async device => (await call('status', {}, device)).json();
+
+  assert.equal((await radar(true, params, 'anonymous')).status, 401);
+  assert.equal((await radar(true, {...params, radius: 275})).status, 400);
+  assert.equal((await radar(false)).status, 409);
+  assert.equal(searches.length, 0);
+  assert.equal((await radar(true)).status, 503);
+  assert.equal((await status()).credits, 5);
+  upstream = Response.json({results: [{...station, e10_prix: null}]});
+  assert.equal((await (await radar(true)).json()).radar.expires, null);
+  assert.equal((await status()).credits, 5);
+
+  upstream = Response.json({results: [station]});
+  const replies = await Promise.all([radar(true), radar(true, params, 'device-2')]);
+  for (const response of replies) {
+    const result = await response.json();
+    assert.equal(result.credits, 4);
+    assert.equal(result.results[0].e10_prix, 1.65);
+    assert.equal(result.radar.expires, completeAt + 600000);
+  }
+  store = ledger(db);
+  const restored = await status('device-2');
+  assert.equal(restored.radar.expires, completeAt + 600000);
+  assert.deepEqual(restored.history.map(({amount, reason, time}) => ({amount, reason, time})),
+    [{amount: -1, reason: 'radar', time: completeAt}]);
+
+  const changed = await (await radar(false, {lat: 45.75, lon: 4.85, radius: 20, fuel: 'Gazole'})).json();
+  assert.equal(changed.results[0].gazole_prix, 1.75);
+  assert.equal(changed.credits, 4);
+  assert.equal(searches.at(-1), "within_distance(geom,geom'POINT(4.85 45.75)',20000m)");
+
+  now = restored.radar.expires - 1;
+  completeAt = restored.radar.expires;
+  assert.equal((await radar(false)).status, 409);
+  now++;
+  const count = searches.length;
+  assert.equal((await radar(false)).status, 409);
+  assert.equal((await status()).radar.expires, null);
+  assert.equal(searches.length, count);
+  assert.equal((await status()).credits, 4);
+  assert.equal((await (await radar(true)).json()).credits, 3);
+  for (let i = 0; i < 3; i++) {
+    now += 600000;
+    completeAt = now;
+    assert.equal((await radar(true)).status, 200);
+  }
+  assert.equal((await status()).credits, 0);
+  assert.equal((await radar(false)).status, 200);
+  now += 600000;
+  completeAt = now;
+  assert.deepEqual(await (await radar(true)).json(), {error: 'credits_insufficient'});
+});
+
+test('Radar est illimité pour Plus avec un solde nul', async t => {
+  const store = ledger();
+  for (let i = 5; i >= 1; i--) store.unlockAnalysis('plus', start - i * 86400000);
+  store.saveStripeSubscription('sub_Radar', 'plus', {plan: 'month', status: 'active',
+    until: start + 900000, periodEnd: start + 900000, cancelAtPeriodEnd: true}, null, start);
+  t.mock.method(globalThis, 'fetch', async () => Response.json({results: [
+    {id: 94160003, geom: {lat: 48.85, lon: 2.35}, e85_prix: 1.1, horaires_automate_24_24: 'Oui'},
+  ]}));
+  const query = request('/radar', {account: 'plus', activate: false,
+    params: {lat: 48.86, lon: 2.35, radius: 5, fuel: 'E85'}});
+  const result = await (await handleRequest(query, store, adminToken, start, {PLUS_RADAR_PREVIEW: '1'})).json();
+  assert.equal(result.credits, 0);
+  assert.equal(result.plus.active, true);
+  assert.equal(result.radar.expires, null);
+  assert.equal(result.results.length, 1);
+  assert.equal(store.history('plus').filter(entry => entry.reason === 'radar').length, 0);
+});
+
+test('une recharge confirmée vaut un crédit et un identifiant ne compte qu’une fois', async () => {
   const store = ledger();
   const grant = (account, event, headers) =>
     handleRequest(request('/reward', {account, event}, headers), store, adminToken, start);
@@ -204,10 +299,10 @@ test('une recharge confirmée vaut deux crédits et un identifiant ne compte qu�
   const parallel = await Promise.all([grant('a', 'test-1', headers), grant('a', 'test-1', headers)]);
   const sameAccount = await Promise.all(parallel.map(response => response.json()));
   const wrongAccount = await (await grant('b', 'test-1', headers)).json();
-  assert.deepEqual([...sameAccount.map(result => result.credits), wrongAccount.credits], [7, 7, 5]);
+  assert.deepEqual([...sameAccount.map(result => result.credits), wrongAccount.credits], [6, 6, 5]);
   assert.equal(sameAccount.filter(result => result.rewarded).length, 1);
   assert.equal(wrongAccount.rewarded, false);
-  assert.deepEqual(store.history('a').map(entry => ({...entry})), [{id: 1, amount: 2, reason: 'reward', time: start}]);
+  assert.deepEqual(store.history('a').map(entry => ({...entry})), [{id: 1, amount: 1, reason: 'reward', time: start}]);
   assert.deepEqual(store.history('b'), []);
 });
 
@@ -230,7 +325,7 @@ test('le quota de simulation compte uniquement les récompenses confirmées sur 
     const [a,b] = await Promise.all([post('finish', now + 1500, 'a', {id}), post('finish', now + 1500, 'a', {id})]
       .map(async response => (await response).json()));
     assert.equal(Number(a.rewarded) + Number(b.rewarded), 1);
-    assert.equal(a.credits, 7 + 2 * i);
+    assert.equal(a.credits, 6 + i);
     assert.equal(a.rewards.remaining, 9 - i);
   }
   const windowMs = 18000000;
@@ -297,7 +392,7 @@ test('le serveur vérifie les détours, garde le résultat et refuse de débiter
   assert.equal(store.status('b', start).credits, 5);
 });
 
-test('les alertes supplémentaires sont privées, renouvelables et expirent après sept jours', async () => {
+test('une alerte est activée une fois, peut être modifiée, mise en pause et supprimée sans nouveau débit', async () => {
   const store = ledger();
   const id = crypto.randomUUID();
   const endpoint = (action, account, now, body = {}, env = alertPreview) =>
@@ -311,27 +406,70 @@ test('les alertes supplémentaires sont privées, renouvelables et expirent apr�
   const create = async () => (await endpoint('add', 'a', start, {settings: fixtureAlert, confirm: true})).json();
   const results = await Promise.all([create(), create()]);
   assert.equal(results[0].alerts.length, 1);
-  assert.equal(results[1].credits, 3);
+  assert.equal(results[1].credits, 4);
   assert.equal(results[0].alerts[0].sub, undefined);
+  assert.equal(results[0].alerts[0].active, true);
+  assert.equal(results[0].alerts[0].until, null);
+  assert.equal(store.history('a').filter(entry => entry.reason === 'alert').length, 1);
   assert.equal((await endpoint('add', 'a', start, {id: crypto.randomUUID(), settings: fixtureAlert})).status, 409);
-  assert.equal((await endpoint('renew', 'b', start)).status, 404);
-  const ends = results[0].alerts[0].until;
-  assert.equal(ends, start + 7 * 86400000);
-  assert.equal(store.alerts('a', ends)[0].active, false);
-  assert.equal((await (await endpoint('renew', 'a', ends - 1)).json()).credits, 3);
-  assert.equal((await endpoint('renew', 'a', ends)).status, 409);
-  assert.equal(store.status('a', ends).credits, 3);
-  assert.equal((await (await endpoint('renew', 'a', ends, {confirm: true})).json()).credits, 1);
-  assert.equal((await (await endpoint('renew', 'a', ends)).json()).credits, 1);
-  assert.equal((await endpoint('remove', 'b', ends)).status, 200);
-  assert.equal((await (await endpoint('remove', 'a', ends)).json()).alerts.length, 0);
-  assert.equal((await endpoint('add', 'a', ends, {settings: fixtureAlert})).status, 404);
+  assert.equal((await endpoint('toggle', 'b', start, {active: true})).status, 404);
+  assert.equal((await endpoint('edit', 'b', start, {settings: fixtureAlert})).status, 404);
+  const {sub, ...withoutSubscription} = fixtureAlert;
+  const after = start + 8 * 86400000;
+  assert.equal(store.alerts('a', after)[0].active, true);
+  const paused = await (await endpoint('toggle', 'a', after, {active: false})).json();
+  assert.equal(paused.alerts[0].active, false);
+  assert.equal(paused.alerts[0].paused, true);
+  assert.equal(paused.credits, 4);
+  const edited = await (await endpoint('edit', 'a', after, {settings: {...withoutSubscription, rayon: 50, seuil: 6}})).json();
+  assert.equal(edited.alerts[0].rayon, 50);
+  assert.equal(edited.alerts[0].seuil, 6);
+  assert.equal(edited.alerts[0].active, false);
+  const reactivated = await (await endpoint('toggle', 'a', after, {active: true})).json();
+  assert.equal(reactivated.alerts[0].active, true);
+  assert.equal(reactivated.credits, 4);
+  assert.equal((await endpoint('remove', 'b', after)).status, 200);
+  assert.equal((await (await endpoint('remove', 'a', after)).json()).alerts.length, 0);
+  assert.equal((await endpoint('add', 'a', after, {settings: fixtureAlert})).status, 404);
   const code = await store.issue({months: 6, maxUses: 1}, start);
   const access = await store.redeem('b', code.code, start);
   const plusAlert = await (await endpoint('add', 'b', start, {settings: fixtureAlert})).json();
   assert.equal(plusAlert.credits, 5);
   assert.equal(plusAlert.alerts[0].until, null);
-  assert.equal(store.alerts('b', access.plus.until)[0].active, false);
+  assert.equal(store.alerts('b', access.plus.until)[0].active, true);
+  const preview = {PLUS_ALERTS_PREVIEW: '1'};
+  const simulated = await (await endpoint('add', 'preview', start,
+    {settings: withoutSubscription, confirm: true}, preview)).json();
+  assert.equal(simulated.alerts[0].active, true);
+  assert.equal(simulated.credits, 4);
+  assert.equal(simulated.alertsPreview, true);
+  assert.equal(store.scheduledAlerts('', start).alerts.some(alert => alert.account === 'preview'), false);
+  for (let index = 0; index < 4; index++) {
+    assert.equal((await endpoint('add', 'preview', start,
+      {id: crypto.randomUUID(), settings: {...withoutSubscription, rayon: 50, seuil: index + 1}, confirm: true}, preview)).status, 200);
+  }
+  assert.equal((await endpoint('add', 'preview', start,
+    {id: crypto.randomUUID(), settings: {...withoutSubscription, rayon: 20}, confirm: true}, preview)).status, 409);
+  assert.equal(store.status('preview', start).credits, 0);
+  assert.equal(store.alerts('preview', start, null, true).length, 5);
+});
+
+test('la migration conserve les alertes existantes et leur seuil historique', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE extra_alert (account TEXT NOT NULL, id TEXT NOT NULL,
+    data TEXT NOT NULL, until INTEGER, removed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (account, id));`);
+  const id = crypto.randomUUID();
+  const ends = start + 1000;
+  db.prepare('INSERT INTO extra_alert VALUES (?, ?, ?, ?, 0)')
+    .run('legacy', id, JSON.stringify({...fixtureAlert, seuil: 8}), ends);
+  const store = ledger(db);
+  assert.equal(store.alerts('legacy', start)[0].active, true);
+  assert.equal(store.alerts('legacy', ends)[0].active, false);
+  store.editAlert('legacy', id, {...fixtureAlert, rayon: 50, seuil: 8});
+  store.setAlertActive('legacy', id, true);
+  assert.equal(store.alerts('legacy', ends)[0].active, true);
+  assert.equal(store.alerts('legacy', ends)[0].seuil, 8);
+  assert.equal(store.status('legacy', ends).credits, 5);
 });
 
 test('le traitement planifié envoie une fois par jour et transmet la station cible', async () => {
@@ -356,7 +494,12 @@ test('le traitement planifié envoie une fois par jour et transmet la station ci
   expired = true;
   await deliverExtraAlerts(env, send, load);
   assert.equal(sent.length, 2);
-  assert.equal(store.alerts('a', now).length, 0);
+  assert.equal(store.alerts('a', now)[0].needsNotifications, true);
+  assert.equal(store.alerts('a', now)[0].active, false);
+  assert.equal(store.scheduledAlerts('', now).alerts.length, 0);
+  store.setAlertActive('a', id, true, fixtureAlert.sub);
+  assert.equal(store.alerts('a', now)[0].active, true);
+  assert.equal(store.status('a', now).credits, 4);
   assert.equal((await handleRequest(request('/scheduled/alerts', {}), store, adminToken, now, alertPreview)).status, 403);
 });
 

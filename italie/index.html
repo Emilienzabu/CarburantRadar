@@ -334,6 +334,8 @@ button:active{transform:scale(.97)}
   "operatingSystem": "Any (Progressive Web App)"
 }
 </script>
+<link rel="stylesheet" href="../france/ui.css">
+<script src="../france/ui.js" defer></script>
 </head>
 <body>
 <div id="splash">
@@ -351,7 +353,7 @@ button:active{transform:scale(.97)}
   <button class="nav-btn" id="nav-map" onclick="showPage('map')"><span data-icon="map" data-icon-taille="20px"></span>Mappa</button>
   <button class="nav-btn active" id="nav-radar" onclick="showPage('radar')"><span><img src="../icons/icon-96.png" alt="" width="20" height="20" style="border-radius:5px;vertical-align:-0.3em" onerror="this.parentElement.setAttribute('data-icon','fuel');this.remove();hydraterIcones();"></span>Radar</button>
   <button class="nav-btn" id="nav-trajet" onclick="showPage('trajet')"><span data-icon="compass" data-icon-taille="20px"></span>Percorso</button>
-  <button class="nav-btn" id="nav-analyse" style="opacity:.4" onclick="alert('La modalità Analisi non è ancora disponibile per l\'Italia.')"><span data-icon="chart" data-icon-taille="20px"></span>Analisi</button>
+  <button class="nav-btn" id="nav-analyse" style="opacity:.4" onclick="crUi.notify({type:'info',title:'Analisi',message:'La modalità Analisi non è ancora disponibile per l\'Italia.'})"><span data-icon="chart" data-icon-taille="20px"></span>Analisi</button>
 </div>
 
 <div class="page" id="page-map"><div id="map"></div></div>
@@ -410,8 +412,8 @@ button:active{transform:scale(.97)}
       <div id="suggestions" style="display:none;position:absolute;left:0;right:0;top:100%;background:var(--input-bg);border-radius:0 0 8px 8px;z-index:100;max-height:200px;overflow-y:auto;border:1px solid var(--input-border);border-top:none"></div>
     </div>
     <div id="trajetReperes" style="display:none;gap:6px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px"></div>
-    <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px">Carburante</div>
-    <select id="trajetCarb" class="modal-input" style="margin-bottom:16px">
+    <div id="trajetCarbLabel" style="font-size:12px;color:var(--text-muted);margin-bottom:6px">Carburante</div>
+    <select id="trajetCarb" class="modal-input" style="margin-bottom:16px" data-cr-select="choices" aria-labelledby="trajetCarbLabel">
       <option value="benzina">Benzina</option>
       <option value="gasolio">Gasolio</option>
       <option value="gpl">GPL</option>
@@ -614,7 +616,7 @@ button:active{transform:scale(.97)}
         <input class="modal-input" id="compteMdpConfirm" type="password" placeholder="Conferma password" autocomplete="new-password" style="padding-right:42px">
         <button type="button" onclick="basculerVisibiliteMdp('compteMdpConfirm',this)" style="position:absolute;right:2px;top:2px;width:38px;height:38px;background:none;color:var(--text-muted);border:none;margin:0;padding:0"><span data-icon="eye" data-icon-taille="18px"></span></button>
       </div>
-      <div id="compteErreur" style="display:none;font-size:12px;color:var(--danger);margin-bottom:10px"></div>
+      <div id="compteErreur" class="cr-ui-inline-error" role="alert" style="display:none;font-size:12px;margin-bottom:10px"></div>
       <button class="add-btn" style="background:var(--accent);color:var(--accent-text);margin-bottom:6px" onclick="validerFormulaireCompte()" id="btnActionCompte">Accedi</button>
       <div id="compteAvertRecup" style="font-size:10px;color:var(--footer-muted);display:none">Nessuna email di recupero: conserva bene la tua password, non può essere reimpostata.</div>
     </div>
@@ -639,7 +641,7 @@ button:active{transform:scale(.97)}
   <div class="acc-body" id="alertAcc">
     <div class="alert-box">
       <div class="alert-row"><div class="alert-label">Attiva gli avvisi</div>
-        <label class="toggle"><input type="checkbox" id="alertToggle" onchange="toggleAlert(this.checked)"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+        <label class="toggle"><input type="checkbox" id="alertToggle" aria-label="Avvisi di riduzione dei prezzi" onchange="toggleAlert(this.checked)"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
       </div>
       <div class="alert-sub">Notifica alle 7:10 se un distributore della tua zona scende sotto la soglia configurata rispetto alla media locale, o raggiunge il suo miglior scarto da diversi giorni.</div>
       <div class="alert-status" id="alertStatus">Avvisi disattivati</div>
@@ -668,7 +670,7 @@ button:active{transform:scale(.97)}
       <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin-top:10px;">
         <span id="navLabelMaps" style="font-size:13px;font-weight:600;color:var(--text-muted);transition:color .2s;">Google Maps</span>
         <label class="toggle">
-          <input type="checkbox" id="navToggle" onchange="toggleNavPreference(this.checked)">
+          <input type="checkbox" id="navToggle" aria-label="Usa Waze per gli itinerari" onchange="toggleNavPreference(this.checked)">
           <div class="toggle-track"></div>
           <div class="toggle-thumb"></div>
         </label>
@@ -681,7 +683,7 @@ button:active{transform:scale(.97)}
       <div class="side-item-name">Tema dell'applicazione</div>
       <div class="side-item-sub">Chiaro o scuro</div>
       <label class="toggle" style="margin-top:8px;">
-        <input type="checkbox" id="themeToggle" onchange="toggleTheme(this.checked)">
+        <input type="checkbox" id="themeToggle" aria-label="Attiva il tema chiaro" onchange="toggleTheme(this.checked)">
         <div class="toggle-track"></div>
         <div class="toggle-thumb"></div>
       </label>
@@ -743,18 +745,18 @@ button:active{transform:scale(.97)}
 <div class="modal" id="alertModal">
   <div class="modal-box">
     <div class="modal-title"><span data-icon="bell" data-icon-taille="16px"></span> Configura avvisi</div>
-    <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Carburante da monitorare</div>
-    <select id="alertCarb" class="modal-input" >
+    <div id="alertCarbLabel" style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Carburante da monitorare</div>
+    <select id="alertCarb" class="modal-input" data-cr-select="choices" aria-labelledby="alertCarbLabel">
       <option value="benzina">Benzina</option><option value="gasolio">Gasolio</option><option value="gpl">GPL</option><option value="metano">Metano</option>
     </select>
-    <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Posizione di riferimento</div>
-    <select id="alertLoc" class="modal-input" ></select>
-    <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Raggio della zona</div>
-    <select id="alertRayon" class="modal-input" >
+    <div id="alertLocLabel" style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Posizione di riferimento</div>
+    <select id="alertLoc" class="modal-input" data-cr-select aria-labelledby="alertLocLabel"></select>
+    <div id="alertRayonLabel" style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Raggio della zona</div>
+    <select id="alertRayon" class="modal-input" data-cr-select="choices" data-columns="2" aria-labelledby="alertRayonLabel">
       <option value="5">5 km</option><option value="10">10 km</option><option value="20">20 km</option><option value="50">50 km</option>
     </select>
-    <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Soglia di scarto vs media zona</div>
-    <select id="alertSeuil" class="modal-input" >
+    <div id="alertSeuilLabel" style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Soglia di scarto vs media zona</div>
+    <select id="alertSeuil" class="modal-input" data-cr-select="choices" data-columns="2" aria-labelledby="alertSeuilLabel">
       <option value="2">-2% (frequente)</option><option value="3" selected>-3% (consigliato)</option><option value="5">-5% (più raro)</option><option value="8">-8% (raro)</option>
     </select>
     <div class="modal-row"><button class="modal-cancel" onclick="closeAlertModal()">Annulla</button><button class="modal-ok" onclick="confirmAlert()">Attiva</button></div>
@@ -1545,23 +1547,24 @@ function updateAlertUI(){
 function toggleAlert(e){if(e)activateAlert();else deactivateAlert();}
 function activateAlert(){
   var reps=getReps(),sel=document.getElementById('alertLoc');sel.innerHTML='';
-  if(la!==null){var o=document.createElement('option');o.value='current';o.textContent='📍 Position actuelle';sel.appendChild(o);}
+  if(la!==null){var o=document.createElement('option');o.value='current';o.textContent='Posizione attuale';sel.appendChild(o);}
   reps.forEach(function(r,i){var o=document.createElement('option');o.value=i;o.textContent='📍 '+r.name;sel.appendChild(o);});
-  if(!sel.options.length){alert('Localise-toi ou ajoute un repère !');document.getElementById('alertToggle').checked=false;return;}
+  if(!sel.options.length){crUi.notify({type:'info',title:'Scegli una posizione',message:'Usa la tua posizione o aggiungi un segnaposto.'});document.getElementById('alertToggle').checked=false;return;}
   document.getElementById('alertCarb').value=fu;
   var infoExistant=getLs('cr_alert_info');
   document.getElementById('alertRayon').value=(infoExistant&&infoExistant.rayon)||5;
   document.getElementById('alertSeuil').value=(infoExistant&&infoExistant.seuil)||3;
   document.getElementById('alertModal').classList.add('on');
+  crUi.enhanceSelects(document.getElementById('alertModal'));
 }
 function closeAlertModal(){document.getElementById('alertModal').classList.remove('on');document.getElementById('alertToggle').checked=false;}
 function confirmAlert(){
   var carb=document.getElementById('alertCarb').value,locVal=document.getElementById('alertLoc').value,lat2,lon2;
   var rayon=parseInt(document.getElementById('alertRayon').value),seuil=parseInt(document.getElementById('alertSeuil').value);
   if(locVal==='current'){lat2=la;lon2=lo;}else{var rep=getReps()[parseInt(locVal)];lat2=rep.lat;lon2=rep.lon;}
-  if(!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window)){alert('Notifications non supportées sur ce navigateur.');closeAlertModal();return;}
+  if(!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window)){crUi.notify({type:'error',title:'Notifiche non disponibili',message:'Questo browser non consente di attivare gli avvisi. Prova da un altro browser compatibile.'});closeAlertModal();return;}
   Notification.requestPermission().then(function(perm){
-    if(perm!=='granted'){alert('Autorise les notifications.');closeAlertModal();return;}
+    if(perm!=='granted'){crUi.notify({type:'info',title:'Autorizzazione alle notifiche',message:'Autorizza le notifiche nelle impostazioni del browser per ricevere gli avvisi.'});closeAlertModal();return;}
     navigator.serviceWorker.ready.then(function(reg){
       // Réutilise l'abonnement push existant s'il y en a déjà un, sinon en crée un nouveau
       return reg.pushManager.getSubscription().then(function(existant){
@@ -1572,9 +1575,9 @@ function confirmAlert(){
       fetch(PROXY+'/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lat:lat2,lon:lon2,carburant:carb,rayon:rayon,seuil:seuil,names:getNames(),sub:subscription.toJSON()})})
       .then(function(r){return r.json();}).then(function(d){
         if(d.ok){setLs('cr_alert_key',d.key);setLs('cr_alert_info',{carburant:carb,lat:lat2,lon:lon2,rayon:rayon,seuil:seuil});document.getElementById('alertModal').classList.remove('on');updateAlertUI();}
-        else{alert('Errore di attivazione.');closeAlertModal();}
-      }).catch(function(){alert('Errore di attivazione.');closeAlertModal();});
-    }).catch(function(){alert('Impossible de créer l\'abonnement aux notifications sur cet appareil.');closeAlertModal();});
+        else{crUi.notify({type:'error',title:'Impossibile attivare l’avviso',message:'Riprova dalle impostazioni degli avvisi.'});closeAlertModal();}
+      }).catch(function(){crUi.notify({type:'error',title:'Impossibile attivare l’avviso',message:'Riprova dalle impostazioni degli avvisi.'});closeAlertModal();});
+    }).catch(function(){crUi.notify({type:'error',title:'Notifiche non disponibili su questo dispositivo',message:'Riprova da un altro browser compatibile.'});closeAlertModal();});
   });
 }
 function deactivateAlert(){
@@ -1611,10 +1614,11 @@ function rechercherDepuisRepere(i){
   load();
 }
 var repereEnAttenteCoords=null;
-function openAddRepere(){if(la===null){alert('Localizzati prima!');return;}repereEnAttenteCoords=null;document.getElementById('repName').value='';document.getElementById('repPos').textContent=la.toFixed(4)+', '+lo.toFixed(4);document.getElementById('repModal').classList.add('on');}
+function openAddRepere(){if(la===null){crUi.notify({type:'info',title:'Scegli una posizione',message:'Usa la tua posizione o aggiungi un segnaposto.'});return;}repereEnAttenteCoords=null;document.getElementById('repName').value='';document.getElementById('repPos').textContent=la.toFixed(4)+', '+lo.toFixed(4);document.getElementById('repModal').classList.add('on');}
 function closeRepModal(){document.getElementById('repModal').classList.remove('on');repereEnAttenteCoords=null;}
 function saveRepere(){
-  var nom=document.getElementById('repName').value.trim();if(!nom){alert('Inserisci un nome!');return;}
+  var champNom=document.getElementById('repName'),nom=champNom.value.trim();
+  if(!nom){crUi.notify({type:'error',title:'Nome del segnaposto mancante',message:'Assegna un nome al segnaposto per salvarlo.'});champNom.focus();return;}
   var coords=repereEnAttenteCoords||{lat:la,lon:lo};
   var reps=getReps();reps.push({name:nom,lat:coords.lat,lon:coords.lon});setReps(reps);
   repereEnAttenteCoords=null;closeRepModal();renderRepList();updateMapMarkers();renderTrajetReperes();synchroniserVersServeur();
@@ -1653,7 +1657,7 @@ function toggleCtx(id,fav){
   var card=document.getElementById('card-'+id);if(!card)return;
   var menu=document.createElement('div');menu.className='ctx-menu';
   var b1=document.createElement('button');b1.className='ctx-item';b1.innerHTML=ic('chart','14px')+' Analizza questo distributore';b1.style.color='var(--text-muted)';
-  b1.onclick=function(){closeAllCtx();alert('La modalità Analisi non è ancora disponibile per l\'Italia.');};
+  b1.onclick=function(){closeAllCtx();crUi.notify({type:'info',title:'Analisi',message:'La modalità Analisi non è ancora disponibile per l\'Italia.'});};
   var d1=document.createElement('div');d1.className='ctx-divider';
   var b2=document.createElement('button');b2.className='ctx-item';b2.innerHTML=ic('edit','14px')+' Rinomina';
   b2.onclick=function(){openRenameModal(id);};
@@ -1839,7 +1843,9 @@ document.addEventListener('click',function(e){
 var trajetDestCoords=null,trajetDestLat=null,trajetDestLon=null;
 function initTrajetPage(){
   var info=getLs('cr_alert_info');
-  document.getElementById('trajetCarb').value=(info&&info.carburant)?info.carburant:fu;
+  var carb=document.getElementById('trajetCarb');
+  carb.value=(info&&info.carburant)?info.carburant:fu;
+  crUi.refreshSelect(carb);
   renderTrajetReperes();
 }
 function renderTrajetReperes(){
@@ -1872,17 +1878,17 @@ function enregistrerDestinationFavorite(){
   var nom=document.getElementById('trajetDest').value.trim()||'Destinazione';
   var favs=getDestFavs();favs.push({name:nom,lat:trajetDestLat,lon:trajetDestLon});setDestFavs(favs);
   renderDestFavList();renderTrajetReperes();synchroniserVersServeur();
-  alert('Destinazione aggiunta ai preferiti!');
+  crUi.notify({type:'success',title:'Destinazione salvata',message:'Puoi sceglierla di nuovo dalle tue destinazioni preferite.'});
 }
 function lancerTrajet(){
   var dest=document.getElementById('trajetDest').value.trim();
-  if(!dest){alert('Entre une destination !');return;}
+  if(!dest){crUi.notify({type:'error',title:'Indica una destinazione',message:'Inserisci un indirizzo o una città per cercare il percorso.'});document.getElementById('trajetDest').focus();return;}
   var btn=document.getElementById('trajetBtn'),res=document.getElementById('trajetResult');
   if(la===null){
     btn.textContent='Localisation...';btn.disabled=true;
     res.innerHTML='<div class="empty"><div class="spinner"></div><div style="font-size:13px;color:var(--text)">Localizzazione in corso...</div></div>';
     obtenirPosition(function(){lancerTrajetSuite(dest);},function(){
-      alert('Impossibile localizzarti. Controlla di aver autorizzato la geolocalizzazione.');
+      crUi.notify({type:'error',title:'Posizione non disponibile',message:'Controlla che il browser possa accedere alla tua posizione.'});
       btn.textContent='Trouver la meilleure station';btn.disabled=false;res.innerHTML='';
     });
     return;

@@ -175,5 +175,5 @@ export async function detailedTrip(params, route, load = fetch) {
   if (choices.every(choice => choice.station.id === byCost[0].id)) {
     choices.push({label: 'Autre option vérifiée', station: byCost[1]});
   }
-  return {choices, verified: verified.length};
+  return {choices, verified: verified.length, direct: {km: direct.distance / 1000, minutes: direct.duration / 60}};
 }

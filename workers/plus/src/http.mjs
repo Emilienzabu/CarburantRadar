@@ -1,6 +1,7 @@
 import { LedgerError } from './ledger.mjs';
 import { beginCheckout, billingPortal, billingReady, reconcileBilling, stripeWebhook } from './billing.mjs';
 import { detailedAnalysis, detailedTrip } from './advanced.mjs';
+import {radarParameters, searchRadar} from './radar.mjs';
 
 const advancedInFlight = new WeakMap();
 
@@ -25,10 +26,12 @@ function accountStatus(ledger, env, account, now, created) {
   }
   const analysis = ledger.analysis(account, now);
   if (env.PLUS_ANALYSIS_PREVIEW === '1') status.analysis = analysis;
+  if (env.PLUS_RADAR_PREVIEW === '1') status.radar = ledger.radar(account, now);
   if (env.PLUS_TRIP_PREVIEW === '1') status.trip = true;
   if (env.PLUS_ALERTS_PREVIEW === '1') {
-    status.alerts = ledger.alerts(account, now, created);
-    if (env.PLUS_ALERTS_DELIVERY !== '1') status.alertsPreview = true;
+    const preview = env.PLUS_ALERTS_DELIVERY !== '1';
+    status.alerts = ledger.alerts(account, now, created, preview);
+    if (preview) status.alertsPreview = true;
   }
   if (billingReady(env)) {
     status.billing = {test: true, hasCustomer: !!ledger.customer(account),
@@ -60,7 +63,7 @@ async function adminAuthorized(request, secret) {
   return mismatch === 0;
 }
 
-export async function handleRequest(request, ledger, adminToken, now = Date.now(), billingEnv = {}) {
+export async function handleRequest(request, ledger, adminToken, now = Date.now(), billingEnv = {}, clock = () => now) {
   const {pathname} = new URL(request.url);
   if (request.method !== 'POST') return reply({error: 'method_not_allowed'}, 405);
   if (['/issue', '/reward', '/scheduled/alerts', '/scheduled/reserve', '/scheduled/remove'].includes(pathname) &&
@@ -108,6 +111,15 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
         return reply(accountStatus(ledger, billingEnv, account, now, created));
       case '/checkout': return reply(await beginCheckout(ledger, billingEnv, account, data.plan, now, created));
       case '/portal': return reply(await billingPortal(ledger, billingEnv, account));
+      case '/radar': {
+        if (billingEnv.PLUS_RADAR_PREVIEW !== '1') throw new LedgerError('radar_unavailable', 503);
+        const params = radarParameters(data.params);
+        const activate = data.activate === true;
+        ledger.checkRadar(account, now, created, activate);
+        const {results, completedAt, usable} = await searchRadar(params, clock);
+        ledger.completeRadar(account, completedAt, created, activate, usable);
+        return reply({...accountStatus(ledger, billingEnv, account, completedAt, created), results});
+      }
       case '/analysis': {
         if (billingEnv.PLUS_ANALYSIS_PREVIEW !== '1') throw new LedgerError('analysis_unavailable', 503);
         const state = ledger.status(account, now, created);
@@ -141,28 +153,38 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
         const state = ledger.status(account, now, created);
         if (!state.plus.active && data.confirm !== true) throw new LedgerError('confirmation_required', 409);
         if (!state.plus.active && state.credits < 1) throw new LedgerError('credits_insufficient', 409);
-        const saved = await prepareAdvanced(ledger, account, async () => {
+        return await prepareAdvanced(ledger, account, async () => {
           const result = await detailedTrip(data.params, billingEnv.PLUS_OSRM_URL);
-          return ledger.saveTripResult(account, data.id, params, result, now, created, data.confirm === true);
+          const completedAt = clock();
+          const saved = ledger.saveTripResult(account, data.id, params, result, completedAt, created, data.confirm === true);
+          return reply({...accountStatus(ledger, billingEnv, account, completedAt, created), result: saved});
         });
-        return reply({...accountStatus(ledger, billingEnv, account, now, created), result: saved});
       }
       case '/alerts/add':
+      case '/alerts/edit':
       case '/alerts/renew':
-      case '/alerts/remove':
+      case '/alerts/toggle':
+      case '/alerts/remove': {
         if (billingEnv.PLUS_ALERTS_PREVIEW !== '1') throw new LedgerError('extra_alert_unavailable', 503);
-        if (pathname === '/alerts/add') ledger.addAlert(account, data.id, data.settings, now, created, data.confirm === true);
-        if (pathname === '/alerts/renew') ledger.renewAlert(account, data.id, now, created, data.confirm === true);
+        const preview = billingEnv.PLUS_ALERTS_DELIVERY !== '1';
+        if (pathname === '/alerts/add') ledger.addAlert(account, data.id, data.settings, now, created, data.confirm === true, preview);
+        if (pathname === '/alerts/edit') ledger.editAlert(account, data.id, data.settings, preview);
+        if (pathname === '/alerts/renew') ledger.setAlertActive(account, data.id, true, data.sub, preview);
+        if (pathname === '/alerts/toggle') ledger.setAlertActive(account, data.id, data.active, data.sub, preview);
         if (pathname === '/alerts/remove') ledger.removeAlert(account, data.id);
         return reply(accountStatus(ledger, billingEnv, account, now, created));
+      }
       case '/reward': return reply(ledger.reward(account, data.event, now, created));
-      case '/scheduled/reserve': return reply({reserved: ledger.reserveAlertDelivery(account, data.id, now)});
+      case '/scheduled/reserve': return reply({reserved: ledger.reserveAlertDelivery(account, data.id, now, data.endpoint)});
       case '/scheduled/remove':
-        ledger.removeAlert(account, data.id);
-        return reply({removed: true});
+        ledger.detachAlertSubscription(account, data.id, data.endpoint);
+        return reply({detached: true});
       default: return reply({error: 'not_found'}, 404);
     }
   } catch (error) {
+    if (pathname === '/radar' && (!(error instanceof LedgerError) || error.status >= 500)) {
+      return reply({error: 'radar_unavailable'}, 503);
+    }
     if (error instanceof LedgerError) return reply({error: error.code}, error.status);
     if (pathname === '/analysis' || pathname === '/trip') return reply({error: 'advanced_service_unavailable'}, 503);
     throw error;

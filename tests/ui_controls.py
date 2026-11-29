@@ -1,0 +1,155 @@
+from os import environ
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+
+ORIGIN = "http://localhost:8765"
+ROOT = Path(__file__).resolve().parents[1]
+ASSETS = {
+    "/france/": ("france/index.html", "text/html"),
+    "/espagne/": ("espagne/index.html", "text/html"),
+    "/italie/": ("italie/index.html", "text/html"),
+    "/france/ui.js": ("france/ui.js", "application/javascript"),
+    "/france/ui.css": ("france/ui.css", "text/css"),
+    "/france/plus.js": ("france/plus.js", "application/javascript"),
+    "/france/plus.css": ("france/plus.css", "text/css"),
+    "/france/plus-rewarded.mjs": ("france/plus-rewarded.mjs", "application/javascript"),
+    "/icons/icon-96.png": ("icons/icon-96.png", "image/png"),
+}
+
+
+def respond(route):
+    asset = ASSETS.get(route.request.url.removeprefix(ORIGIN))
+    if asset:
+        filename, mime = asset
+        route.fulfill(body=(ROOT / filename).read_bytes(), content_type=mime)
+    else:
+        route.abort()
+
+
+def setup(context, path="/france/"):
+    page = context.new_page()
+    dialogs = []
+    def dismiss(dialog):
+        dialogs.append(dialog.type)
+        dialog.dismiss()
+    page.on("dialog", dismiss)
+    page.route("**/*", respond)
+    page.add_init_script("""
+      localStorage.setItem('cr_onboarding_vu', 'true');
+      localStorage.setItem('cr_tuto_vu', 'true');
+      localStorage.setItem('cr_vehicles', JSON.stringify([
+        { id: 'small', nom: 'Citadine', reservoir: 42, conso: 5.3, type: null },
+        { id: 'long', nom: 'Familiale', reservoir: 55, conso: 6.5, type: null }
+      ]));
+      localStorage.setItem('cr_vehicle_default', 'small');
+      localStorage.setItem('cr_reps', JSON.stringify([{name: 'Travail', lat: 48.8, lon: 2.3}]));
+    """)
+    page.goto(ORIGIN + path)
+    expect(page.locator("#splash")).to_be_hidden()
+    return page, dialogs
+
+
+def check_layout(browser, profile, options):
+    with browser.new_context(**options, locale="fr-FR", service_workers="block") as context:
+        page, dialogs = setup(context)
+        page.locator("#nav-trajet").click()
+        position = page.get_by_role("radio", name="Ma position")
+        position.focus()
+        position.press("ArrowRight")
+        expect(page.get_by_role("radio", name="Saisir une adresse")).to_be_checked()
+        expect(page.locator("#trajetOrigine")).to_be_visible()
+
+        trip = page.locator("#page-trajet")
+        trip.get_by_role("radio", name="E10", exact=True).check()
+        expect(page.locator("#trajetCarb")).to_have_value("E10")
+        expect(page.locator("#trajetCarb")).to_be_hidden()
+        car = trip.get_by_role("combobox", name="Choisir un véhicule")
+        car.focus()
+        car.press("ArrowDown")
+        menu = page.get_by_role("listbox", name="Choisir un véhicule")
+        expect(menu).to_be_visible()
+        expect(menu.get_by_role("option", name="Citadine", selected=True)).to_be_visible()
+        assert menu.evaluate("(el) => el.getBoundingClientRect().right <= document.documentElement.clientWidth")
+        car.press("End")
+        car.press("Enter")
+        expect(car).to_be_focused()
+        expect(car).to_have_text("Familiale")
+        expect(menu).to_be_hidden()
+
+        car.click()
+        expect(menu).to_be_visible()
+        position.click()
+        expect(menu).to_be_hidden()
+        car.click()
+        car.press("Escape")
+        expect(menu).to_be_hidden()
+        expect(car).to_be_focused()
+
+        fill_info = trip.get_by_role("button", name="Comprendre le pourcentage à acheter")
+        fill_info.click()
+        info = page.get_by_role("dialog", name="Quantité de carburant")
+        expect(info).to_be_visible()
+        info.get_by_role("button", name="Compris").click()
+        expect(fill_info).to_be_focused()
+
+        page.get_by_role("button", name="Menu", exact=True).click()
+        page.get_by_role("button", name="Véhicules et réglages", exact=True).click()
+        theme = page.get_by_role("checkbox", name="Activer le thème clair")
+        theme.focus()
+        theme.press("Space")
+        expect(page.locator("html")).to_have_attribute("data-theme", "light")
+        theme.press("Space")
+        delete = page.locator("#crVehiclesCard").get_by_role("button", name="Supprimer").last
+        delete.click()
+        confirm = page.get_by_role("dialog", name="Supprimer ce véhicule ?")
+        expect(confirm.get_by_role("button", name="Annuler")).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(delete).to_be_focused()
+        expect(page.locator("#crVehiclesCard .cr-vrow")).to_have_count(2)
+        delete.click()
+        confirm.get_by_role("button", name="Supprimer").click()
+        expect(page.locator("#crVehiclesCard .cr-vrow")).to_have_count(1)
+        assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth"), profile
+        assert not dialogs
+
+        screenshot_dir = environ.get("PLUS_SCREENSHOTS_DIR")
+        if screenshot_dir:
+            page.evaluate("closeMenu()")
+            car.click()
+            output = Path(screenshot_dir)
+            output.mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=str(output / f"selection-{profile}.png"), animations="disabled")
+        print(f"{profile} : sélections, clavier, focus, panneau, confirmation et dimensions")
+
+
+def check_localized_apps(browser):
+    for path, fuel, title in [
+        ("/espagne/", "SP98", "Análisis"),
+        ("/italie/", "Gasolio", "Analisi"),
+    ]:
+        with browser.new_context(viewport={"width": 390, "height": 844}, service_workers="block") as context:
+            page, dialogs = setup(context, path)
+            page.locator("#nav-trajet").click()
+            page.locator("#page-trajet").get_by_role("radio", name=fuel, exact=True).check()
+            expect(page.locator("#trajetCarb")).to_be_hidden()
+            page.locator("#nav-analyse").click()
+            expect(page.locator(".cr-ui-notice").get_by_text(title, exact=True)).to_be_visible()
+            assert not dialogs
+            print(f"{path} : sélection du carburant et notification localisée")
+
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch()
+    profiles = {
+        "android": pw.devices["Pixel 7"],
+        "format-iphone": pw.devices["iPhone 13"],
+        "tablette-portrait": {"viewport": {"width": 820, "height": 1180}, "has_touch": True},
+        "tablette-paysage": {"viewport": {"width": 1180, "height": 820}, "has_touch": True},
+        "pc": {"viewport": {"width": 1440, "height": 900}},
+    }
+    for profile, options in profiles.items():
+        check_layout(browser, profile, options)
+    check_localized_apps(browser)
+    browser.close()

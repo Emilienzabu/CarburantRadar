@@ -189,6 +189,7 @@
     if (!k) return false;
     var tc = document.getElementById('trajetCarb');   // le mode Trajet a sa propre liste de carburants
     if (tc) { for (var j = 0; j < tc.options.length; j++) { if (tc.options[j].value === k) { tc.value = k; break; } } }
+    if (W.crUi) W.crUi.refreshSelect(tc);
     if (W.fu === k) return false;
     W.fu = k;
     try { localStorage.setItem('cr_fu', k); } catch (e) { }
@@ -215,9 +216,10 @@
     ids.forEach(function (pair) {
       var bar = document.getElementById(pair[0]);
       if (!bar) return;
-      bar.innerHTML = '<label for="' + pair[1] + '">' + esc(T.radar) + '</label><select id="' + pair[1] + '" class="cr-vsel">' +
+      bar.innerHTML = '<label id="' + pair[1] + 'Label" for="' + pair[1] + '">' + esc(T.radar) + '</label><select id="' + pair[1] + '" class="cr-vsel" data-cr-select aria-labelledby="' + pair[1] + 'Label">' +
         list.map(function (v) { return '<option value="' + esc(v.id) + '"' + (v.id === a.id ? ' selected' : '') + '>' + esc(v.nom) + '</option>'; }).join('') + '</select>';
       document.getElementById(pair[1]).onchange = function () { W.crSetActive(this.value); };
+      if (W.crUi) W.crUi.enhanceSelects(bar);
     });
   }
 
@@ -231,7 +233,7 @@
       '<label>' + T.name + '</label><input id="crVName" class="modal-input" type="text" maxlength="30" value="' + esc(v ? v.nom : '') + '">' +
       '<div class="cr-vtwo"><div><label>' + T.tank + '</label><input id="crVTank" class="modal-input" type="number" inputmode="decimal" step="0.1" min="5" max="300" value="' + (v ? v.reservoir : '') + '" placeholder="50"></div>' +
       '<div><label>' + T.conso + '</label><input id="crVConso" class="modal-input" type="number" inputmode="decimal" step="0.1" min="1" max="40" value="' + (v ? v.conso : '') + '" placeholder="6.0"></div></div>' +
-      '<label>' + T.fuel + '</label><select id="crVType" class="modal-input">' + opts + '</select>' +
+      '<label id="crVTypeLabel" for="crVType">' + T.fuel + '</label><select id="crVType" class="modal-input" data-cr-select aria-labelledby="crVTypeLabel">' + opts + '</select>' +
       '<div class="cr-vact"><button type="button" class="cr-vprimary" data-act="save">' + T.save + '</button><button type="button" data-act="cancel">' + T.cancel + '</button></div></div>';
   }
   function status(msg, bad) {
@@ -254,8 +256,9 @@
         (list.length > 1 ? '<button type="button" data-act="del" data-id="' + esc(v.id) + '">' + T.del + '</button>' : '') + '</div></div>';
     });
     h += editing === 'new' ? formHtml(null) : '<button type="button" class="add-btn" data-act="add">' + T.add + '</button>';
-    h += '<div class="cr-vstatus" id="crVStatus"></div>';
+    h += '<div class="cr-vstatus" id="crVStatus" role="status"></div>';
     box.innerHTML = h;
+    if (W.crUi) W.crUi.enhanceSelects(box);
   }
   function readForm() {
     var nom = document.getElementById('crVName').value.trim(), tank = num(document.getElementById('crVTank').value), conso = num(document.getElementById('crVConso').value);
@@ -265,7 +268,7 @@
     if (!(conso >= 1 && conso <= 40)) return { err: T.eConso };
     return { nom: nom.slice(0, 30), reservoir: tank, conso: conso, type: type };
   }
-  function onClick(ev) {
+  async function onClick(ev) {
     var b = ev.target.closest ? ev.target.closest('button[data-act]') : null;
     if (!b) return;
     var act = b.getAttribute('data-act'), id = b.getAttribute('data-id'), list = getVehicles(), def = getDefaultId();
@@ -275,12 +278,16 @@
     if (act === 'def') { saveList(list, id); renderCard(); return; }
     if (act === 'del') {
       if (list.length < 2) { status(T.eLast, true); return; }
-      if (typeof W.confirm === 'function' && !W.confirm(T.confirmDel)) return;
+      if (!await W.crUi.confirm({ title: T.confirmDel, confirmLabel: T.del, cancelLabel: T.cancel, kind: 'danger' })) return;
+      list = getVehicles();
+      def = getDefaultId();
+      if (list.length < 2 || !list.some(function (v) { return v.id === id; })) return;
       var rest = list.filter(function (v) { return v.id !== id; });
       var wasActive = getActive().id === id;
       saveList(rest, def === id ? rest[0].id : def);
       if (wasActive) activeId = null;
       renderCard(); renderBar();
+      document.querySelector('#crVehiclesCard [data-act="add"]')?.focus();
       if (wasActive) { applyFuelOfActive(); refreshRanking(); }
       return;
     }

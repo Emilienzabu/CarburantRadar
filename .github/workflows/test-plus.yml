@@ -5,9 +5,15 @@ on:
     paths:
       - 'workers/plus/**'
       - 'france/plus*'
+      - 'france/ui*'
       - 'france/index.html'
+      - 'espagne/index.html'
+      - 'italie/index.html'
+      - 'generator/app_vehicles.js'
       - 'tests/plus_mobile.py'
+      - 'tests/plus_radar.py'
       - 'tests/plus_trajet_reel.py'
+      - 'tests/ui_controls.py'
       - '.github/workflows/test-plus.yml'
 
 permissions:
@@ -47,7 +53,13 @@ jobs:
       - run: python tests/plus_mobile.py
         env:
           PLUS_SCREENSHOTS_DIR: ${{ runner.temp }}/plus-screenshots
-      - name: Tester les trajets réels sur trois tailles d’écran
+      - run: python tests/plus_radar.py
+        env:
+          PLUS_SCREENSHOTS_DIR: ${{ runner.temp }}/plus-screenshots
+      - run: python tests/ui_controls.py
+        env:
+          PLUS_SCREENSHOTS_DIR: ${{ runner.temp }}/plus-screenshots
+      - name: Tester les trajets réels sur cinq formats d’écran
         env:
           PLUS_SCREENSHOTS_DIR: ${{ runner.temp }}/plus-screenshots
           PLUS_TRAJET_ORIGIN: http://127.0.0.1:8791

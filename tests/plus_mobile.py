@@ -8,6 +8,8 @@ from playwright.sync_api import expect, sync_playwright
 ORIGIN = "http://localhost:8765"
 files = {"/france/": ("index.html", "text/html"),
          "/france/plus.js": ("plus.js", "application/javascript"),
+         "/france/ui.js": ("ui.js", "application/javascript"),
+         "/france/ui.css": ("ui.css", "text/css"),
          "/france/plus-rewarded.mjs": ("plus-rewarded.mjs", "application/javascript"),
          "/france/plus.css": ("plus.css", "text/css")}
 calls = []
@@ -49,7 +51,7 @@ def respond(route):
             if action == "simulation/finish":
                 assert request.post_data_json["id"] == "preview-fixture"
                 simulations += 1
-                credits += 2
+                credits += 1
             if action == "claim" and not claimed_today:
                 claimed_today = True
                 credits += 1
@@ -62,14 +64,19 @@ def respond(route):
                 result = {"dates": ["2026-11-25", "2026-11-26"], "average": [1.8, 1.7], "prices": [None, None]}
             if action == "alerts/add":
                 assert request.post_data_json["confirm"] is (not plus_active)
-                credits -= 2
+                if not plus_active:
+                    credits -= 1
                 settings = request.post_data_json["settings"]
-                assert settings["name"] == "Travail"
-                assert settings["carburant"] == "E10"
-                assert settings["sub"]["endpoint"].startswith("https://fcm.googleapis.com/")
-                extra_alerts.append({"name": settings["name"], "carburant": settings["carburant"],
-                                     "rayon": settings["rayon"], "id": request.post_data_json["id"],
-                                     "active": True, "until": 4102444800000})
+                assert settings["name"] == ("Ma position" if plus_active else "10 Rue de Paris, Vincennes")
+                assert "sub" not in settings
+                extra_alerts.append({**settings, "id": request.post_data_json["id"], "active": True, "until": None})
+            if action == "alerts/edit":
+                assert request.post_data_json["id"] == extra_alerts[0]["id"]
+                extra_alerts[0].update(request.post_data_json["settings"])
+            if action == "alerts/toggle":
+                assert request.post_data_json["id"] == extra_alerts[0]["id"]
+                active = request.post_data_json["active"]
+                extra_alerts[0].update({"active": active, "paused": not active})
             if action == "alerts/remove":
                 assert request.post_data_json["id"] == extra_alerts[0]["id"]
                 extra_alerts.clear()
@@ -89,7 +96,7 @@ def respond(route):
                     {"label": "Détour le plus court", "station": other},
                 ]}
             now = round(time() * 1000)
-            route.fulfill(json={"credits": credits, "claimed": action == "claim", "serverTime": now,
+            route.fulfill(json={"credits": credits, "claimed": action == "claim", "rewarded": action == "simulation/finish", "serverTime": now,
                                 "nextClaimAt": now + 86400000 if claimed_today else None,
                                 "canClaimToday": not claimed_today,
                                 "analysis": {"unlocked": analysis_unlocked,
@@ -98,9 +105,13 @@ def respond(route):
                                 "rewards": {"mode": "simulation", "limit": 10, "remaining": 10 - simulations},
                                 "history": [{"amount": 1, "reason": "daily", "time": 1795734000000}]
                                            if action == "claim" else [],
-                                "trip": True, "alerts": extra_alerts, "result": result,
+                                "trip": True, "alerts": extra_alerts, "alertsPreview": True, "result": result,
                                 "plus": {"active": plus_active, "lifetime": False,
                                          "until": 4102444800000 if plus_active else None}}, headers=cors)
+    elif "data.geopf.fr/geocodage/search" in request.url and "10+rue" in request.url.lower():
+        route.fulfill(json={"features": [
+            {"geometry": {"coordinates": [2.4359, 48.8448]}, "properties": {"label": "10 Rue de Paris, Vincennes"}}
+        ]}, headers=cors)
     elif "carburant-proxy." in request.url and request.url.endswith("/account"):
         route.fulfill(json={"ok": True, "data": {}}, headers=cors)
     else:
@@ -109,7 +120,8 @@ def respond(route):
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
-    ctx = browser.new_context(**pw.devices["Pixel 7"], locale="fr-FR", service_workers="block")
+    ctx = browser.new_context(**pw.devices["Pixel 7"], locale="fr-FR", service_workers="block",
+                              geolocation={"latitude": 48.8, "longitude": 2.3}, permissions=["geolocation"])
     page = ctx.new_page()
     page.route("**/*", respond)
     page.add_init_script("""
@@ -163,9 +175,9 @@ with sync_playwright() as pw:
     expect(credits_page.locator("[data-ad-remaining]")).to_have_text("10/10")
     ad.get_by_label("Simuler une annonce indisponible").uncheck()
     ad.get_by_role("button", name="Simuler la récompense").click()
-    expect(credits_page.get_by_text("2 crédits de préproduction ajoutés.")).to_be_visible()
+    expect(credits_page.get_by_text("1 crédit de préproduction ajouté.")).to_be_visible()
     expect(credits_page.locator("[data-ad-remaining]")).to_have_text("9/10")
-    expect(page.locator("#crHeaderCreditCount")).to_have_text("8")
+    expect(page.locator("#crHeaderCreditCount")).to_have_text("7")
     credits_page.get_by_role("button", name="Retour").click()
     page.locator("#nav-analyse").click()
     analysis_click = """() => {
@@ -176,30 +188,60 @@ with sync_playwright() as pw:
     }"""
     page.evaluate(analysis_click)
     confirmation = page.locator('dialog[aria-labelledby="crCreditConfirmTitle"]')
-    expect(confirmation.get_by_text("Il te restera 7 crédits.")).to_be_visible()
+    expect(confirmation.get_by_text("Il te restera 6 crédits.")).to_be_visible()
     if "PLUS_SCREENSHOTS_DIR" in environ:
         page.screenshot(path=Path(environ["PLUS_SCREENSHOTS_DIR"]) / "confirmation-analyse-android.png", animations="disabled")
     confirmation.get_by_role("button", name="Plus tard").click()
     assert "analysis" not in calls
-    expect(page.locator("#crHeaderCreditCount")).to_have_text("8")
+    expect(page.locator("#crHeaderCreditCount")).to_have_text("7")
     page.evaluate(analysis_click)
     confirmation.get_by_role("button", name="Utiliser 1 crédit").click()
     page.wait_for_function("window.receivedAnalysis?.series[1] === 1.7")
-    expect(page.locator("#crHeaderCreditCount")).to_have_text("7")
+    expect(page.locator("#crHeaderCreditCount")).to_have_text("6")
     page.evaluate(analysis_click)
     expect(confirmation).to_be_hidden()
     page.get_by_role("button", name="Menu", exact=True).click()
     page.get_by_role("button", name="Alertes prix", exact=False).click()
-    page.get_by_role("button", name="Alertes supplémentaires", exact=False).click()
+    page.get_by_role("button", name="Mes alertes", exact=True).click()
     alerts = page.locator("#page-alertes-plus")
-    alerts.get_by_label("Carburant", exact=True).select_option("E10")
-    alerts.get_by_role("button", name="Activer 7 jours", exact=False).click()
+    activate = alerts.get_by_role("button", name="Activer l’alerte", exact=False)
+    alerts.get_by_text("Choisir une adresse", exact=True).click()
+    activate.click()
+    expect(alerts.get_by_text("Choisis une adresse dans les suggestions.")).to_be_visible()
+    assert "alerts/add" not in calls
+    address = alerts.get_by_role("combobox")
+    address.fill("10 rue de Paris")
+    expect(alerts.get_by_role("option", name="10 Rue de Paris, Vincennes")).to_be_visible()
+    address.press("ArrowDown")
+    address.press("Enter")
+    expect(address).to_have_value("10 Rue de Paris, Vincennes")
+    alerts.get_by_text("E10", exact=True).click()
+    activate.click()
+    confirmation.get_by_role("button", name="Plus tard").click()
+    assert "alerts/add" not in calls
+    activate.click()
     expect(confirmation.get_by_text("Il te restera 5 crédits.")).to_be_visible()
-    confirmation.get_by_role("button", name="Utiliser 2 crédits").click()
-    expect(alerts.get_by_text("Travail · E10", exact=False)).to_be_visible()
+    confirmation.get_by_role("button", name="Utiliser 1 crédit").click()
+    saved_alert = alerts.locator(".cr-alert-card")
+    expect(saved_alert.get_by_text("10 Rue de Paris, Vincennes")).to_be_visible()
+    expect(saved_alert.get_by_text("E10 · 5 km · seuil 3 %")).to_be_visible()
+    expect(page.get_by_text("Alerte activée", exact=True)).to_be_visible()
     expect(page.locator("#crHeaderCreditCount")).to_have_text("5")
-    alerts.get_by_role("button", name="Supprimer").click()
-    expect(alerts.get_by_text("Travail · E10", exact=False)).to_be_hidden()
+    saved_alert.get_by_role("button", name="Modifier").click()
+    alerts.get_by_text("20 km", exact=True).click()
+    alerts.get_by_role("slider").press("ArrowRight")
+    alerts.get_by_role("button", name="Enregistrer les modifications").click()
+    expect(saved_alert.get_by_text("E10 · 20 km · seuil 4 %")).to_be_visible()
+    saved_alert.get_by_role("button", name="Désactiver").click()
+    expect(saved_alert.get_by_text("En pause", exact=True)).to_be_visible()
+    saved_alert.get_by_role("button", name="Réactiver").click()
+    expect(saved_alert.get_by_text("Active", exact=True)).to_be_visible()
+    expect(confirmation).to_be_hidden()
+    expect(page.locator("#crHeaderCreditCount")).to_have_text("5")
+    saved_alert.get_by_role("button", name="Supprimer").click()
+    removal = page.get_by_role("dialog", name="Supprimer cette alerte ?")
+    removal.get_by_role("button", name="Supprimer").click()
+    expect(saved_alert).to_have_count(0)
     page.get_by_role("button", name="Menu", exact=True).click()
     expect(page.locator("#crV07Main").get_by_role("button", name="CarburantRadar Plus", exact=False)).to_have_count(0)
     page.locator("#crV07Main").get_by_role("button", name="Compte", exact=False).click()
@@ -216,6 +258,11 @@ with sync_playwright() as pw:
     panel.get_by_role("button", name="Retour").click()
     expect(page.locator("#crV07Title")).to_have_text("Compte")
     page.locator("#crV07Close").click()
+    expect(alerts.locator("[data-alert-cost]")).to_be_hidden()
+    activate.click()
+    expect(saved_alert.get_by_text("Ma position", exact=True)).to_be_visible()
+    expect(confirmation).to_be_hidden()
+    expect(page.locator("#crHeaderCreditCount")).to_have_text("5")
     alerts.get_by_role("button", name="Retour").click()
     page.locator("#crV07Close").click()
     expect(panel).to_be_hidden()
@@ -271,15 +318,17 @@ with sync_playwright() as pw:
                 returning = return_from_stripe[0] and request.post_data_json.get("refresh") is True
                 if returning:
                     attempts[0] += 1
-                active = returning and attempts[0] >= 2
+                active = return_from_stripe[0] and attempts[0] >= 2
                 expiry = 4102444800000 if active else None
                 route.fulfill(json={
                     "credits": 5, "nextClaimAt": None, "history": [], "rewards": {"mode": "simulation", "limit": 10, "remaining": 10},
-                    "analysis": {"expires": None}, "trip": True, "alerts": [],
+                    "analysis": {"expires": None}, "trip": True, "alertsPreview": True,
+                    "alerts": [{"id": "alert-fixture", "name": "10 Rue de Paris, Vincennes", "carburant": "E10",
+                                "rayon": 20, "seuil": 4, "active": True, "lat": 48.84, "lon": 2.43}],
                     "plus": {"active": active, "lifetime": False, "until": expiry},
                     "billing": {"test": True, "hasCustomer": active, "canCheckout": not active,
                                 "subscription": {"plan": "month", "status": "active", "paidUntil": expiry,
-                                                 "periodEnd": expiry, "cancelAtPeriodEnd": False} if active else None},
+                                                 "periodEnd": expiry, "cancelAtPeriodEnd": True} if active else None},
                 }, headers={"access-control-allow-origin": "*"})
             else:
                 respond(route)
@@ -290,6 +339,22 @@ with sync_playwright() as pw:
             localStorage.setItem('cr_account_token', 'session-fixture');""")
         page.goto(ORIGIN + "/france/")
         expect(page.locator("#splash")).to_be_hidden()
+        expect(page.get_by_role("button", name="Crédits disponibles : 5")).to_be_visible()
+        page.get_by_role("button", name="Menu", exact=True).click()
+        page.get_by_role("button", name="Alertes prix", exact=False).click()
+        page.get_by_role("button", name="Mes alertes", exact=True).click()
+        current_alerts = page.locator("#page-alertes-plus")
+        expect(current_alerts.get_by_role("heading", name="Nouvelle alerte")).to_be_visible()
+        expect(current_alerts.get_by_role("radio")).to_have_count(12)
+        expect(current_alerts.get_by_text("E10 · 20 km · seuil 4 %")).to_be_visible()
+        assert current_alerts.evaluate("element => element.scrollWidth <= element.clientWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        if "PLUS_SCREENSHOTS_DIR" in environ:
+            screenshots = Path(environ["PLUS_SCREENSHOTS_DIR"])
+            screenshots.mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=screenshots / f"alertes-{name}.png", animations="disabled", full_page=True)
+        current_alerts.get_by_role("button", name="Retour").click()
+        page.locator("#crV07Close").click()
         page.get_by_role("button", name="Crédits disponibles : 5").click()
         current_credits = page.locator("#page-credits")
         expect(current_credits.get_by_role("heading", name="Mes crédits")).to_be_visible()
@@ -301,7 +366,7 @@ with sync_playwright() as pw:
         current_credits.get_by_role("button", name="Passer à CarburantRadar Plus", exact=False).click()
         plus = page.locator("#page-plus")
         expect(plus.get_by_text("−16,67 %")).to_be_visible()
-        expect(plus.get_by_text("Alertes supplémentaires", exact=True)).to_be_visible()
+        expect(plus.get_by_text("Activation des alertes incluse", exact=True)).to_be_visible()
         expect(plus.get_by_text("Crédits disponibles", exact=True)).to_have_count(0)
         assert plus.evaluate("element => element.scrollWidth <= element.clientWidth")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -317,5 +382,13 @@ with sync_playwright() as pw:
         expect(plus.get_by_role("button", name="Choisir l’offre mensuelle")).to_be_hidden()
         expect(plus.get_by_role("button", name="Gérer mon abonnement de test")).to_be_visible()
         expect(plus.get_by_text("Vérification de ton abonnement…")).to_be_hidden()
+        expect(plus.get_by_text("Fin de l’abonnement le", exact=False)).to_be_visible()
+        page.get_by_role("button", name="Crédits disponibles : 5").click()
+        expect(current_credits.get_by_text("Ton abonnement est actif")).to_be_visible()
+        expect(current_credits.locator("[data-credit-plus]")).to_be_hidden()
+        if "PLUS_SCREENSHOTS_DIR" in environ:
+            page.screenshot(path=screenshots / f"credits-plus-actif-{name}.png", animations="disabled", full_page=True)
+        current_credits.get_by_role("button", name="Gérer mon abonnement").click()
+        expect(plus.get_by_role("button", name="Gérer mon abonnement de test")).to_be_visible()
         screen.close()
     browser.close()

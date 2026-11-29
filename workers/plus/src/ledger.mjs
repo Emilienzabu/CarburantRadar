@@ -1,4 +1,4 @@
-import { extraAlert, EXTRA_ALERT_LIMIT, EXTRA_ALERT_WEEK, LedgerError, operationId } from './features.mjs';
+import { alertSubscription, extraAlert, EXTRA_ALERT_LIMIT, LedgerError, operationId } from './features.mjs';
 export { LedgerError } from './features.mjs';
 
 const parisDate = new Intl.DateTimeFormat('sv-SE', {
@@ -126,6 +126,12 @@ export class PlusLedger {
     if (!sql.exec('PRAGMA table_info(stripe_event)').toArray().some(column => column.name === 'applied')) {
       sql.exec('ALTER TABLE stripe_event ADD COLUMN applied INTEGER NOT NULL DEFAULT 0');
     }
+    const alertColumns = sql.exec('PRAGMA table_info(extra_alert)').toArray();
+    for (const column of ['paused', 'activated']) {
+      if (!alertColumns.some(existing => existing.name === column)) {
+        sql.exec('ALTER TABLE extra_alert ADD COLUMN ' + column + ' INTEGER NOT NULL DEFAULT 0');
+      }
+    }
   }
 
   row(query, ...values) {
@@ -202,49 +208,91 @@ export class PlusLedger {
     });
   }
 
-  alerts(account, now, created) {
+  alerts(account, now, created, preview = false) {
     const state = this.status(account, now, created);
     return this.sql.exec('SELECT * FROM extra_alert WHERE account = ? AND removed = 0 ORDER BY id', account)
       .toArray().map(row => {
         const {sub, ...settings} = JSON.parse(row.data);
-        return {...settings, id: row.id, until: row.until,
-          active: state.plus.active || row.until > now};
+        return {...settings, id: row.id, until: row.until, paused: !!row.paused,
+          active: this.isAlertActive(row, now, state.plus.active) && (preview || !!sub),
+          needsNotifications: !preview && !sub};
       });
   }
 
-  addAlert(account, id, value, now, created, confirmed) {
+  isAlertActive(row, now, plusActive) {
+    return !row.paused && (row.activated || plusActive || row.until > now);
+  }
+
+  findAlert(account, id) {
+    const row = this.row('SELECT * FROM extra_alert WHERE account = ? AND id = ? AND removed = 0', account, id);
+    if (!row) throw new LedgerError('extra_alert_missing', 404);
+    return row;
+  }
+
+  checkAlertSettings(account, id, settings, checkLimit = false) {
+    const current = this.sql.exec('SELECT data FROM extra_alert WHERE account = ? AND id != ? AND removed = 0', account, id).toArray();
+    if (checkLimit && current.length >= EXTRA_ALERT_LIMIT) throw new LedgerError('extra_alert_limit', 409);
+    if (current.some(row => {
+      const other = JSON.parse(row.data);
+      return ['lat', 'lon', 'carburant', 'rayon', 'seuil'].every(key => other[key] === settings[key]);
+    })) throw new LedgerError('extra_alert_duplicate', 409);
+  }
+
+  addAlert(account, id, value, now, created, confirmed, preview = false) {
     operationId(id);
-    const settings = extraAlert(value);
     return this.transaction(() => {
       const existing = this.row('SELECT removed FROM extra_alert WHERE account = ? AND id = ?', account, id);
       if (existing?.removed) throw new LedgerError('extra_alert_missing', 404);
       if (existing) return;
+      const settings = extraAlert(value, {preview});
+      this.checkAlertSettings(account, id, settings, true);
       const state = this.status(account, now, created);
-      const current = this.sql.exec('SELECT data FROM extra_alert WHERE account = ? AND removed = 0', account).toArray();
-      if (current.length >= EXTRA_ALERT_LIMIT) throw new LedgerError('extra_alert_limit', 409);
-      if (current.some(row => {
-        const other = JSON.parse(row.data);
-        return ['lat', 'lon', 'carburant', 'rayon', 'seuil'].every(key => other[key] === settings[key]);
-      })) throw new LedgerError('extra_alert_duplicate', 409);
       if (!state.plus.active) {
         if (!confirmed) throw new LedgerError('confirmation_required', 409);
-        this.debit(state, account, 2, 'alert', now);
+        this.debit(state, account, 1, 'alert', now);
       }
-      this.sql.exec('INSERT INTO extra_alert(account, id, data, until) VALUES (?, ?, ?, ?)',
-        account, id, JSON.stringify(settings), state.plus.active ? null : now + EXTRA_ALERT_WEEK);
+      this.sql.exec('INSERT INTO extra_alert(account, id, data, activated) VALUES (?, ?, ?, 1)',
+        account, id, JSON.stringify(settings));
     });
   }
 
-  renewAlert(account, id, now, created, confirmed) {
+  editAlert(account, id, value, preview = false) {
     operationId(id);
     return this.transaction(() => {
-      const alert = this.row('SELECT until FROM extra_alert WHERE account = ? AND id = ? AND removed = 0', account, id);
-      if (!alert) throw new LedgerError('extra_alert_missing', 404);
-      const state = this.status(account, now, created);
-      if (state.plus.active || alert.until > now) return;
-      if (!confirmed) throw new LedgerError('confirmation_required', 409);
-      this.debit(state, account, 2, 'alert', now);
-      this.sql.exec('UPDATE extra_alert SET until = ? WHERE account = ? AND id = ?', now + EXTRA_ALERT_WEEK, account, id);
+      const previous = JSON.parse(this.findAlert(account, id).data);
+      const settings = extraAlert({...value, sub: value?.sub ?? previous.sub},
+        {preview: preview || !previous.sub && !value?.sub, legacyThreshold: previous.seuil});
+      if (preview && previous.sub) settings.sub = previous.sub;
+      this.checkAlertSettings(account, id, settings);
+      this.sql.exec('UPDATE extra_alert SET data = ? WHERE account = ? AND id = ?',
+        JSON.stringify(settings), account, id);
+    });
+  }
+
+  setAlertActive(account, id, active, sub, preview = false) {
+    operationId(id);
+    if (typeof active !== 'boolean') throw new LedgerError('extra_alert_invalid');
+    return this.transaction(() => {
+      const row = this.findAlert(account, id);
+      if (!active) {
+        this.sql.exec('UPDATE extra_alert SET paused = 1 WHERE account = ? AND id = ?', account, id);
+        return;
+      }
+      const settings = JSON.parse(row.data);
+      if (!preview) settings.sub = alertSubscription(sub ?? settings.sub);
+      this.sql.exec('UPDATE extra_alert SET data = ?, paused = 0, activated = 1, until = NULL WHERE account = ? AND id = ?',
+        JSON.stringify(settings), account, id);
+    });
+  }
+
+  detachAlertSubscription(account, id, endpoint) {
+    operationId(id);
+    return this.transaction(() => {
+      const row = this.row('SELECT data FROM extra_alert WHERE account = ? AND id = ? AND removed = 0', account, id);
+      if (!row) return;
+      const {sub, ...settings} = JSON.parse(row.data);
+      if (!sub || sub.endpoint !== endpoint) return;
+      this.sql.exec('UPDATE extra_alert SET data = ? WHERE account = ? AND id = ?', JSON.stringify(settings), account, id);
     });
   }
 
@@ -254,21 +302,22 @@ export class PlusLedger {
   }
 
   scheduledAlerts(after, now) {
-    const rows = this.sql.exec(`SELECT account, id, data, until FROM extra_alert
-      WHERE removed = 0 AND (account || ':' || id) > ? ORDER BY account || ':' || id LIMIT 100`, after)
+    const rows = this.sql.exec(`SELECT account, id, data, until, activated, paused FROM extra_alert
+      WHERE removed = 0 AND paused = 0 AND (account || ':' || id) > ? ORDER BY account || ':' || id LIMIT 100`, after)
       .toArray();
     return {
-      alerts: rows.filter(row => row.until > now || this.access(row.account, now).active)
-        .map(row => ({account: row.account, id: row.id, ...JSON.parse(row.data)})),
+      alerts: rows.filter(row => this.isAlertActive(row, now, this.access(row.account, now).active))
+        .map(row => ({account: row.account, id: row.id, ...JSON.parse(row.data)})).filter(alert => alert.sub),
       cursor: rows.length === 100 ? rows.at(-1).account + ':' + rows.at(-1).id : null,
     };
   }
 
-  reserveAlertDelivery(account, id, now) {
+  reserveAlertDelivery(account, id, now, endpoint) {
     operationId(id);
     return this.transaction(() => {
-      const row = this.row('SELECT until FROM extra_alert WHERE account = ? AND id = ? AND removed = 0', account, id);
-      if (!row || !(row.until > now || this.access(account, now).active)) return false;
+      const row = this.row('SELECT data, until, activated, paused FROM extra_alert WHERE account = ? AND id = ? AND removed = 0', account, id);
+      if (!row || !this.isAlertActive(row, now, this.access(account, now).active)) return false;
+      if (!endpoint || JSON.parse(row.data).sub?.endpoint !== endpoint) return false;
       const day = parisDate.format(now);
       return !!this.row(`INSERT INTO extra_alert_delivery VALUES (?, ?, ?)
         ON CONFLICT(account, id) DO UPDATE SET day = excluded.day WHERE day < excluded.day RETURNING id`, account, id, day);
@@ -369,6 +418,28 @@ export class PlusLedger {
     });
   }
 
+  radar(account, now) {
+    const expires = this.row("SELECT expires FROM credit_access WHERE account = ? AND feature = 'radar'", account)?.expires;
+    return {expires: expires > now ? expires : null};
+  }
+
+  checkRadar(account, now, created, activate) {
+    const state = this.status(account, now, created);
+    if (state.plus.active || this.radar(account, now).expires) return state;
+    if (!activate) throw new LedgerError('radar_activation_required', 409);
+    if (state.credits < 1) throw new LedgerError('credits_insufficient', 409);
+    return state;
+  }
+
+  completeRadar(account, now, created, activate, usable) {
+    this.transaction(() => {
+      const state = this.checkRadar(account, now, created, activate);
+      if (!usable || state.plus.active || this.radar(account, now).expires) return;
+      this.debit(state, account, 1, 'radar', now);
+      this.sql.exec('INSERT OR REPLACE INTO credit_access VALUES (?, ?, ?)', account, 'radar', now + 600000);
+    });
+  }
+
   analysis(account, now) {
     const expires = this.row('SELECT expires FROM credit_access WHERE account = ? AND feature = ?', account, 'analysis')?.expires;
     return {unlocked: Boolean(expires > now), expires: expires > now ? expires : null};
@@ -391,8 +462,8 @@ export class PlusLedger {
       const rewarded = !!this.row('INSERT OR IGNORE INTO ad_reward VALUES (?, ?) RETURNING event', event, account);
       if (rewarded) {
         this.member(account, now, created);
-        this.sql.exec('UPDATE member SET credits = credits + 2 WHERE account = ?', account);
-        this.creditEntry(account, 2, 'reward', now);
+        this.sql.exec('UPDATE member SET credits = credits + 1 WHERE account = ?', account);
+        this.creditEntry(account, 1, 'reward', now);
       }
       return {...this.status(account, now, created), rewarded};
     });
@@ -429,8 +500,8 @@ export class PlusLedger {
       this.sql.exec('DELETE FROM preview_ad WHERE account = ?', account);
       this.sql.exec('INSERT INTO ad_reward VALUES (?, ?)', event, account);
       this.member(account, now, created);
-      this.sql.exec('UPDATE member SET credits = credits + 2 WHERE account = ?', account);
-      this.creditEntry(account, 2, 'preview_reward', now);
+      this.sql.exec('UPDATE member SET credits = credits + 1 WHERE account = ?', account);
+      this.creditEntry(account, 1, 'preview_reward', now);
       return true;
     });
   }

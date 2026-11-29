@@ -40,28 +40,7 @@
           </article>
         </div>
       </section>
-      <section class="cr-plus-card" data-plus-alerts hidden aria-labelledby="crExtraAlertsTitle">
-        <h3 id="crExtraAlertsTitle">Alertes supplémentaires</h3>
-        <ul data-plus-alert-list></ul>
-        <form data-plus-alert-form>
-          <label for="crPlusAlertPlace">Lieu à surveiller</label>
-          <select id="crPlusAlertPlace" name="place" required></select>
-          <label for="crPlusAlertFuel">Carburant</label>
-          <select id="crPlusAlertFuel" name="carburant"></select>
-          <label for="crPlusAlertRadius">Rayon</label>
-          <select id="crPlusAlertRadius" name="rayon">
-            <option value="5">5 km</option><option value="10">10 km</option>
-            <option value="20">20 km</option><option value="50">50 km</option>
-          </select>
-          <label for="crPlusAlertThreshold">Baisse par rapport à la moyenne</label>
-          <select id="crPlusAlertThreshold" name="seuil">
-            <option value="2">2 %</option><option value="3" selected>3 %</option>
-            <option value="5">5 %</option><option value="8">8 %</option>
-          </select>
-          <button type="submit" data-plus-add-alert></button>
-        </form>
-      </section>
-      </section>`;
+    `;
     const select = selector => dialog.querySelector(selector);
     const form = select('#crPlusCode').form;
     const code = select('#crPlusCode');
@@ -73,7 +52,6 @@
     const billing = select('[data-plus-billing]');
     const portal = select('[data-plus-portal]');
     const subscription = select('[data-plus-subscription]');
-    const alertSection = select('[data-plus-alerts]');
     const waiting = select('[data-plus-wait]');
     const plans = dialog.querySelectorAll('[data-plus-plan]');
     const headerCredits = document.getElementById('crHeaderCredits');
@@ -86,6 +64,10 @@
       check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
       route: '<circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 5h9a4 4 0 0 1 0 8H8a3 3 0 0 0 0 6h9"/>',
       chart: '<path d="M3 3v18h18M7 16v-5m5 5V6m5 10V9"/>',
+      location: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',
+      tick: '<path d="m5 12 4 4L19 6"/>',
+      trash: '<path d="M4 6h16m-14 0 1 14h10l1-14M9 6V3h6v3m-5 4v6m4-6v6"/>',
+      pause: '<path d="M9 5v14m6-14v14"/>',
     };
     const icon = (name, size = 24) => artwork[name]
       ? '<svg aria-hidden="true" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + artwork[name] + '</svg>'
@@ -107,7 +89,7 @@
         <div class="cr-money-cooldown" hidden>Nouveau crédit gratuit dans<strong>24:00:00</strong></div>
         <section class="cr-money-panel cr-money-ad" hidden>
           <button class="cr-money-ad-button" type="button"><span class="cr-money-circle">${icon('play')}</span>
-            <span>Regarder une publicité<br><small>+2 crédits gratuits</small></span><span aria-hidden="true">›</span>
+            <span>Regarder une publicité<br><small>+1 crédit gratuit</small></span><span aria-hidden="true">›</span>
           </button><hr>
           <div class="cr-money-row"><small>Publicités disponibles</small><span data-ad-remaining></span></div>
           <div class="cr-money-bar"><div></div></div><small data-ad-clock hidden></small>
@@ -116,14 +98,68 @@
       <p class="cr-money-notice">Les crédits donnent accès aux fonctionnalités avancées. Ils ne sont pas de l’argent.</p>
       <details data-plus-history hidden><summary>Historique des crédits</summary><ul></ul></details>
       <p class="cr-money-notice" data-credit-message role="status"></p>
-      <div class="cr-money-bottom"><button type="button" class="cr-money-outline" data-credit-plus>${icon('crown')} Passer à CarburantRadar Plus ›</button></div>`);
+      <div class="cr-money-bottom">
+        <button type="button" class="cr-money-outline" data-credit-plus>${icon('crown')} Passer à CarburantRadar Plus ›</button>
+        <section class="cr-money-panel cr-credit-plan" data-credit-plan aria-label="CarburantRadar Plus" hidden>
+          <div class="cr-credit-plan-summary">
+            <span class="cr-money-circle">${icon('crown')}</span>
+            <div><strong>CarburantRadar Plus</strong><small>Ton abonnement est actif</small></div>
+            <span class="cr-credit-plan-check">${icon('check', 20)}</span>
+          </div>
+          <button type="button" class="cr-money-outline" data-credit-manage>Gérer mon abonnement</button>
+        </section>
+      </div>`);
     const plusPage = makePage('plus', '', `
       <div class="cr-money-hero cr-money-plus-hero">${icon('crown', 48)}
         <h1 id="crPlusTitle">CarburantRadar <span>Plus</span></h1><p>Profite pleinement de CarburantRadar.</p>
       </div><ul class="cr-money-advantages"></ul>`);
-    const alertsPage = makePage('alertes-plus', '<h1>Alertes supplémentaires</h1>',
-      '<p class="cr-money-notice" data-alert-message role="status"></p><p class="cr-money-notice" data-alert-preview hidden>En préproduction, tu peux configurer les alertes. Les notifications de test sont désactivées.</p>');
-    alertSection.querySelector('h3').textContent = 'Configurer une alerte';
+    const alertChoice = (group, value, label, checked = false, image = '') =>
+      '<label class="cr-alert-choice"><input type="radio" name="' + group + '" value="' + value + '"' + (checked ? ' checked' : '') +
+      '><span>' + image + label + '</span>' + (image ? '<i>' + icon('tick', 15) + '</i>' : '') + '</label>';
+    const alertsPage = makePage('alertes-plus', '<h1>Mes alertes</h1>', `
+      <p class="cr-money-notice" data-alert-preview hidden>Les notifications sont désactivées en préproduction.</p>
+      <p class="cr-alert-message" data-alert-message role="status" aria-live="polite"></p>
+      <div class="cr-alert-layout" data-plus-alerts hidden>
+        <form class="cr-money-panel cr-alert-form" data-plus-alert-form aria-labelledby="crAlertTitle">
+          <div class="cr-alert-intro"><span class="cr-money-circle">${icon('bell', 26)}</span><div>
+            <h2 id="crAlertTitle" tabindex="-1">Nouvelle alerte</h2><p>Sois informé lorsque les prix baissent.</p>
+          </div></div>
+          <fieldset class="cr-alert-places"><legend>Lieu à surveiller</legend>
+            <div class="cr-alert-options">
+              ${alertChoice('place', 'position', 'Ma position', true, icon('location', 20))}
+              ${alertChoice('place', 'address', 'Choisir une adresse', false, icon('pin', 20))}
+            </div>
+            <div class="cr-alert-address" hidden>
+              <label class="cr-alert-visually-hidden" for="crAlertAddress">Adresse à surveiller</label>
+              <input id="crAlertAddress" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
+                aria-controls="crAlertSuggestions" autocomplete="off" placeholder="Ex. 10 rue de Paris, Vincennes">
+              <ul id="crAlertSuggestions" role="listbox" aria-label="Suggestions d’adresse" hidden></ul>
+              <p data-alert-address-message role="status" aria-live="polite"></p>
+            </div>
+          </fieldset>
+          <fieldset><legend>Carburant</legend><div class="cr-alert-options cr-alert-fuels">
+            ${Object.entries(FL).map(([fuel, label]) => alertChoice('carburant', fuel, label, fuel === (Object.hasOwn(FL, fu) ? fu : 'Gazole'))).join('')}
+          </div></fieldset>
+          <fieldset><legend>Rayon de surveillance</legend><div class="cr-alert-options cr-alert-radii">
+            ${[5, 10, 20, 50].map(radius => alertChoice('rayon', radius, radius + ' km', radius === 5)).join('')}
+          </div></fieldset>
+          <div class="cr-alert-threshold">
+            <div><label for="crPlusAlertThreshold">Baisse par rapport à la moyenne</label><output for="crPlusAlertThreshold" data-alert-threshold>3 %</output></div>
+            <input type="range" id="crPlusAlertThreshold" name="seuil" min="1" max="6" step="1" value="3" aria-describedby="crAlertThresholdDetail">
+            <div class="cr-alert-range-labels" aria-hidden="true"><span>1 %</span><span>6 %</span></div>
+            <p id="crAlertThresholdDetail"></p>
+          </div>
+          <button type="submit" class="cr-alert-submit" data-plus-add-alert>${icon('bell', 20)}<span>Activer l’alerte</span>
+            <small data-alert-cost>${icon('coins', 15)} 1 crédit</small>
+          </button>
+          <button type="button" class="cr-alert-cancel" data-plus-cancel-edit hidden>Annuler la modification</button>
+        </form>
+        <section class="cr-alert-saved" aria-labelledby="crAlertSavedTitle" hidden>
+          <h2 id="crAlertSavedTitle">Alertes enregistrées</h2>
+          <ul data-plus-alert-list></ul>
+        </section>
+      </div>`);
+    const alertSection = alertsPage.querySelector('[data-plus-alerts]');
     const creditsMessage = creditPage.querySelector('[data-credit-message]');
     const alertsMessage = alertsPage.querySelector('[data-alert-message]');
     const creditActions = creditPage.querySelector('[data-credit-actions]');
@@ -139,7 +175,7 @@
     const adDialog = document.createElement('dialog');
     adDialog.className = 'cr-credit-confirm cr-ad-dialog';
     adDialog.setAttribute('aria-labelledby', 'crAdTitle');
-    adDialog.innerHTML = '<h2 id="crAdTitle">Publicité de démonstration</h2><p>Termine la simulation pour obtenir 2 crédits de préproduction.</p>' +
+    adDialog.innerHTML = '<h2 id="crAdTitle">Publicité de démonstration</h2><p>Termine la simulation pour obtenir 1 crédit de préproduction.</p>' +
       '<label><input type="checkbox" data-plus-no-ad> Simuler une annonce indisponible</label>' +
       '<p data-plus-reward-message role="status"></p><button type="button" data-plus-start>Simuler la récompense</button>' +
       '<button type="button" data-plus-skip>Plus tard</button>';
@@ -156,14 +192,20 @@
     billing.insertAdjacentHTML('beforeend', '<p class="cr-money-notice">Offres Stripe de test. Renouvellement automatique. Résiliable à tout moment, avec accès jusqu’à la fin de la période payée.</p>');
     plusPage.querySelector('.cr-money-inner').append(dialog);
     dialog.prepend(billing);
-    alertsPage.querySelector('.cr-money-inner').append(alertSection);
     const creditLogin = login.cloneNode(true);
     creditActions.prepend(creditLogin);
     const alertsLogin = login.cloneNode(true);
     alertsPage.querySelector('.cr-money-inner').append(alertsLogin);
     headerCredits.hidden = false;
     headerCredits.addEventListener('click', () => openMoney('credits'));
-    creditPage.querySelector('[data-credit-plus]').addEventListener('click', () => openMoney('plus'));
+    const upgradeCreditPlan = creditPage.querySelector('[data-credit-plus]');
+    const activeCreditPlan = creditPage.querySelector('[data-credit-plan]');
+    upgradeCreditPlan.addEventListener('click', () => openMoney('plus'));
+    activeCreditPlan.querySelector('[data-credit-manage]').addEventListener('click', () => openMoney('plus'));
+    function showCreditPlan(plus) {
+      upgradeCreditPlan.hidden = !!plus?.active;
+      activeCreditPlan.hidden = !plus?.active;
+    }
     const moneyPages = ['credits', 'plus', 'alertes-plus'];
     let returnStack = [];
     function openMoney(name, menu) {
@@ -231,13 +273,7 @@
     let stopAd;
     let rewardRun = 0;
     const creditReasons = {daily: 'Crédit gratuit', reward: 'Publicité', preview_reward: 'Publicité simulée', analysis: 'Analyse détaillée',
-      trip: 'Comparaison de trajet', alert: 'Alerte supplémentaire'};
-    const alertForm = alertSection.querySelector('[data-plus-alert-form]');
-    const alertPlace = alertForm.elements.place;
-    const alertList = alertSection.querySelector('[data-plus-alert-list]');
-    const addAlert = alertSection.querySelector('[data-plus-add-alert]');
-    let alertPlaces = [];
-    let alertRetry;
+      trip: 'Trajet et stations', radar: 'Session Radar', alert: 'Activation d’une alerte'};
     let tripComparison;
     let analysisState;
     let panelRun = 0;
@@ -257,8 +293,9 @@
       confirmation_required: 'Ton accès a changé. Relance l’action pour vérifier les crédits nécessaires.',
       reward_limit: 'La limite des publicités est atteinte.',
       analysis_unavailable: 'L’analyse détaillée est indisponible pour le moment.',
-      extra_alert_invalid: 'Choisis un repère valide et un appareil compatible avec les notifications.',
-      extra_alert_limit: 'Ton compte a atteint la limite d’alertes supplémentaires.',
+      extra_alert_invalid: 'Vérifie le lieu et les réglages de ton alerte.',
+      extra_alert_limit: 'Ton compte a atteint la limite de 12 alertes.',
+      extra_alert_unavailable: 'Les alertes sont indisponibles pour le moment.',
       extra_alert_duplicate: 'Une alerte identique existe déjà.',
       extra_alert_missing: 'Cette alerte a déjà été supprimée.',
       advanced_no_data: 'Pas assez de données pour afficher ce résultat. Aucun crédit débité.',
@@ -300,12 +337,16 @@
         plusUntil: plus.until, lifetime: plus.lifetime} : null;
       alertSection.hidden = !Array.isArray(data.alerts);
       alertsPage.querySelector('[data-alert-preview]').hidden = !data.alertsPreview;
-      if (!alertSection.hidden) renderAlerts(data.alerts, plus.active);
-      if (data.analysis || data.trip || data.alerts) {
+      if (!alertSection.hidden) renderAlerts(data);
+      if (alertSection.hidden && pageActuelle() === 'alertes-plus') {
+        currentMessage('Les alertes sont indisponibles pour le moment.');
+      }
+      if (data.analysis || data.trip || data.alerts || data.radar) {
         const lines = [
+          data.radar && 'Recherches Radar illimitées',
           data.analysis && 'Analyses détaillées illimitées',
-          data.trip && 'Comparaisons de trajets illimitées',
-          Array.isArray(data.alerts) && 'Alertes supplémentaires',
+          data.trip && 'Trajets et comparaisons illimités',
+          Array.isArray(data.alerts) && 'Activation des alertes incluse',
           'Aucun crédit nécessaire pour les avantages Plus',
         ].filter(Boolean);
         if (advantages.textContent !== lines.join('')) {
@@ -377,13 +418,22 @@
       if (token === getToken() && Number.isSafeInteger(payload.credits) && payload.plus) {
         const inquiry = action === 'status' || action === 'trip/available';
         if (!inquiry) balanceRevision++;
-        if (!inquiry || revision === balanceRevision) {
+        const serverTime = payload.serverTime ?? Date.now();
+        const entry = payload.history?.[0]?.id || 0;
+        const previousEntry = accountState?.history?.[0]?.id || 0;
+        const isCurrent = entry > previousEntry || (entry === previousEntry && serverTime >= accountClock.server);
+        if (!accountState || (isCurrent && (!inquiry || revision === balanceRevision || entry > previousEntry))) {
           accountState = payload;
-          accountClock = {server: payload.serverTime ?? Date.now(), local: performance.now()};
+          accountClock = {server: serverTime, local: performance.now()};
           showHeader(payload.credits);
           creditNumber.textContent = String(payload.credits);
+          showCreditPlan(payload.plus);
           if (pageActuelle() === 'credits') renderClocks();
-        } else if (accountState) return {...accountState, result: payload.result};
+          window.dispatchEvent(new CustomEvent('cr-plus-state', {detail: payload}));
+        } else if (accountState) {
+          return {...accountState, result: payload.result, results: payload.results,
+            claimed: payload.claimed, rewarded: payload.rewarded};
+        }
       }
       return payload;
     }
@@ -391,15 +441,23 @@
     function refreshHeader(force = false) {
       const token = getToken();
       if (token !== observedToken) {
+        if (observedToken && window.CR_PLUS_PREVIEW) {
+          document.getElementById('crTripAlternatives')?.dispatchEvent(new Event('cr-trip-reset'));
+          document.getElementById('trajetResult')?.replaceChildren();
+        }
         observedToken = token;
         accountState = undefined;
+        alertRetry = undefined;
+        showAlertForm();
         balanceRevision++;
         showHeader();
+        showCreditPlan();
         creditNumber.textContent = '—';
         claim.hidden = true;
         countdown.hidden = true;
         rewards.hidden = true;
         if (creditDialog.open) creditDialog.close('later');
+        window.dispatchEvent(new CustomEvent('cr-plus-state', {detail: null}));
       }
       if (!token || !force || headerRefresh?.token === token) return;
       const task = {token};
@@ -508,7 +566,7 @@
               const data = await requestPlus('simulation/finish', token, {id: session.id});
               if (current()) {
                 showState(data);
-                currentMessage('2 crédits de préproduction ajoutés.');
+                if (data.rewarded) currentMessage('1 crédit de préproduction ajouté.');
               }
             } catch (error) {
               if (current()) currentMessage(errors[error.message] || 'Récompense indisponible.');
@@ -671,86 +729,325 @@
       if (moneyPages.includes(pageActuelle())) void refreshStatus(pageActuelle() === 'plus' ? 'gestion' : undefined);
       else refreshHeader(true);
     });
-    function renderAlerts(alerts, hasPlus) {
-      alertList.replaceChildren();
-      for (const item of alerts) {
-        const row = document.createElement('li');
-        const label = document.createElement('p');
-        label.textContent = item.name + ' · ' + (FL[item.carburant] || item.carburant) + ' · ' + item.rayon + ' km'
-          + (item.active ? item.until && !hasPlus ? ' · jusqu’au ' + date(item.until) : ' · active' : ' · expirée');
-        row.append(label);
-        const actions = item.active ? [['remove', 'Supprimer']] : [['renew', 'Renouveler · 2 crédits'], ['remove', 'Supprimer']];
-        actions.forEach(([action, caption]) => {
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.textContent = caption;
-          button.addEventListener('click', async () => {
-            const before = accountState;
-            if (action === 'renew' && (!before || !await askCredit(before, 2, 'Renouveler l’alerte',
-              'Reçois les alertes de prix pour « ' + item.name + ' » pendant 7 jours.', 'bell'))) return;
-            if (!button.isConnected) return;
-            const state = await act('alerts/' + action, {id: item.id, confirm: action === 'renew' && !before?.plus.active});
-            if (state) showState(state);
-          });
-          row.append(button);
-        });
-        alertList.append(row);
+    const alertForm = alertSection.querySelector('[data-plus-alert-form]');
+    const alertList = alertSection.querySelector('[data-plus-alert-list]');
+    const alertSaved = alertList.parentElement;
+    const alertTitle = alertForm.querySelector('h2');
+    const addAlert = alertForm.querySelector('[data-plus-add-alert]');
+    const addAlertLabel = addAlert.querySelector('span');
+    const alertCost = addAlert.querySelector('[data-alert-cost]');
+    const cancelAlert = alertForm.querySelector('[data-plus-cancel-edit]');
+    const alertAddress = alertForm.querySelector('#crAlertAddress');
+    const alertAddressMessage = alertForm.querySelector('[data-alert-address-message]');
+    const alertAddressResults = alertForm.querySelector('#crAlertSuggestions');
+    const alertRange = alertForm.elements.seuil;
+    let alertEditing;
+    let alertPosition;
+    let alertSelection;
+    let alertRetry;
+    let alertPending = false;
+    let alertListKey;
+    let alertLookup = 0;
+    let alertLookupTimer;
+    let alertOptions = [];
+    let highlightedAlertOption = -1;
+
+    function updateAlertRange() {
+      if (alertRange.max === '8' && alertRange.value !== '8') {
+        alertRange.max = '6';
+        alertForm.querySelector('.cr-alert-range-labels span:last-child').textContent = '6 %';
       }
-      const current = alertPlace.value;
-      alertPlaces = getReps().slice();
-      if (Number.isFinite(la) && Number.isFinite(lo)) alertPlaces.unshift({name: 'Position actuelle', lat: la, lon: lo});
-      alertPlace.replaceChildren(...alertPlaces.map((location, i) => new Option(location.name, String(i))));
-      if (current && alertPlace.options[current]) alertPlace.value = current;
-      if (!alertPlaces.length) alertPlace.append(new Option('Localise-toi ou ajoute un repère', ''));
-      addAlert.disabled = !alertPlaces.length;
-      addAlert.textContent = hasPlus ? 'Activer l’alerte' : 'Activer 7 jours · 2 crédits';
+      alertForm.querySelector('[data-alert-threshold]').textContent = alertRange.value + ' %';
+      alertForm.querySelector('#crAlertThresholdDetail').textContent =
+        'Alerte lorsque le prix est inférieur de ' + alertRange.value + ' % à la moyenne de la zone.';
+      alertRange.style.setProperty('--cr-alert-range-progress',
+        ((alertRange.value - 1) / (Number(alertRange.max) - 1) * 100) + '%');
     }
-    alertForm.elements.carburant.replaceChildren(...Object.entries(FL).map(([key, label]) => new Option(label, key)));
-    alertForm.elements.carburant.value = fu;
-    let preparingAlert = false;
-    alertForm.addEventListener('submit', async event => {
-      event.preventDefault();
-      if (busy || preparingAlert) return;
-      const token = getToken();
-      const values = new FormData(alertForm);
-      const place = alertPlaces[values.get('place')];
-      if (!place) return;
-      preparingAlert = true;
-      addAlert.disabled = true;
-      try {
-        const before = accountState;
-        if (!before || !await askCredit(before, 2, 'Activer une alerte supplémentaire',
-          'Reçois les alertes de prix pour « ' + place.name + ' » pendant 7 jours.', 'bell')) return;
-        if (token !== getToken() || pageActuelle() !== 'alertes-plus') return;
-        if (!('Notification' in window) || !navigator.serviceWorker || !('PushManager' in window)) {
-          throw new Error('Cet appareil ne prend pas en charge les notifications.');
+
+    function closeAlertSuggestions() {
+      clearTimeout(alertLookupTimer);
+      alertLookup++;
+      alertOptions = [];
+      highlightedAlertOption = -1;
+      alertAddressResults.replaceChildren();
+      alertAddressResults.hidden = true;
+      alertAddress.setAttribute('aria-expanded', 'false');
+      alertAddress.removeAttribute('aria-activedescendant');
+    }
+
+    function setAlertAddressMode() {
+      const manual = alertForm.elements.place.value === 'address';
+      alertAddress.closest('.cr-alert-address').hidden = !manual;
+      closeAlertSuggestions();
+      alertAddressMessage.textContent = '';
+      return manual;
+    }
+
+    function showAlertForm(item) {
+      alertEditing = item;
+      alertPosition = undefined;
+      alertSelection = undefined;
+      alertForm.reset();
+      alertForm.elements.carburant.value = item?.carburant || (Object.hasOwn(FL, fu) ? fu : 'Gazole');
+      if (item) {
+        const place = {name: item.name, lat: item.lat, lon: item.lon};
+        if (['Ma position', 'Position actuelle'].includes(item.name)) alertPosition = place;
+        else {
+          alertForm.elements.place.value = 'address';
+          alertSelection = place;
+          alertAddress.value = item.name;
         }
-        const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
-        if (permission !== 'granted') throw new Error('Autorise les notifications pour activer cette alerte.');
-        const registration = await crAlertTimeout(navigator.serviceWorker.ready, 10000, 'Le service de notifications ne répond pas.');
-        let subscription = await registration.pushManager.getSubscription();
-        if (!subscription) subscription = await registration.pushManager.subscribe({
-          userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
-        });
-        if (token !== getToken() || pageActuelle() !== 'alertes-plus') return;
-        const settings = {name: place.name, lat: place.lat, lon: place.lon, sub: subscription.toJSON(),
-          carburant: values.get('carburant'), rayon: Number(values.get('rayon')), seuil: Number(values.get('seuil'))};
-        const fingerprint = JSON.stringify(settings);
-        if (alertRetry?.fingerprint !== fingerprint || alertRetry?.token !== token) {
-          alertRetry = {fingerprint, token, id: crypto.randomUUID()};
+        alertForm.elements.rayon.value = String(item.rayon);
+      }
+      alertRange.max = item?.seuil === 8 ? '8' : '6';
+      alertRange.value = item?.seuil ?? 3;
+      alertForm.querySelector('.cr-alert-range-labels span:last-child').textContent = alertRange.max + ' %';
+      setAlertAddressMode();
+      updateAlertRange();
+      alertTitle.textContent = item ? 'Modifier l’alerte' : 'Nouvelle alerte';
+      addAlertLabel.textContent = item ? 'Enregistrer les modifications' : 'Activer l’alerte';
+      cancelAlert.hidden = !item;
+      alertCost.hidden = !!item || accountState?.plus.active === true;
+    }
+
+    const normalizeAlertAddress = value => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('fr');
+
+    function chooseAlertAddress(index) {
+      alertSelection = alertOptions[index];
+      if (!alertSelection) return;
+      alertAddress.value = alertSelection.name;
+      closeAlertSuggestions();
+      alertAddressMessage.textContent = '';
+    }
+
+    function drawAlertSuggestions(options) {
+      alertOptions = options.slice(0, 5);
+      alertAddressResults.replaceChildren(...alertOptions.map((place, index) => {
+        const option = document.createElement('li');
+        option.id = 'crAlertSuggestion-' + index;
+        option.setAttribute('role', 'option');
+        option.setAttribute('aria-selected', 'false');
+        option.innerHTML = icon('pin', 16);
+        option.append(place.name);
+        option.addEventListener('mousedown', event => event.preventDefault());
+        option.addEventListener('click', () => { chooseAlertAddress(index); alertAddress.focus(); });
+        return option;
+      }));
+      alertAddressResults.hidden = !alertOptions.length;
+      alertAddress.setAttribute('aria-expanded', String(!!alertOptions.length));
+    }
+
+    alertRange.addEventListener('input', updateAlertRange);
+    alertForm.elements.place.forEach(button => button.addEventListener('change', () => {
+      alertPosition = undefined;
+      if (setAlertAddressMode() && !alertSelection) alertAddress.focus();
+    }));
+    alertAddress.addEventListener('input', () => {
+      alertSelection = undefined;
+      closeAlertSuggestions();
+      const query = alertAddress.value.trim();
+      alertAddressMessage.textContent = '';
+      if (query.length < 3) return;
+      const lookup = alertLookup;
+      const local = getReps().filter(place => normalizeAlertAddress(place.name).includes(normalizeAlertAddress(query)));
+      alertLookupTimer = setTimeout(async () => {
+        if (lookup !== alertLookup) return;
+        alertAddressMessage.textContent = 'Recherche d’adresses…';
+        try {
+          const matches = await crTripGeocode(query, 5);
+          if (lookup !== alertLookup) return;
+          drawAlertSuggestions([...local, ...matches.map(place => ({...place, name: place.label}))]);
+          alertAddressMessage.textContent = alertOptions.length ? '' : 'Aucune adresse trouvée. Essaie avec la commune ou le code postal.';
+        } catch {
+          if (lookup !== alertLookup) return;
+          drawAlertSuggestions(local);
+          alertAddressMessage.textContent = alertOptions.length ? '' : 'La recherche d’adresses est indisponible. Réessaie dans un instant.';
         }
-        const state = await act('alerts/add', {id: alertRetry.id, settings, confirm: !before.plus.active});
-        if (!state) return;
-        alertRetry = undefined;
-        showState(state);
-        currentMessage('Alerte supplémentaire activée.');
-      } catch (error) {
-        if (pageActuelle() === 'alertes-plus' && token === getToken()) currentMessage(error.message || 'Impossible d’activer l’alerte.');
-      } finally {
-        preparingAlert = false;
-        addAlert.disabled = !alertPlaces.length;
+      }, 250);
+    });
+    alertAddress.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        closeAlertSuggestions();
+        alertAddressMessage.textContent = '';
+      } else if (event.key === 'Enter' && alertOptions.length) {
+        event.preventDefault();
+        chooseAlertAddress(Math.max(highlightedAlertOption, 0));
+      } else if (['ArrowDown', 'ArrowUp'].includes(event.key) && alertOptions.length) {
+        event.preventDefault();
+        const direction = event.key === 'ArrowDown' ? 1 : -1;
+        highlightedAlertOption = highlightedAlertOption < 0 && direction < 0 ? alertOptions.length - 1
+          : (highlightedAlertOption + alertOptions.length + direction) % alertOptions.length;
+        const selected = alertAddressResults.children[highlightedAlertOption];
+        alertAddress.setAttribute('aria-activedescendant', selected.id);
+        Array.from(alertAddressResults.children).forEach(option => option.setAttribute('aria-selected', String(option === selected)));
+        selected.scrollIntoView({block: 'nearest'});
       }
     });
+    alertAddress.closest('.cr-alert-address').addEventListener('focusout', event => {
+      if (!alertAddress.closest('.cr-alert-address').contains(event.relatedTarget)) closeAlertSuggestions();
+    });
+    alertsPage.addEventListener('pointerdown', event => {
+      if (!alertAddress.closest('.cr-alert-address').contains(event.target) && !alertAddressResults.hidden) closeAlertSuggestions();
+    });
+    cancelAlert.addEventListener('click', () => {
+      const card = alertList.querySelector('[data-alert-id="' + alertEditing?.id + '"]');
+      showAlertForm();
+      card?.querySelector('button')?.focus();
+    });
+
+    function alertFeedback(type, title, message) {
+      if (window.crUi) window.crUi.notify({type, title, message});
+      else currentMessage(title + ' ' + message);
+    }
+
+    async function alertNotifications() {
+      if (!('Notification' in window) || !navigator.serviceWorker || !('PushManager' in window)) {
+        throw new Error('Cet appareil ne prend pas en charge les notifications.');
+      }
+      const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+      if (permission !== 'granted') throw new Error('Autorise les notifications pour activer cette alerte.');
+      const registration = await crAlertTimeout(navigator.serviceWorker.ready, 10000, 'Le service de notifications ne répond pas.');
+      try {
+        const subscription = await registration.pushManager.getSubscription() || await registration.pushManager.subscribe({
+          userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+        });
+        return subscription.toJSON();
+      } catch {
+        throw new Error('Impossible de configurer les notifications sur cet appareil.');
+      }
+    }
+
+    function renderAlerts(state) {
+      alertCost.hidden = !!alertEditing || state.plus.active;
+      const key = JSON.stringify([getToken(), state.alerts]);
+      if (key === alertListKey) return;
+      alertListKey = key;
+      alertSaved.hidden = !state.alerts.length;
+      alertList.replaceChildren();
+      for (const item of state.alerts) {
+        const card = document.createElement('li');
+        card.className = 'cr-money-panel cr-alert-card';
+        card.dataset.alertId = item.id;
+        const name = document.createElement('h3');
+        name.textContent = item.name;
+        const badge = document.createElement('span');
+        badge.className = 'cr-alert-badge' + (item.active ? ' is-active' : '');
+        const caption = item.active ? 'Active' : item.paused ? 'En pause' : item.needsNotifications ? 'À réactiver' : 'Inactive';
+        badge.innerHTML = item.active ? icon('tick', 14) : '';
+        badge.append(caption);
+        const heading = document.createElement('div');
+        heading.className = 'cr-alert-card-head';
+        heading.append(name, badge);
+        const metrics = document.createElement('p');
+        metrics.textContent = (FL[item.carburant] || item.carburant) + ' · ' + item.rayon + ' km · seuil ' + item.seuil + ' %';
+        const controls = document.createElement('div');
+        controls.className = 'cr-alert-card-actions';
+        for (const [action, label, glyph] of [
+          ['edit', 'Modifier', 'edit'], ['toggle', item.active ? 'Désactiver' : 'Réactiver', item.active ? 'pause' : 'bell'],
+          ['remove', 'Supprimer', 'trash'],
+        ]) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.dataset.alertAction = action;
+          button.innerHTML = icon(glyph, 16);
+          button.append(label);
+          button.addEventListener('click', () => controlAlert(item, action, button));
+          controls.append(button);
+        }
+        card.append(heading, metrics, controls);
+        alertList.append(card);
+      }
+    }
+
+    async function controlAlert(item, action, button) {
+      if (alertPending || busy || !accountState) return;
+      if (action === 'edit') {
+        showAlertForm(item);
+        alertTitle.focus();
+        return;
+      }
+      const token = getToken();
+      const current = () => token === getToken() && pageActuelle() === 'alertes-plus';
+      alertPending = true;
+      button.disabled = true;
+      try {
+        if (action === 'remove' && !await window.crUi.confirm({title: 'Supprimer cette alerte ?',
+          message: 'L’alerte « ' + item.name + ' » sera retirée de ta liste.', confirmLabel: 'Supprimer', kind: 'danger'})) return;
+        if (!current()) return;
+        const sub = action === 'toggle' && !item.active && item.needsNotifications ? await alertNotifications() : undefined;
+        if (!current()) return;
+        const state = await act('alerts/' + action, {id: item.id, active: !item.active, sub});
+        if (!state) return;
+        if (action === 'remove' && alertEditing?.id === item.id) showAlertForm();
+        showState(state);
+        const label = action === 'remove' ? 'Alerte supprimée' : item.active ? 'Alerte mise en pause' : 'Alerte réactivée';
+        alertFeedback('success', label, item.name);
+        const card = alertList.querySelector('[data-alert-id="' + item.id + '"]');
+        if (card) card.querySelector('[data-alert-action="' + action + '"]').focus({preventScroll: true});
+        else addAlert.focus({preventScroll: true});
+      } catch (error) {
+        if (current()) alertFeedback('error', 'Alerte indisponible', error.message);
+      } finally {
+        alertPending = false;
+        button.disabled = false;
+      }
+    }
+
+    alertForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const before = accountState;
+      if (busy || alertPending || !before) return;
+      const token = getToken();
+      const current = () => token === getToken() && pageActuelle() === 'alertes-plus';
+      const values = new FormData(alertForm);
+      const editing = alertEditing;
+      const manual = values.get('place') === 'address';
+      let place = manual ? alertSelection : alertPosition;
+      if (manual && !place) {
+        alertAddressMessage.textContent = 'Choisis une adresse dans les suggestions.';
+        alertAddress.focus();
+        return;
+      }
+      alertPending = true;
+      addAlert.disabled = true;
+      cancelAlert.disabled = true;
+      currentMessage('');
+      const caption = addAlertLabel.textContent;
+      try {
+        if (!editing && !await askCredit(before, 1, 'Activer une alerte',
+          'Reçois une notification quand le prix baisse dans la zone choisie.', 'bell')) return;
+        if (!current()) return;
+        addAlertLabel.textContent = editing ? 'Enregistrement…' : 'Activation en cours…';
+        const sub = editing || before.alertsPreview ? undefined : await alertNotifications();
+        if (!current()) return;
+        if (!place && !manual) {
+          try { place = {...await crTripGeolocation(), name: 'Ma position'}; }
+          catch { throw new Error('Ta position est indisponible. Autorise la localisation ou choisis une adresse.'); }
+        }
+        if (!current()) return;
+        const settings = {name: place.name.slice(0, 80), lat: place.lat, lon: place.lon, sub,
+          carburant: values.get('carburant'), rayon: Number(values.get('rayon')), seuil: Number(values.get('seuil'))};
+        const fingerprint = JSON.stringify(settings);
+        if (!editing && (alertRetry?.fingerprint !== fingerprint || alertRetry?.token !== token)) {
+          alertRetry = {fingerprint, token, id: crypto.randomUUID()};
+        }
+        const state = await act(editing ? 'alerts/edit' : 'alerts/add',
+          {id: editing?.id || alertRetry.id, settings, confirm: !before.plus.active});
+        if (!state) return;
+        alertRetry = undefined;
+        showAlertForm();
+        showState(state);
+        alertFeedback('success', editing ? 'Alerte modifiée' : 'Alerte activée', place.name);
+      } catch (error) {
+        if (current()) alertFeedback('error', 'Alerte indisponible', error.message || 'Réessaie dans un instant.');
+      } finally {
+        alertPending = false;
+        addAlert.disabled = false;
+        cancelAlert.disabled = false;
+        addAlertLabel.textContent = alertEditing ? caption : 'Activer l’alerte';
+      }
+    });
+    showAlertForm();
 
     const tripPrice = new Intl.NumberFormat('fr-FR', {style: 'currency', currency: 'EUR', minimumFractionDigits: 3, maximumFractionDigits: 3});
     const tripTotal = new Intl.NumberFormat('fr-FR', {style: 'currency', currency: 'EUR'});
@@ -764,7 +1061,7 @@
       return icon;
     }
 
-    function showTripResult(section, result) {
+    function showTripResult(section, result, trip) {
       section.dispatchEvent(new Event('cr-trip-reset'));
       const byStation = new Map();
       result.choices.forEach(({station}, index) => {
@@ -796,7 +1093,9 @@
       cards.className = 'cr-trip-compare-grid';
       const note = document.createElement('p');
       note.className = 'cr-trip-compare-note';
-      note.textContent = 'Le coût estimé inclut le carburant acheté et celui consommé sur le détour.';
+      note.textContent = (result.direct
+        ? 'Trajet direct : ' + tripDistance.format(result.direct.km) + ' km · ' + Math.round(result.direct.minutes) + ' min. '
+        : '') + 'Le coût estimé inclut le carburant acheté et celui consommé sur le détour.';
 
       const mapPanel = document.createElement('section');
       mapPanel.id = 'crTripCompareMap';
@@ -808,6 +1107,14 @@
       mapStatus.setAttribute('role', 'status');
       mapPanel.append(mapStatus, mapSurface);
       section.replaceChildren(header, cards, note, mapPanel);
+      if (trip) {
+        const favorite = document.createElement('button');
+        favorite.type = 'button';
+        favorite.className = 'add-btn';
+        favorite.textContent = 'Ajouter cette destination aux favoris';
+        favorite.addEventListener('click', () => enregistrerDestinationFavorite(trip.destination, trip.destinationName));
+        section.append(favorite);
+      }
       section.classList.add('cr-trip-compared');
 
       let stationMap;
@@ -930,10 +1237,75 @@
           footer.append(pin);
         }
         card.append(metrics, footer);
+        if (trip && mapped.some(point => point.station === station)) {
+          const {origin, destination} = trip;
+          const link = document.createElement('a');
+          link.className = 'go cr-trip-navigation';
+          link.href = getNavigationUrlWithWaypoints(origin.lat, origin.lon, station.lat, station.lon,
+            destination.lat + ',' + destination.lon);
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = 'Itinéraire avec arrêt (Google Maps)';
+          card.append(link);
+        }
         cards.append(card);
       }
       section.hidden = false;
     }
+
+    window.crRunCreditTrip = async function (trip, run) {
+      const token = getToken();
+      const current = () => run === crTripRun && token === getToken() && pageActuelle() === 'trajet';
+      if (!current()) return;
+      if (!token) {
+        crTripStatus('Connecte-toi pour accéder au calcul de trajet.');
+        const loginButton = document.createElement('button');
+        loginButton.type = 'button';
+        loginButton.className = 'add-btn';
+        loginButton.textContent = 'Me connecter';
+        loginButton.addEventListener('click', () => openMenu('compte'));
+        document.getElementById('trajetStatus').append(' ', loginButton);
+        return;
+      }
+      const vehicle = radarVehicleConfig();
+      if (!vehicle) {
+        crTripStatus('Configure ton véhicule pour calculer le coût du trajet.');
+        return;
+      }
+      const {origin, destination, fuel} = trip;
+      const params = {origin: {lat: origin.lat, lon: origin.lon},
+        destination: {lat: destination.lat, lon: destination.lon}, fuel, ...vehicle};
+      try {
+        crTripStatus('Vérification du trajet…');
+        let state = await requestPlus('trip/available', token, {params});
+        if (!current()) return;
+        if (!state.result) {
+          const allowed = await askCredit(state, 1, 'Calculer mon trajet',
+            'Compare les stations, les détours et le coût total sur ton itinéraire.', 'route');
+          if (!current()) return;
+          if (!allowed) {
+            crTripStatus('');
+            return;
+          }
+          crTripStatus('Calcul du trajet et comparaison des stations…');
+          state = await requestPlus('trip', token, {id: crypto.randomUUID(), confirm: !state.plus.active, params}, 42000);
+          if (!current()) return;
+        }
+        showState(state);
+        window.crTripVerifiedMeta = trip;
+        crTripStatus('');
+        const result = document.getElementById('trajetResult');
+        document.getElementById('crTripAlternatives')?.dispatchEvent(new Event('cr-trip-reset'));
+        result.removeAttribute('role');
+        result.removeAttribute('aria-live');
+        const section = document.createElement('section');
+        section.id = 'crTripAlternatives';
+        result.replaceChildren(section);
+        showTripResult(section, state.result, trip);
+      } catch (error) {
+        if (current()) crTripStatus(errors[error.message] || 'Le trajet est indisponible. Aucun crédit débité pour un calcul échoué.');
+      }
+    };
 
     const renderAlternatives = window.crTripRenderAlternatives;
     window.crTripRenderAlternatives = function (candidates) {
@@ -1058,6 +1430,8 @@
       return protectAnalysis(analyzeStation, arguments, {center: {lat: station.lat, lon: station.lon}, radius: 5,
         period, fuel, stationId: String(station.id)}, req);
     };
+    window.crPlusAccess = {request: requestPlus, status: () => accountState, showState,
+      openCredits: () => openMoney('credits'), askCredit};
     if (['retour', 'annule', 'gestion'].includes(billingReturn)) {
       back.searchParams.delete('plus');
       history.replaceState(history.state, '', back);
