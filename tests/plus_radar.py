@@ -70,6 +70,8 @@ class Radar:
                 'distances': [[0, 1300, 800], [1400, 0, 0], [800, 0, 0]],
                 'durations': [[0, 80, 60], [80, 0, 0], [60, 0, 0]],
             })
+        elif url.netloc == 'unpkg.com' and url.path.startswith('/leaflet@1.9.4/dist/'):
+            route.continue_()
         else:
             route.abort()
 
@@ -125,6 +127,16 @@ def touch_drag(cdp, x, y, dx, dy=0, while_dragging=None):
     cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
 
 
+def touch_pinch(cdp, x, y):
+    for step in range(7):
+        spread = 24 + step * 7
+        cdp.send('Input.dispatchTouchEvent', {
+            'type': 'touchMove' if step else 'touchStart',
+            'touchPoints': [{'id': 1, 'x': x - spread, 'y': y}, {'id': 2, 'x': x + spread, 'y': y}],
+        })
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+
+
 def check_swipes(context, page, backend, detailed=False):
     cdp = context.new_cdp_session(page)
     width = page.viewport_size['width']
@@ -146,16 +158,44 @@ def check_swipes(context, page, backend, detailed=False):
 
     expect_tab(page, 'radar')
     if detailed:
+        # Un flick court démarré sur Rechercher ne doit pas activer le bouton.
+        search = page.locator('#locBtn')
+        search.scroll_into_view_if_needed()
+        box = search.bounding_box()
+        touch_drag(cdp, box['x'] + box['width'] / 2, box['y'] + box['height'] / 2, -66)
+        expect_tab(page, 'trajet')
+        expect(page.locator('#page-trajet')).to_have_class(pattern('cr-swipe-arrived'))
+        assert page.locator('#page-trajet').evaluate('(el) => getComputedStyle(el).animationName') == 'none'
+        page.locator('#nav-radar').tap()
+        expect_tab(page, 'radar')
+        assert len(backend.searches) == searches
         page.evaluate("document.querySelector('#content').style.minHeight='1050px'; scrollTo(0,160);")
         assert page.evaluate('scrollY') == 160
-
-    swipe(-distance, while_dragging=lambda: expect(page.locator('#page-trajet')).to_have_class(pattern('cr-swipe-preview')))
+        station = page.locator('#content .card .name').first
+        box = station.bounding_box()
+        touch_drag(cdp, box['x'] + box['width'] / 2, box['y'] + box['height'] / 2, -105,
+                   while_dragging=lambda: expect(page.locator('#page-trajet')).to_have_class(pattern('cr-swipe-preview')))
+    else:
+        swipe(-distance, while_dragging=lambda: expect(page.locator('#page-trajet')).to_have_class(pattern('cr-swipe-preview')))
     expect_tab(page, 'trajet')
     page.locator('#trajetDest').fill('Lyon')
     if detailed:
         box = page.locator('#trajetDest').bounding_box()
         touch_drag(cdp, 75, box['y'] + box['height'] / 2, distance)
         expect_tab(page, 'trajet')
+        slider = page.locator('#crFillRange2')
+        slider.scroll_into_view_if_needed()
+        assert slider.evaluate('(el) => getComputedStyle(el).touchAction') == 'auto'
+        previous = slider.input_value()
+        box = slider.bounding_box()
+        page.touchscreen.tap(box['x'] + box['width'] * 0.25, box['y'] + box['height'] / 2)
+        expect(slider).not_to_have_value(previous)
+        expect_tab(page, 'trajet')
+        dropdown = page.locator('#crVehicleBar2').get_by_role('combobox')
+        dropdown.tap()
+        swipe(-distance)
+        expect_tab(page, 'trajet')
+        expect(dropdown).to_have_attribute('aria-expanded', 'false')
         page.get_by_role('button', name='Menu', exact=True).click()
         swipe(-distance)
         expect_tab(page, 'trajet')
@@ -170,13 +210,16 @@ def check_swipes(context, page, backend, detailed=False):
     page.evaluate("""() => {
         analyseOpenId = 'ZONE';
         renderAnalyseListe();
-        afficherResultatZone(['2026-11-20','2026-11-21','2026-11-22'], [1.61,1.68,1.65], 7);
+        afficherResultatZone(['2026-11-20','2026-11-21','2026-11-22','2026-11-23','2026-11-24'], [1.61,1.68,1.65,1.7,1.63], 7);
         window.testGraph = document.getElementById('analyseGraph');
     }""")
     if detailed:
         graph = page.locator('#analyseGraph')
         graph.scroll_into_view_if_needed()
         box = graph.bounding_box()
+        assert graph.evaluate('(el) => getComputedStyle(el).touchAction') == 'auto'
+        touch_pinch(cdp, box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+        expect(page.locator('#analyseGraphContainer').get_by_role('button', name='Zoom')).to_be_visible()
         touch_drag(cdp, 70, box['y'] + box['height'] / 2, distance)
         expect_tab(page, 'analyse')
     swipe(-distance)
@@ -197,7 +240,14 @@ def check_swipes(context, page, backend, detailed=False):
     swipe(distance)
     expect_tab(page, 'map')
     if detailed:
+        page.wait_for_function("() => typeof window.map?.getCenter === 'function'", timeout=12000)
+        center = page.evaluate('map.getCenter()')
         touch_drag(cdp, width * 0.64, 170, -distance)
+        page.wait_for_function('(lon) => Math.abs(map.getCenter().lng - lon) > 0.01', arg=center['lng'])
+        expect_tab(page, 'map')
+        zoom = page.evaluate('map.getZoom()')
+        touch_pinch(cdp, width / 2, 260)
+        page.wait_for_function('(zoom) => map.getZoom() > zoom', arg=zoom)
         expect_tab(page, 'map')
     swipe(-distance)
     expect_tab(page, 'radar')
@@ -205,6 +255,18 @@ def check_swipes(context, page, backend, detailed=False):
     expect(page.locator('#content .card')).to_have_count(2)
     expect(page.locator('#crHeaderCreditCount')).to_have_text(str(backend.credits))
     if detailed:
+        page.evaluate("""() => {
+            const bar = document.querySelector('#rg');
+            bar.style.width = '150px';
+            for (const item of bar.children) item.style.flex = '0 0 74px';
+        }""")
+        radii = page.locator('#rg')
+        radii.scroll_into_view_if_needed()
+        box = radii.bounding_box()
+        touch_drag(cdp, box['x'] + 118, box['y'] + box['height'] / 2, -76)
+        page.wait_for_function("document.getElementById('rg').scrollLeft > 0")
+        expect_tab(page, 'radar')
+        page.evaluate("scrollTo(0,160)")
         touch_drag(cdp, 80, 450, 15, -130)
         page.wait_for_function('scrollY > 160')
         expect_tab(page, 'radar')

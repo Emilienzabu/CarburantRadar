@@ -1814,8 +1814,8 @@ function initSettings() {
 
 // Modify existing showPage function to init settings when radar page loads
 var originalShowPage = showPage;
-showPage = function(name) {
-  originalShowPage(name);
+showPage = function(name, options) {
+  originalShowPage(name, options);
   if (name === 'radar') {
     initSettings();
   }
@@ -3599,10 +3599,10 @@ var pageAvantInfo='radar',retourVersMenu=false;
 function pageActuelle(){var p=document.querySelector('.page.active');return p?p.id.replace('page-',''):'radar';}
 (function(){
   var precedent=showPage;
-  showPage=function(name){
+  showPage=function(name,options){
     var cur=pageActuelle();
     if(PAGES_INFO.indexOf(name)>-1&&PAGES_INFO.indexOf(cur)===-1){pageAvantInfo=cur;retourVersMenu=false;}
-    precedent(name);
+    precedent(name,options);
   };
 })();
 function ouvrirInfoDepuisMenu(name){closeMenu();showPage(name);retourVersMenu=true;}
