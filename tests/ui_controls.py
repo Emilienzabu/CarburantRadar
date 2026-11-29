@@ -80,7 +80,7 @@ def check_layout(browser, profile, options):
 
         car.click()
         expect(menu).to_be_visible()
-        position.click()
+        page.locator("header").click(position={"x": 4, "y": 4})
         expect(menu).to_be_hidden()
         car.click()
         car.press("Escape")
