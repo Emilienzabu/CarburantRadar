@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const tabs = ['map', 'radar', 'trajet', 'analyse'];
+  const tabs = document.currentScript?.dataset.swipeTabs?.split(' ') || ['map', 'radar', 'trajet', 'analyse'];
   const header = document.querySelector('header');
   const root = document.documentElement;
   const touchScreen = matchMedia('(pointer: coarse)');
@@ -9,7 +9,7 @@
   const protectedControls = [
     'input', 'select', 'textarea', '[contenteditable]', '[role="combobox"]', '[role="slider"]',
     '[role="listbox"]', '[role="option"]',
-    '.nav-bar', '.cr-map-wrap', '.leaflet-container', '.cr-trip-compare-map',
+    '.nav-bar', '#map', '.cr-map-wrap', '.leaflet-container', '.cr-trip-compare-map',
     '#analyseGraphContainer', 'canvas', '.seg', '.fuels', '.radii', '#trajetReperes',
   ].join(',');
   const overlays = 'dialog[open], .modal.on, .side-menu.on, .overlay.on, .ctx-menu, .cr-ui-select-list:not([hidden]), #crGuide:not([hidden])';

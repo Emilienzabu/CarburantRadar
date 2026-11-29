@@ -299,11 +299,6 @@ html[data-theme="light"]{--nav-glass:rgba(255,255,255,0.55);--nav-glass-border:r
 @keyframes accDrop{from{opacity:0;clip-path:inset(0 0 100% 0);transform:translateY(-6px)}to{opacity:1;clip-path:inset(0);transform:none}}
 .page.active{animation:pageIn .38s cubic-bezier(.2,.8,.2,1)}
 #page-map.active{animation:fadeIn .3s ease}
-html.cr-swipe-active{overflow-x:clip}
-.page.active.cr-swipe-moving,.page.active.cr-swipe-arrived{animation:none!important}
-.page.cr-swipe-moving{transform:translate3d(var(--cr-swipe-x,0px),0,0);will-change:transform}
-.page.cr-swipe-preview{display:block;position:fixed;inset:var(--cr-swipe-top) 0 auto;pointer-events:none;z-index:1}
-.page.cr-swipe-settle{transition:transform .22s cubic-bezier(.2,.7,.3,1)}
 #page-apropos.active,#page-mentions.active,#page-confidentialite.active,#page-contact.active{animation:pageSlide .42s cubic-bezier(.32,.72,0,1)}
 .modal.on{animation:fadeIn .22s ease}
 .modal.on .modal-box{animation:popIn .34s cubic-bezier(.2,1.25,.4,1)}
@@ -457,6 +452,7 @@ body:has(#page-map.active){padding-bottom:0!important}
 </style>
 <link rel="stylesheet" href="ui.css">
 <script src="ui.js" defer></script>
+<link rel="stylesheet" href="swipe.css">
 <script src="swipe.js" defer></script>
 <link rel="stylesheet" href="plus.css">
 </head>

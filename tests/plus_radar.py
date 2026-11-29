@@ -12,7 +12,7 @@ ASSETS = Path('workers/plus/.preprod-assets')
 SCREENSHOTS = environ.get('PLUS_SCREENSHOTS_DIR')
 FILES = {'/france/': 'text/html', '/france/ui.css': 'text/css', '/france/plus.css': 'text/css',
          '/france/ui.js': 'text/javascript', '/france/plus.js': 'text/javascript',
-         '/france/swipe.js': 'text/javascript',
+         '/france/swipe.js': 'text/javascript', '/france/swipe.css': 'text/css',
          '/france/plus-rewarded.mjs': 'text/javascript', '/manifest.json': 'application/json',
          '/icons/icon-96.png': 'image/png', '/icons/icon-192.png': 'image/png'}
 

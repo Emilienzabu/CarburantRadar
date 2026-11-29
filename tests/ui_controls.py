@@ -1,5 +1,6 @@
 from os import environ
 from pathlib import Path
+from re import compile as pattern
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -12,6 +13,8 @@ ASSETS = {
     "/italie/": ("italie/index.html", "text/html"),
     "/france/ui.js": ("france/ui.js", "application/javascript"),
     "/france/ui.css": ("france/ui.css", "text/css"),
+    "/france/swipe.js": ("france/swipe.js", "application/javascript"),
+    "/france/swipe.css": ("france/swipe.css", "text/css"),
     "/france/plus.js": ("france/plus.js", "application/javascript"),
     "/france/plus.css": ("france/plus.css", "text/css"),
     "/france/plus-rewarded.mjs": ("france/plus-rewarded.mjs", "application/javascript"),
@@ -24,6 +27,8 @@ def respond(route):
     if asset:
         filename, mime = asset
         route.fulfill(body=(ROOT / filename).read_bytes(), content_type=mime)
+    elif route.request.url.startswith("https://unpkg.com/leaflet@1.9.4/dist/"):
+        route.continue_()
     else:
         route.abort()
 
@@ -140,6 +145,85 @@ def check_localized_apps(browser):
             print(f"{path} : sélection du carburant et notification localisée")
 
 
+def check_localized_swipes(browser, path, profile, options):
+    with browser.new_context(**options, service_workers="block") as context:
+        page, dialogs = setup(context, path)
+        cdp = context.new_cdp_session(page)
+        header = page.locator("header .h1").bounding_box()
+        x = header["x"] + header["width"] / 2
+        y = header["y"] + header["height"] / 2
+        price_requests = []
+
+        def monitor(request):
+            if "carburant-proxy." in request.url or "/route/v1/" in request.url:
+                price_requests.append(request.url)
+
+        def drag(start_x, start_y, delta):
+            cdp.send("Input.dispatchTouchEvent", {
+                "type": "touchStart", "touchPoints": [{"x": start_x, "y": start_y}],
+            })
+            for step in range(1, 7):
+                cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [
+                    {"x": start_x + delta * step / 6, "y": start_y},
+                ]})
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+
+        def active(name):
+            expect(page.locator(f"#nav-{name}")).to_have_attribute("aria-current", "page")
+            expect(page.locator(f"#page-{name}")).to_have_class(pattern(r"\bactive\b"))
+
+        page.on("request", monitor)
+        active("radar")
+        page.evaluate("document.querySelector('#content').style.minHeight='1600px'; scrollTo(0,140)")
+        expect(page.locator("#nav-radar")).to_have_class(pattern(r"\bactive\b"))
+        assert page.evaluate("scrollY") == 140
+        drag(x, y, -110)
+        active("trajet")
+        expect(page.locator("#page-trajet")).to_have_class(pattern("cr-swipe-arrived"))
+        assert page.locator("#page-trajet").evaluate("(el) => getComputedStyle(el).animationName") == "none"
+        page.evaluate("""() => {
+          document.getElementById('trajetDest').value = 'Verona';
+          const fuel = document.getElementById('trajetCarb');
+          fuel.selectedIndex = fuel.options.length - 1;
+          crUi.refreshSelect(fuel);
+          document.getElementById('trajetResult').textContent = 'Résultat déjà affiché';
+        }""")
+        fuel = page.locator("#trajetCarb").input_value()
+        drag(x, y, -110)
+        expect(page.locator("html")).not_to_have_class(pattern("cr-swipe-active"))
+        active("trajet")
+        expect(page.locator("#page-analyse")).to_be_hidden()
+        expect(page.locator(".cr-ui-notice")).to_have_count(0)
+
+        drag(x, y, 130)
+        active("radar")
+        assert page.evaluate("scrollY") == 140
+        drag(x, y, 130)
+        active("map")
+        page.wait_for_function("() => typeof window.map?.getCenter === 'function'")
+        before = page.evaluate("map.getCenter().lng")
+        drag(page.viewport_size["width"] * 0.65, 150, -100)
+        page.wait_for_function("(lon) => Math.abs(map.getCenter().lng - lon) > 0.001", arg=before)
+        active("map")
+        drag(x, y, -110)
+        active("radar")
+        drag(x, y, -110)
+        active("trajet")
+        expect(page.locator("#trajetDest")).to_have_value("Verona")
+        expect(page.locator("#trajetCarb")).to_have_value(fuel)
+        expect(page.locator("#trajetResult")).to_have_text("Résultat déjà affiché")
+
+        page.locator("header .menu-btn").tap()
+        expect(page.locator("#sideMenu")).to_have_class(pattern(r"\bon\b"))
+        drag(x, y, 130)
+        active("trajet")
+        page.evaluate("closeMenu()")
+        page.locator("#nav-radar").click()
+        active("radar")
+        assert not price_requests and not dialogs
+        print(f"{path} {profile} : swipe, carte, onglet limite, défilement et résultats conservés")
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
     profiles = {
@@ -152,4 +236,7 @@ with sync_playwright() as pw:
     for profile, options in profiles.items():
         check_layout(browser, profile, options)
     check_localized_apps(browser)
+    for path in ("/espagne/", "/italie/"):
+        for profile in ("android", "tablette-portrait", "tablette-paysage"):
+            check_localized_swipes(browser, path, profile, profiles[profile])
     browser.close()

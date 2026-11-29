@@ -6,6 +6,7 @@ on:
       - 'workers/plus/**'
       - 'france/plus*'
       - 'france/ui*'
+      - 'france/swipe*'
       - 'france/index.html'
       - 'espagne/index.html'
       - 'italie/index.html'
