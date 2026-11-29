@@ -121,13 +121,13 @@
       <p class="cr-alert-message" data-alert-message role="status" aria-live="polite"></p>
       <div class="cr-alert-layout" data-plus-alerts hidden>
         <form class="cr-money-panel cr-alert-form" data-plus-alert-form aria-labelledby="crAlertTitle">
-          <div class="cr-alert-intro"><span class="cr-money-circle">${icon('bell', 26)}</span><div>
+          <div class="cr-alert-intro"><span class="cr-money-circle">${icon('bell', 17)}</span><div>
             <h2 id="crAlertTitle" tabindex="-1">Nouvelle alerte</h2><p>Sois informé lorsque les prix baissent.</p>
           </div></div>
           <fieldset class="cr-alert-places"><legend>Lieu à surveiller</legend>
             <div class="cr-alert-options">
-              ${alertChoice('place', 'position', 'Ma position', true, icon('location', 20))}
-              ${alertChoice('place', 'address', 'Choisir une adresse', false, icon('pin', 20))}
+              ${alertChoice('place', 'position', 'Ma position', true, icon('location', 15))}
+              ${alertChoice('place', 'address', 'Choisir une adresse', false, icon('pin', 15))}
             </div>
             <div class="cr-alert-address" hidden>
               <label class="cr-alert-visually-hidden" for="crAlertAddress">Adresse à surveiller</label>
@@ -137,19 +137,21 @@
               <p data-alert-address-message role="status" aria-live="polite"></p>
             </div>
           </fieldset>
-          <fieldset><legend>Carburant</legend><div class="cr-alert-options cr-alert-fuels">
-            ${Object.entries(FL).map(([fuel, label]) => alertChoice('carburant', fuel, label, fuel === (Object.hasOwn(FL, fu) ? fu : 'Gazole'))).join('')}
-          </div></fieldset>
-          <fieldset><legend>Rayon de surveillance</legend><div class="cr-alert-options cr-alert-radii">
-            ${[5, 10, 20, 50].map(radius => alertChoice('rayon', radius, radius + ' km', radius === 5)).join('')}
-          </div></fieldset>
+          <div class="cr-alert-parameters">
+            <fieldset><legend>Carburant</legend><div class="cr-alert-options cr-alert-fuels">
+              ${Object.entries(FL).map(([fuel, label]) => alertChoice('carburant', fuel, label, fuel === (Object.hasOwn(FL, fu) ? fu : 'Gazole'))).join('')}
+            </div></fieldset>
+            <fieldset><legend>Rayon</legend><div class="cr-alert-options cr-alert-radii">
+              ${[5, 10, 20, 50].map(radius => alertChoice('rayon', radius, radius + ' km', radius === 5)).join('')}
+            </div></fieldset>
+          </div>
           <div class="cr-alert-threshold">
             <div><label for="crPlusAlertThreshold">Baisse par rapport à la moyenne</label><output for="crPlusAlertThreshold" data-alert-threshold>3 %</output></div>
             <input type="range" id="crPlusAlertThreshold" name="seuil" min="1" max="6" step="1" value="3" aria-describedby="crAlertThresholdDetail">
             <div class="cr-alert-range-labels" aria-hidden="true"><span>1 %</span><span>6 %</span></div>
             <p id="crAlertThresholdDetail"></p>
           </div>
-          <button type="submit" class="cr-alert-submit" data-plus-add-alert>${icon('bell', 20)}<span>Activer l’alerte</span>
+          <button type="submit" class="cr-alert-submit" data-plus-add-alert>${icon('bell', 16)}<span>Activer l’alerte</span>
             <small data-alert-cost>${icon('coins', 15)} 1 crédit</small>
           </button>
           <button type="button" class="cr-alert-cancel" data-plus-cancel-edit hidden>Annuler la modification</button>
@@ -220,7 +222,7 @@
     function goBack() {
       const previous = returnStack.pop() || {page: 'radar'};
       showPage(previous.page);
-      if (previous.menu) openMenu(previous.menu);
+      if (previous.menu) openMenu(previous.menu === true ? undefined : previous.menu);
     }
     function currentMessage(text) {
       const page = pageActuelle();

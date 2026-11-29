@@ -22,6 +22,15 @@
 }
 .cr-ui-select-button:disabled { opacity: .7; cursor: default; }
 .cr-ui-select-button[aria-expanded="true"] { border-color: var(--accent); }
+#crVehicleBar .cr-ui-select-button {
+  min-height: 0;
+  padding: 9px 10px;
+  border-color: var(--border);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  font-weight: 400;
+}
+#crVehicleBar .cr-ui-select-button[aria-expanded="true"] { border-color: var(--accent); }
 .cr-ui-select-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cr-ui-select-arrow { display: grid; flex: none; place-items: center; color: var(--accent); transition: transform .16s; }
 .cr-ui-select-button[aria-expanded="true"] .cr-ui-select-arrow { transform: rotate(180deg); }

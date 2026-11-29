@@ -201,8 +201,7 @@ with sync_playwright() as pw:
     page.evaluate(analysis_click)
     expect(confirmation).to_be_hidden()
     page.get_by_role("button", name="Menu", exact=True).click()
-    page.get_by_role("button", name="Alertes prix", exact=False).click()
-    page.get_by_role("button", name="Mes alertes", exact=True).click()
+    page.locator("#crV07Main").get_by_role("button", name="Mes alertes", exact=True).click()
     alerts = page.locator("#page-alertes-plus")
     activate = alerts.get_by_role("button", name="Activer l’alerte", exact=False)
     alerts.get_by_text("Choisir une adresse", exact=True).click()
@@ -341,12 +340,13 @@ with sync_playwright() as pw:
         expect(page.locator("#splash")).to_be_hidden()
         expect(page.get_by_role("button", name="Crédits disponibles : 5")).to_be_visible()
         page.get_by_role("button", name="Menu", exact=True).click()
-        page.get_by_role("button", name="Alertes prix", exact=False).click()
-        page.get_by_role("button", name="Mes alertes", exact=True).click()
+        page.locator("#crV07Main").get_by_role("button", name="Mes alertes", exact=True).click()
         current_alerts = page.locator("#page-alertes-plus")
         expect(current_alerts.get_by_role("heading", name="Nouvelle alerte")).to_be_visible()
         expect(current_alerts.get_by_role("radio")).to_have_count(12)
         expect(current_alerts.get_by_text("E10 · 20 km · seuil 4 %")).to_be_visible()
+        if name in ("android", "iphone"):
+            assert current_alerts.locator(".cr-alert-form").bounding_box()["height"] <= 400
         assert current_alerts.evaluate("element => element.scrollWidth <= element.clientWidth")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         if "PLUS_SCREENSHOTS_DIR" in environ:
@@ -354,6 +354,7 @@ with sync_playwright() as pw:
             screenshots.mkdir(parents=True, exist_ok=True)
             page.screenshot(path=screenshots / f"alertes-{name}.png", animations="disabled", full_page=True)
         current_alerts.get_by_role("button", name="Retour").click()
+        expect(page.locator("#crV07Title")).to_have_text("Menu")
         page.locator("#crV07Close").click()
         page.get_by_role("button", name="Crédits disponibles : 5").click()
         current_credits = page.locator("#page-credits")

@@ -135,7 +135,6 @@ button{width:100%;padding:15px;background:var(--accent);color:#000;border:none;b
 .cr-radar-suggestions{position:absolute;z-index:5;inset:calc(100% + 4px) 0 auto;border:1px solid var(--border);border-radius:10px;padding:4px;background:var(--bg-surface);box-shadow:var(--shadow-card)}
 .cr-radar-suggestions button{display:block;margin:0;text-align:left;padding:8px;background:transparent;color:var(--text);font-size:13px}
 .cr-radar-suggestions button:hover,.cr-radar-suggestions button:focus-visible{background:var(--warning-bg)}
-.cr-radar-query{margin:-4px 0 8px;font-size:12px;color:var(--text-muted)}
 .fuels,.radii{display:flex;gap:4px;background:var(--bg-surface);border:1px solid var(--border);border-radius:10px;padding:4px;margin-bottom:10px;overflow-x:auto}
 .fuels::-webkit-scrollbar,.radii::-webkit-scrollbar{display:none}
 .fb,.rb{padding:8px 12px;border-radius:8px;background:transparent;border:none;color:var(--text-muted);font-size:12px;cursor:pointer;white-space:nowrap}
@@ -523,12 +522,6 @@ body:has(#page-map.active){padding-bottom:0!important}
       <div class="stat"><div class="sl">Prix min</div><div class="sv" id="sm" style="color:var(--success)">0</div></div>
       <div class="stat"><div class="sl">Prix moy</div><div class="sv" id="sa" style="color:var(--danger)">0</div></div>
     </div>
-    <div class="cr-radar-controls" id="crRadarSort" role="group" aria-label="Trier les résultats Radar" hidden>
-      <button type="button" data-radar-sort="total" aria-pressed="true">Coût total</button>
-      <button type="button" data-radar-sort="price" aria-pressed="false">Prix au litre</button>
-      <button type="button" data-radar-sort="distance" aria-pressed="false">Distance</button>
-    </div>
-    <p class="cr-radar-query" id="crRadarQuery" hidden></p>
   </div>
   <div class="cr-seo-only">
     Trouvez les stations-service les plus avantageuses autour de vous et comparez les prix du Diesel, SP95, SP98, E10, E85 et GPL. CarburantRadar vous aide à repérer rapidement les meilleurs prix selon votre position.
@@ -2053,7 +2046,7 @@ function hv(a,b,c,d){var R=6371,dL=(c-a)*Math.PI/180,dO=(d-b)*Math.PI/180;var x=
 function fmtTime(sec){if(sec<60)return sec+'s';var m=Math.round(sec/60);if(m<60)return m+' min';return Math.floor(m/60)+'h'+String(m%60).padStart(2,'0');}
 
 var radarState=null,radarServerTime=0,radarLocalTime=0;
-var radarSource='gps',radarSelectedAddress=null,radarGpsPosition=null,radarQuery=null,radarSort='total';
+var radarSource='gps',radarSelectedAddress=null,radarGpsPosition=null,radarQuery=null;
 
 function radarPlusActive(now){
   var plus=radarState&&radarState.plus;
@@ -2160,14 +2153,6 @@ function setupRadarControls(){
   });
   document.addEventListener('pointerdown',function(event){
     if(!document.getElementById('crRadarAddress').contains(event.target))suggestions.hidden=true;
-  });
-  var sorts=document.getElementById('crRadarSort');
-  sorts.addEventListener('click',function(event){
-    var button=event.target.closest('[data-radar-sort]');
-    if(!button)return;
-    radarSort=button.dataset.radarSort;
-    sorts.querySelectorAll('button').forEach(function(item){item.setAttribute('aria-pressed',String(item===button));});
-    render();
   });
 }
 document.addEventListener('DOMContentLoaded',setupRadarControls);
@@ -2516,14 +2501,6 @@ function render(){
   var unknownCost=wp.filter(function(s){return !Number.isFinite(s.coutTotal);}).map(function(s){return {id:s.id,adresse:s.adresse,ville:s.ville,cp:s.cp,lat:s.lat,lon:s.lon,prix:s.prix,distance:s.distance,duree:null,distRoute:null,automate:s.automate,score:null,coutTotal:null};});
   var np=st.filter(function(s){return !s.prix||s.prix<=0;}).map(function(s){return {id:s.id,adresse:s.adresse,ville:s.ville,cp:s.cp,lat:s.lat,lon:s.lon,prix:s.prix,distance:s.distance,duree:null,distRoute:null,automate:s.automate,score:null};});
   var all=sc2.concat(unknownCost,np);
-  if(window.CR_PLUS_PREVIEW&&radarQuery){
-    document.getElementById('crRadarSort').hidden=false;
-    var caption=document.getElementById('crRadarQuery');
-    caption.textContent='Résultats · '+(FL[radarQuery.fuel]||radarQuery.fuel)+' · '+radarQuery.radius+' km';
-    caption.hidden=false;
-    if(radarSort==='price')all.sort(function(a,b){return (a.prix||Infinity)-(b.prix||Infinity)||a.distance-b.distance;});
-    if(radarSort==='distance')all.sort(function(a,b){return a.distance-b.distance;});
-  }
   document.getElementById('sc').textContent=all.length;
   document.getElementById('sm').textContent=mnP.toFixed(3)+' EUR';
   document.getElementById('sa').textContent=(ps.reduce(function(a,b){return a+b;},0)/ps.length).toFixed(3)+' EUR';
@@ -3847,7 +3824,7 @@ if(!estEnModeStandalone()){var bo=document.getElementById('btnOnboardingInstall'
       bar.innerHTML = '<select aria-label="Choisir un véhicule" data-cr-select id="' + pair[1] + '" class="cr-vsel">' +
         list.map(function (v) { return '<option value="' + esc(v.id) + '"' + (v.id === a.id ? ' selected' : '') + '>' + esc(v.nom) + '</option>'; }).join('') + '</select>'+('<div class="cr-fill"><input id="'+(pair[0]==='crVehicleBar'?'crFillRange':'crFillRange2')+'" aria-label="Pourcentage du réservoir à acheter" type="range" min="5" max="100" step="5" value="'+Math.round(FILL*100)+'" oninput="crSetFillPercent(this.value)"><span class="cr-fill-gauge" id="'+(pair[0]==='crVehicleBar'?'crFillGauge':'crFillGauge2')+'" role="img" aria-label="Carburant à acheter : '+Math.round(FILL*100)+' %" style="--needle:'+((FILL*180)-90)+'deg"><svg viewBox="0 0 88 52" aria-hidden="true"><path d="M 8 44 A 36 36 0 0 1 80 44" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M 8 44 L 13 44 M 17 20 L 21 24 M 44 8 L 44 14 M 71 20 L 67 24 M 80 44 L 75 44" fill="none" stroke="currentColor" stroke-width="2"/><g class="cr-needle"><path d="M 44 44 L 44 13" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round"/><circle cx="44" cy="44" r="4" fill="var(--accent)"/></g></svg><span id="'+(pair[0]==='crVehicleBar'?'crFillPct':'crFillPct2')+'">'+Math.round(FILL*100)+' %</span></span><button type="button" class="cr-fill-info" title="Comprendre le pourcentage" aria-label="Comprendre le pourcentage à acheter" onclick="crFillInfo()">i</button></div>');
       document.getElementById(pair[1]).onchange = function () { W.crSetActive(this.value); };
-      bar.querySelector('input[type="range"]').classList.add('cr-ui-range');
+      if (pair[0] === 'crVehicleBar2') bar.querySelector('input[type="range"]').classList.add('cr-ui-range');
       if (W.crUi) W.crUi.enhanceSelects(bar);
     });
   }
@@ -3937,7 +3914,7 @@ if(!estEnModeStandalone()){var bo=document.getElementById('btnOnboardingInstall'
   // ------------------------------------------------------------ interface exposée aux correctifs de synchronisation
   W.crSyncFuelControls = function () {
     var v=getActive(), typed=!!(v.type&&keyOfType(v.type));
-    var fg=document.getElementById('fg');if(fg)fg.style.display=typed&&!W.CR_PLUS_PREVIEW?'none':'';
+    var fg=document.getElementById('fg');if(fg)fg.style.display=typed?'none':'';
     var tc=document.getElementById('trajetCarb'),lbl=document.getElementById('trajetFuelFallbackLabel');
     if(tc){tc.style.display=typed?'none':'';if(typed)tc.value=keyOfType(v.type);else tc.value=W.fu||'Gazole';}
     if(W.crUi)W.crUi.refreshSelect(tc);
@@ -3998,26 +3975,27 @@ function init(){
  var view=document.createElement('div');view.id='crV07Viewport';var main=document.createElement('div');main.id='crV07Main';var detail=document.createElement('div');detail.id='crV07Detail';view.append(main,detail);side.prepend(view);side.prepend(header);
  var stash=document.createElement('div');stash.id='crV07Stash';stash.hidden=true;stash.style.display='none';side.append(stash);var openedSub=null;
  function clearDetail(){if(openedSub){openedSub.a.after(openedSub.body);openedSub=null}Array.from(detail.children).forEach(function(c){if(c.classList.contains('cr-v07-row'))c.remove();else if(c.classList.contains('cr-v07-section')){while(c.firstChild)stash.appendChild(c.firstChild);c.remove()}else stash.appendChild(c)})}
- var items=[['compte','Compte','♙'],['lieux','Lieux et favoris','⌖'],['perso','Véhicules et réglages','⚙'],['alertes','Alertes prix','♧'],['infos','Aide et informations','ⓘ']];
+ var items=[['compte','Compte','♙'],['lieux','Lieux et favoris','⌖'],['perso','Véhicules et réglages','⚙'],['alertes','Mes alertes',ic('bell','19px')],['infos','Aide et informations','ⓘ']];
  function row(label,icon,action){var b=document.createElement('button');b.type='button';b.className='cr-v07-row';b.innerHTML='<span class="cr-v07-icon" aria-hidden="true">'+icon+'</span><span class="cr-v07-label"></span><span class="cr-v07-chevron" aria-hidden="true">›</span>';b.querySelector('.cr-v07-label').textContent=label;b.onclick=action;return b}
  var current='',sub='',moneyLinks=null;function setHead(t,back){document.getElementById('crV07Title').textContent=t;document.getElementById('crV07Back').style.display=back?'':'none'}
  function home(){current='';sub='';side.classList.remove('cr-v07-detail');setHead('Menu',false)}
  function section(key){current=key;sub='';clearDetail();setHead(items.find(function(x){return x[0]===key})[1],true);side.classList.add('cr-v07-detail');detail.scrollTop=0;
   if(key==='alertes'){
-    var hasManagedAlerts=moneyLinks&&(window.CR_PLUS_PREVIEW||Array.isArray(window.crPlusAccess?.status()?.alerts));
-    if(hasManagedAlerts)detail.append(row('Mes alertes',ic('bell','19px'),function(){moneyLinks('alertes-plus','alertes')}));
-    if(hasManagedAlerts&&(window.CR_PLUS_PREVIEW||!getLs('cr_alert_key')))return;
     var holder=document.createElement('div');
     holder.className='cr-v07-section';
     (groups.compte||[]).filter(function(g){return !!g.querySelector('#alertAcc')}).forEach(function(g){holder.append(g)});
-    detail.append(holder,row(hasManagedAlerts?'Modifier l’alerte historique':'Configurer les alertes','⚙',activateAlert));
+    detail.append(holder,row('Configurer les alertes','⚙',activateAlert));
     return;
   }
   var gs=(groups[key]||[]).filter(function(g){return !g.querySelector('#alertAcc')});if(key==='compte'){gs.forEach(function(g){var h=document.createElement('div');h.className='cr-v07-section';h.append(g);detail.append(h)});if(moneyLinks){detail.append(row('CarburantRadar Plus',ic('star','19px'),function(){moneyLinks('plus','compte')}),row('Mes crédits',ic('coins','19px'),function(){moneyLinks('credits','compte')}))}return}
   if(key==='perso'){gs.forEach(function(g){var h=document.createElement('div');h.className='cr-v07-section';h.append(g);detail.append(h)});return}
   gs.forEach(function(g){var accs=Array.from(g.querySelectorAll(':scope > .acc-header'));if(accs.length){accs.forEach(function(a){var body=a.nextElementSibling;detail.append(row(a.querySelector('.acc-title')?.textContent.trim()||'Rubrique','•',function(){sub=a.querySelector('.acc-title')?.textContent.trim()||'Rubrique';clearDetail();openedSub={a:a,body:body};var h=document.createElement('div');h.className='cr-v07-section';h.append(body);detail.append(h);setHead(sub,true)}))})}else{var h=document.createElement('div');h.className='cr-v07-section';h.append(g);detail.append(h)}})
  }
- items.forEach(function(x){main.append(row(x[1],x[2],function(){section(x[0])}))});var install=row('Télécharger l’application','↓',function(){if(typeof installerApp==='function')installerApp()});install.id='crV07Install';install.style.marginTop='0';main.append(install);
+ items.forEach(function(x){main.append(row(x[1],x[2],function(){
+   if(x[0]==='alertes'&&hasManagedAlerts())moneyLinks('alertes-plus',true);
+   else section(x[0]);
+ }))});var install=row('Télécharger l’application','↓',function(){if(typeof installerApp==='function')installerApp()});install.id='crV07Install';install.style.marginTop='0';main.append(install);
+ function hasManagedAlerts(){return moneyLinks&&(window.CR_PLUS_PREVIEW||Array.isArray(window.crPlusAccess?.status()?.alerts));}
  window.crRegisterPlus=function(open){moneyLinks=open};
  document.getElementById('crV07Back').onclick=function(){if(sub){section(current)}else home()};document.getElementById('crV07Close').onclick=function(){closeMenu()};
  var oldOpen=window.openMenu;window.openMenu=function(key){
@@ -4027,7 +4005,7 @@ function init(){
  };
  var oldClose=window.closeMenu;window.closeMenu=function(){if(oldClose)oldClose();home()};
  window.crOpenAlertSettings=function(){
-   if(moneyLinks&&(window.CR_PLUS_PREVIEW||Array.isArray(window.crPlusAccess?.status()?.alerts)))moneyLinks('alertes-plus');
+   if(hasManagedAlerts())moneyLinks('alertes-plus');
    else window.openMenu('alertes');
  };
  document.querySelectorAll('.nav-bar .nav-btn').forEach(function(b){b.addEventListener('click',function(){if(side.classList.contains('on'))window.closeMenu()},true)});

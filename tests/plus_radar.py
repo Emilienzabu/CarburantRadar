@@ -81,6 +81,11 @@ def open_radar(browser, device, backend):
         localStorage.setItem('cr_account_token', 'session-fixture');
         localStorage.setItem('cr_onboarding_vu', 'true');
         localStorage.setItem('cr_tuto_vu', 'true');
+        localStorage.setItem('cr_vehicles', JSON.stringify([
+            {id: 'main', nom: 'Citadine Diesel', reservoir: 42, conso: 5.3, type: 'diesel'},
+            {id: 'secondary', nom: 'Carburant libre', reservoir: 55, conso: 6.5, type: null}
+        ]));
+        localStorage.setItem('cr_vehicle_default', 'main');
     ''')
     page.clock.install(time=datetime.fromtimestamp(backend.now / 1000, timezone.utc))
     page.goto(ORIGIN + '/france/')
@@ -109,6 +114,12 @@ with sync_playwright() as pw:
     context, page = open_radar(browser, android, backend)
     expect(page.locator('#crRadarCost')).to_be_visible()
     expect(page.locator('#crRadarSessionOffer')).to_be_visible()
+    expect(page.locator('#fg')).to_be_hidden()
+    assert page.locator('#crFillRange').evaluate("(el) => getComputedStyle(el).appearance") == 'auto'
+    page.locator('#crFillRange').press('ArrowLeft')
+    expect(page.locator('#crFillPct')).to_have_text('75 %')
+    expect(page.locator('#crFillRange2')).to_have_value('75')
+    assert not backend.searches
     screenshot(page, 'radar-avant-activation-android')
     backend.fail = True
     assert locate(page).status == 503
@@ -116,6 +127,9 @@ with sync_playwright() as pw:
     assert backend.credits == 5
     backend.fail = False
 
+    page.locator('#crVehicleBar').get_by_role('combobox', name='Choisir un véhicule').click()
+    page.get_by_role('option', name='Carburant libre').click()
+    expect(page.locator('#fg')).to_be_visible()
     page.locator('[data-radar-source="address"]').click()
     page.locator('#crRadarAddressInput').fill('10 rue de Rivoli')
     suggestion = page.get_by_role('button', name='10 rue de Rivoli, Paris')
@@ -159,8 +173,8 @@ with sync_playwright() as pw:
     search_count = len(backend.searches)
     page.locator('#fg [data-f="E85"]').click()
     page.locator('#rg [data-k="50"]').click()
-    page.locator('[data-radar-sort="price"]').click()
-    expect(page.locator('#content .card').first).to_contain_text('63 boulevard Voltaire')
+    expect(page.locator('[data-radar-sort]')).to_have_count(0)
+    expect(page.locator('#content .card')).to_have_count(2)
     expect(page.locator('#content .card').first.get_by_role('link', name='Y aller')).to_be_visible()
     assert len(backend.searches) == search_count and backend.credits == 4
     screenshot(page, 'radar-expire-resultats-conserves')
@@ -188,6 +202,7 @@ with sync_playwright() as pw:
     for name, size in viewports.items():
         fixture = Radar()
         ctx, current = open_radar(browser, size, fixture)
+        expect(current.locator('#fg')).to_be_hidden()
         assert locate(current).ok
         expect(current.locator('#crRadarSessionTimer')).to_be_visible()
         expect(current.locator('#content .card')).to_have_count(2)
@@ -205,4 +220,4 @@ with sync_playwright() as pw:
     screenshot(page, 'radar-plus-sans-compteur')
     context.close()
     browser.close()
-    print('Radar : GPS, adresse, minuterie, expiration, tri, recrédit et Plus testés dans Chromium sur cinq formats.')
+    print('Radar : carburant du véhicule, curseur, GPS, adresse, minuterie, expiration et Plus vérifiés sur cinq formats.')
