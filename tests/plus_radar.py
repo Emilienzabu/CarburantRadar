@@ -129,7 +129,9 @@ def check_swipes(context, page, backend, detailed=False):
     cdp = context.new_cdp_session(page)
     width = page.viewport_size['width']
     distance = min(190, width // 2)
-    x = width * 0.37
+    brand = page.locator('.cr-header-brand').bounding_box()
+    x = brand['x'] + brand['width'] / 2
+    y = brand['y'] + brand['height'] / 2
     searches = len(backend.searches)
     requests = []
 
@@ -140,15 +142,12 @@ def check_swipes(context, page, backend, detailed=False):
 
     page.on('request', monitor)
     def swipe(delta, **kwargs):
-        touch_drag(cdp, x if delta > 0 else width * 0.64, 30, delta, **kwargs)
+        touch_drag(cdp, x, y, max(18 - x, min(delta, width - x - 18)), **kwargs)
 
     expect_tab(page, 'radar')
     if detailed:
         page.evaluate("document.querySelector('#content').style.minHeight='1050px'; scrollTo(0,160);")
         assert page.evaluate('scrollY') == 160
-        touch_drag(cdp, 80, 450, 15, -130)
-        expect_tab(page, 'radar')
-        page.evaluate('scrollTo(0,160)')
 
     swipe(-distance, while_dragging=lambda: expect(page.locator('#page-trajet')).to_have_class(pattern('cr-swipe-preview')))
     expect_tab(page, 'trajet')
@@ -205,6 +204,10 @@ def check_swipes(context, page, backend, detailed=False):
     expect(page.locator('#crRadarSessionTimer')).to_be_visible()
     expect(page.locator('#content .card')).to_have_count(2)
     expect(page.locator('#crHeaderCreditCount')).to_have_text(str(backend.credits))
+    if detailed:
+        touch_drag(cdp, 80, 450, 15, -130)
+        page.wait_for_function('scrollY > 160')
+        expect_tab(page, 'radar')
     assert not requests and len(backend.searches) == searches
     page.remove_listener('request', monitor)
     cdp.detach()
