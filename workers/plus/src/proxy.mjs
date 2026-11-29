@@ -2,11 +2,17 @@ const operationRoutes = new Set(['/trip', '/alerts/add', '/alerts/edit', '/alert
 const routes = new Set(['/status', '/claim', '/preview', '/redeem', '/issue', '/checkout', '/portal',
   '/stripe/webhook', '/radar', '/analysis', '/trip/available', '/simulation/start', '/simulation/finish', ...operationRoutes]);
 
-export async function forwardPlus(request, env, headers, authenticate, isAdmin) {
+export async function accountIdentity(email, created) {
+  const key = new TextEncoder().encode(JSON.stringify([email.trim().toLowerCase(), created]));
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', key));
+  return Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export async function forwardPlus(request, env, headers, authenticate, isAdmin, preview = false) {
   const action = new URL(request.url).pathname.slice('/plus'.length);
   const responseHeaders = {...headers, 'Cache-Control': 'no-store'};
   const fail = (error, status) => Response.json({error}, {status, headers: responseHeaders});
-  if (!routes.has(action)) return fail('not_found', 404);
+  if (!routes.has(action) || (!preview && action.startsWith('/simulation/'))) return fail('not_found', 404);
   if (request.method !== 'POST') return fail('method_not_allowed', 405);
   if (!env.PLUS) return fail('plus_unavailable', 503);
   const forwardedHeaders = {'Content-Type': 'application/json'};
@@ -28,9 +34,7 @@ export async function forwardPlus(request, env, headers, authenticate, isAdmin) 
     if (!raw) return fail('account_required', 401);
     const account = JSON.parse(raw);
     const created = Number.isSafeInteger(account.cree) && account.cree > 0 ? account.cree : null;
-    const key = new TextEncoder().encode(JSON.stringify([email.trim().toLowerCase(), created]));
-    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', key));
-    payload = {account: Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join(''), created};
+    payload = {account: await accountIdentity(email, created), created};
     if (action === '/status') {
       const body = await request.json().catch(() => null);
       payload.refresh = body?.refresh === true;

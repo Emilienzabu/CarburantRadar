@@ -104,16 +104,24 @@ async function readAndSaveSubscription(ledger, env, id, now, event) {
     const plan = item.price.id === prices.month ? 'month' : 'year';
     const periodEnd = Number.isSafeInteger(item.current_period_end) ? item.current_period_end * 1000 : null;
     const paid = subscription.latest_invoice?.status === 'paid';
+    const renewalPending = subscription.status === 'active' && !subscription.cancel_at_period_end &&
+      subscription.latest_invoice?.billing_reason === 'subscription_cycle' &&
+      subscription.latest_invoice?.status === 'draft' && subscription.latest_invoice?.auto_advance === true;
     const status = subscription.status === 'active' && !paid ? 'past_due' : subscription.status;
     const until = ['active', 'past_due'].includes(status) ? periodEnd || 0 : 0;
-    ledger.saveStripeSubscription(id, account, {plan, periodEnd, until, status,
+    ledger.saveStripeSubscription(id, account, {plan, periodEnd, until, status, renewalPending,
       cancelAtPeriodEnd: subscription.cancel_at_period_end === true}, event, now);
   });
 }
 
 export async function reconcileBilling(ledger, env, account, now, force) {
   const customer = ledger.customer(account);
-  if (!customer || !billingReady(env) || (!force && ledger.billingDetails(account)?.plan)) return;
+  if (!customer || !billingReady(env)) return;
+  if (!force) {
+    const saved = ledger.billingDetails(account);
+    if (saved?.plan && (!['active', 'past_due'].includes(saved.status) ||
+        saved.cancelAtPeriodEnd || saved.paidUntil > now)) return;
+  }
   await ledger.refreshBilling(account, now, async () => {
     const subscriptions = await customerSubscriptions(customer, env);
     const linked = subscriptions.filter(item => item.metadata?.carburantradar_account === account &&

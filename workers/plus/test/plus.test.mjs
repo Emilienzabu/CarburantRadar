@@ -308,10 +308,14 @@ test('une recharge confirmée vaut un crédit et un identifiant ne compte qu’u
 
 test('le quota de simulation compte uniquement les récompenses confirmées sur cinq heures', async () => {
   const store = ledger();
-  const env = {PLUS_REWARD_SIMULATION: '1'};
+  const env = {PLUS_REWARD_SIMULATION: '1', PLUS_BILLING_TEST: '1'};
   const post = (action, now, account = 'a', body = {}, flags = env) =>
-    handleRequest(request('/simulation/' + action, {account, ...body}), store, adminToken, now, flags);
+    handleRequest(request('/simulation/' + action, {account, ...body}), store, adminToken, now, flags, () => now, true);
   assert.equal((await post('start', start, 'a', {}, {})).status, 404);
+  assert.equal((await post('start', start, 'a', {}, {...env, STRIPE_SECRET_KEY: 'sk_live_fixture'})).status, 404);
+  assert.equal((await handleRequest(request('/simulation/start', {account: 'a'}), store, adminToken, start, env)).status, 404);
+  const production = await handleRequest(request('/status', {account: 'a'}), store, adminToken, start, env);
+  assert.equal((await production.json()).rewards, undefined);
   const abandoned = await (await post('start', start)).json();
   const first = start + 3000;
   for (let i = 0; i < 10; i++) {
@@ -329,12 +333,48 @@ test('le quota de simulation compte uniquement les récompenses confirmées sur 
     assert.equal(a.rewards.remaining, 9 - i);
   }
   const windowMs = 18000000;
-  assert.deepEqual(store.previewRewards('a', first + windowMs - 1, 10, windowMs),
+  assert.deepEqual(store.previewRewards('a', first + windowMs - 1),
     {mode: 'simulation', limit: 10, remaining: 0, nextAt: first + windowMs});
   assert.equal((await post('start', first + windowMs - 1)).status, 409);
   assert.equal((await post('start', first + windowMs)).status, 200);
   assert.equal((await post('start', first + 20000, 'b')).status, 200);
-  assert.equal((await post('start', first + 20000, 'a', {}, {...env, PLUS_REWARD_LIMIT: '12'})).status, 200);
+  assert.equal((await post('start', first + 20000, 'a', {}, {...env, PLUS_REWARD_LIMIT: '12'})).status, 409);
+});
+
+test('les récompenses vérifiées et simulées partagent un quota atomique', async () => {
+  const store = ledger();
+  const ad = store.startPreviewAd('a', start);
+  for (let i = 0; i < 9; i++) store.reward('a', 'event:' + i, start);
+  assert.equal(store.finishPreviewAd('a', ad.id, start + 1500), true);
+  assert.equal(store.reward('a', 'event:0', start + 1500).rewarded, false);
+  assert.throws(() => store.reward('a', 'event:10', start + 1500), {code: 'reward_limit'});
+  assert.equal(store.status('a', start + 1500).credits, 15);
+  assert.equal(store.reward('a', 'event:10', start + 18000000).rewarded, true);
+});
+
+test('le plafond survit au redémarrage et un débit relit le solde', async () => {
+  const db = new DatabaseSync(':memory:');
+  const store = ledger(db);
+  const state = store.status('a', start);
+  store.debit('a', 5, 'test', start);
+  assert.equal(state.credits, 5);
+  assert.throws(() => store.debit('a', 1, 'test', start), {code: 'credits_insufficient'});
+  assert.throws(() => db.exec("UPDATE member SET credits = -1 WHERE account = 'a'"), /negative credits/);
+  const call = (instance, path) => handleRequest(request(path, {account: 'a', code: 'invalid'}), instance, adminToken, start);
+  for (let i = 0; i < 12; i++) assert.equal((await call(store, '/preview')).status, 404);
+  assert.equal((await call(ledger(db), '/redeem')).status, 429);
+});
+
+test('la suppression Plus est privée et conserve la protection contre les confirmations rejouées', async () => {
+  const store = ledger();
+  store.reward('a', 'confirmed', start);
+  store.reward('b', 'separate', start);
+  const erase = headers => handleRequest(request('/erase', {account: 'a'}, headers), store, adminToken, start);
+  assert.equal((await erase({})).status, 403);
+  assert.equal((await erase({authorization: 'Bearer ' + adminToken})).status, 200);
+  assert.deepEqual(store.history('a'), []);
+  assert.equal(store.status('b', start).credits, 6);
+  assert.equal(store.reward('b', 'confirmed', start).rewarded, false);
 });
 
 test('le serveur vérifie les détours, garde le résultat et refuse de débiter en cas d’échec', async t => {
@@ -582,6 +622,25 @@ test('Stripe de test vérifie les prix, évite les doublons et réserve l’acc�
   subscription.cancel_at_period_end = true;
   await webhook('customer.subscription.updated', subscription);
   assert.equal(store.status(account, start).plus.until, paidUntil);
+  const paidItems = subscription.items;
+  subscription = {...subscription, cancel_at_period_end: false,
+    latest_invoice: {status: 'draft', billing_reason: 'subscription_cycle', auto_advance: true},
+    items: {data: [{price: {id: 'price_Month'}, current_period_end: paidUntil / 1000 + 2592000}]}};
+  assert.equal((await webhook('customer.subscription.updated', subscription)).status, 200);
+  assert.equal(store.status(account, paidUntil - 1).plus.active, true);
+  assert.equal(store.status(account, paidUntil).plus.active, true);
+  assert.equal(store.status(account, paidUntil + 2 * 3600000).plus.active, false);
+  subscription.latest_invoice.status = 'open';
+  subscription.status = 'past_due';
+  assert.equal((await webhook('invoice.payment_failed', invoice('sub_Test'))).status, 200);
+  assert.equal(store.status(account, paidUntil).plus.active, false);
+  subscription.status = 'active';
+  subscription.latest_invoice.status = 'paid';
+  assert.equal((await webhook('invoice.paid', invoice('sub_Test'))).status, 200);
+  assert.equal(store.status(account, paidUntil).plus.active, true);
+  subscription.items = paidItems;
+  subscription.cancel_at_period_end = true;
+  assert.equal((await webhook('customer.subscription.updated', subscription)).status, 200);
   subscription = {...subscription, status: 'past_due', items: {data: [{
     price: {id: 'price_Month'}, current_period_end: Math.floor(start / 1000) + 7200,
   }]}};
@@ -592,7 +651,9 @@ test('Stripe de test vérifie les prix, évite les doublons et réserve l’acc�
   assert.equal((await webhook('invoice.paid', invoice('sub_Test'))).status, 200);
   assert.ok(store.status(account, start).plus.until > paidUntil);
   subscription.status = 'canceled';
-  await webhook('customer.subscription.deleted', subscription);
+  const canceled = await webhook('customer.subscription.deleted', subscription);
+  assert.equal(canceled.status, 200);
+  assert.deepEqual(await canceled.json(), {received: true});
   await webhook('customer.subscription.created', {id: 'sub_Test'});
   assert.equal(store.status(account, start).plus.active, false);
   assert.equal((await call('/checkout', {account: annualAccount, plan: 'year'})).status, 200);

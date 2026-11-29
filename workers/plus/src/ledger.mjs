@@ -5,6 +5,9 @@ const parisDate = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit',
 });
 const dayMs = 86400000;
+const renewalGraceMs = 2 * 3600000;
+const rewardLimit = 10;
+const rewardWindowMs = 5 * 3600000;
 
 function normalizedCode(value) {
   const code = typeof value === 'string' ? value.trim().toUpperCase().replaceAll('-', '') : '';
@@ -100,6 +103,11 @@ export class PlusLedger {
       CREATE TABLE IF NOT EXISTS preview_ad (
         account TEXT PRIMARY KEY, id TEXT NOT NULL, ready INTEGER NOT NULL, expires INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS request_limit (
+        account TEXT NOT NULL, bucket TEXT NOT NULL, expires INTEGER NOT NULL, count INTEGER NOT NULL,
+        PRIMARY KEY (account, bucket)
+      );
+      CREATE INDEX IF NOT EXISTS request_limit_expires ON request_limit(expires);
       CREATE TABLE IF NOT EXISTS trip_result (
         account TEXT NOT NULL, comparison TEXT NOT NULL, params TEXT NOT NULL,
         result TEXT NOT NULL, expires INTEGER NOT NULL,
@@ -126,6 +134,15 @@ export class PlusLedger {
     if (!sql.exec('PRAGMA table_info(stripe_event)').toArray().some(column => column.name === 'applied')) {
       sql.exec('ALTER TABLE stripe_event ADD COLUMN applied INTEGER NOT NULL DEFAULT 0');
     }
+    if (!sql.exec('PRAGMA table_info(stripe_subscription)').toArray().some(column => column.name === 'grace_until')) {
+      sql.exec('ALTER TABLE stripe_subscription ADD COLUMN grace_until INTEGER NOT NULL DEFAULT 0');
+    }
+    sql.exec(`
+      CREATE TRIGGER IF NOT EXISTS member_nonnegative_insert BEFORE INSERT ON member
+        WHEN NEW.credits < 0 BEGIN SELECT RAISE(ABORT, 'negative credits'); END;
+      CREATE TRIGGER IF NOT EXISTS member_nonnegative_update BEFORE UPDATE OF credits ON member
+        WHEN NEW.credits < 0 BEGIN SELECT RAISE(ABORT, 'negative credits'); END;
+    `);
     const alertColumns = sql.exec('PRAGMA table_info(extra_alert)').toArray();
     for (const column of ['paused', 'activated']) {
       if (!alertColumns.some(existing => existing.name === column)) {
@@ -159,7 +176,7 @@ export class PlusLedger {
   access(account, now, member = this.row('SELECT gift_lifetime, gift_until FROM member WHERE account = ?', account)) {
     if (!member) return {active: false, lifetime: false, until: null};
     const lifetime = member.gift_lifetime === 1;
-    const paid = this.row('SELECT MAX(paid_until) AS until FROM stripe_subscription WHERE account = ?', account).until;
+    const paid = this.row('SELECT MAX(MAX(paid_until, grace_until)) AS until FROM stripe_subscription WHERE account = ?', account).until;
     const until = lifetime ? null : Math.max(member.gift_until || 0, paid || 0) || null;
     return {active: lifetime || (until !== null && until > now), lifetime, until};
   }
@@ -172,10 +189,39 @@ export class PlusLedger {
     return this.sql.exec('SELECT id, amount, reason, time FROM credit_entry WHERE account = ? ORDER BY id DESC LIMIT 20', account).toArray();
   }
 
-  debit(state, account, credits, reason, now) {
-    if (state.credits < credits) throw new LedgerError('credits_insufficient', 409);
-    this.sql.exec('UPDATE member SET credits = credits - ? WHERE account = ?', credits, account);
+  erase(account) {
+    this.transaction(() => {
+      if (this.hasOpenSubscription(account)) throw new LedgerError('stripe_subscription_pending', 409);
+      this.sql.exec('DELETE FROM stripe_billing_details WHERE id IN (SELECT id FROM stripe_subscription WHERE account = ?)', account);
+      // Keep global event fingerprints so old confirmations cannot reward a new account.
+      this.sql.exec("UPDATE ad_reward SET account = '' WHERE account = ?", account);
+      for (const table of ['member', 'gift_use', 'stripe_customer', 'stripe_checkout', 'stripe_subscription',
+        'stripe_billing_check', 'credit_entry', 'credit_access', 'preview_ad', 'request_limit',
+        'trip_result', 'extra_alert', 'extra_alert_delivery']) {
+        this.sql.exec('DELETE FROM ' + table + ' WHERE account = ?', account);
+      }
+    });
+  }
+
+  debit(account, credits, reason, now) {
+    const updated = this.row('UPDATE member SET credits = credits - ? WHERE account = ? AND credits >= ? RETURNING account',
+      credits, account, credits);
+    if (!updated) throw new LedgerError('credits_insufficient', 409);
     this.creditEntry(account, -credits, reason, now);
+  }
+
+  limit(account, bucket, now, maximum, duration) {
+    const expires = (Math.floor(now / duration) + 1) * duration;
+    const allowed = this.row(`INSERT INTO request_limit VALUES (?, ?, ?, 1)
+      ON CONFLICT(account, bucket) DO UPDATE SET expires = excluded.expires,
+        count = CASE WHEN request_limit.expires <= ? THEN 1 ELSE request_limit.count + 1 END
+      WHERE request_limit.expires <= ? OR request_limit.count < ?
+      RETURNING count`, account, bucket, expires, now, now, maximum);
+    if (!allowed) throw new LedgerError('rate_limited', 429);
+    if (allowed.count === 1) {
+      this.sql.exec(`DELETE FROM request_limit WHERE (account, bucket) IN
+        (SELECT account, bucket FROM request_limit WHERE expires <= ? LIMIT 32)`, now);
+    }
   }
 
   tripResult(account, comparison, params, now) {
@@ -199,7 +245,7 @@ export class PlusLedger {
       const state = this.status(account, now, created);
       if (!state.plus.active) {
         if (!confirmed) throw new LedgerError('confirmation_required', 409);
-        this.debit(state, account, 1, 'trip', now);
+        this.debit(account, 1, 'trip', now);
       }
       this.sql.exec('DELETE FROM trip_result WHERE expires <= ?', now);
       this.sql.exec('INSERT INTO trip_result VALUES (?, ?, ?, ?, ?)',
@@ -249,7 +295,7 @@ export class PlusLedger {
       const state = this.status(account, now, created);
       if (!state.plus.active) {
         if (!confirmed) throw new LedgerError('confirmation_required', 409);
-        this.debit(state, account, 1, 'alert', now);
+        this.debit(account, 1, 'alert', now);
       }
       this.sql.exec('INSERT INTO extra_alert(account, id, data, activated) VALUES (?, ?, ?, 1)',
         account, id, JSON.stringify(settings));
@@ -389,7 +435,7 @@ export class PlusLedger {
     return !!this.row('SELECT 1 FROM stripe_event WHERE id = ? AND applied = 1', event);
   }
 
-  saveStripeSubscription(id, account, {until, status, plan, periodEnd, cancelAtPeriodEnd}, event, now) {
+  saveStripeSubscription(id, account, {until, status, plan, periodEnd, cancelAtPeriodEnd, renewalPending}, event, now) {
     this.transaction(() => {
       if (event) {
         // Les écritures d’index font partie de rowsWritten dans Cloudflare.
@@ -399,9 +445,14 @@ export class PlusLedger {
         if (!applied) return;
         this.sql.exec('DELETE FROM stripe_event WHERE received < ?', now - 31 * 86400000);
       }
-      const previous = this.row('SELECT paid_until FROM stripe_subscription WHERE id = ?', id)?.paid_until || 0;
+      const prior = this.row(`SELECT s.paid_until, d.plan FROM stripe_subscription s
+        LEFT JOIN stripe_billing_details d ON d.id = s.id WHERE s.id = ? AND s.account = ?`, id, account);
+      const previous = prior?.paid_until || 0;
       const paidUntil = status === 'past_due' ? Math.min(previous, until) : until;
-      this.sql.exec('INSERT OR REPLACE INTO stripe_subscription VALUES (?, ?, ?, ?)', id, account, paidUntil, status);
+      const grace = renewalPending && prior?.plan === plan && previous > 0 && periodEnd > previous &&
+        now < previous + renewalGraceMs ? previous + renewalGraceMs : 0;
+      this.sql.exec(`INSERT OR REPLACE INTO stripe_subscription (id, account, paid_until, status, grace_until)
+        VALUES (?, ?, ?, ?, ?)`, id, account, paidUntil, status, grace);
       this.sql.exec('INSERT OR REPLACE INTO stripe_billing_details VALUES (?, ?, ?, ?)', id, plan, periodEnd, cancelAtPeriodEnd ? 1 : 0);
     });
   }
@@ -435,7 +486,7 @@ export class PlusLedger {
     this.transaction(() => {
       const state = this.checkRadar(account, now, created, activate);
       if (!usable || state.plus.active || this.radar(account, now).expires) return;
-      this.debit(state, account, 1, 'radar', now);
+      this.debit(account, 1, 'radar', now);
       this.sql.exec('INSERT OR REPLACE INTO credit_access VALUES (?, ?, ?)', account, 'radar', now + 600000);
     });
   }
@@ -450,38 +501,46 @@ export class PlusLedger {
       const state = this.status(account, now, created);
       const access = this.analysis(account, now);
       if (state.plus.active || access.unlocked) return;
-      this.debit(state, account, 1, 'analysis', now);
+      this.debit(account, 1, 'analysis', now);
       const expires = now + 86400000;
       this.sql.exec('INSERT OR REPLACE INTO credit_access VALUES (?, ?, ?)', account, 'analysis', expires);
     });
   }
 
   reward(account, event, now, created) {
-    if (typeof event !== 'string' || !/^[a-zA-Z0-9._:-]{1,160}$/.test(event)) throw new LedgerError('reward_invalid');
+    if (typeof event !== 'string' || event.startsWith('preview:') || !/^[a-zA-Z0-9._:-]{1,160}$/.test(event)) {
+      throw new LedgerError('reward_invalid');
+    }
     return this.transaction(() => {
-      const rewarded = !!this.row('INSERT OR IGNORE INTO ad_reward VALUES (?, ?) RETURNING event', event, account);
-      if (rewarded) {
-        this.member(account, now, created);
-        this.sql.exec('UPDATE member SET credits = credits + 1 WHERE account = ?', account);
-        this.creditEntry(account, 1, 'reward', now);
+      if (this.row('SELECT 1 FROM ad_reward WHERE event = ?', event)) {
+        return {...this.status(account, now, created), rewarded: false};
       }
-      return {...this.status(account, now, created), rewarded};
+      this.grantReward(account, event, now, created, 'reward');
+      return {...this.status(account, now, created), rewarded: true};
     });
   }
 
-  previewRewards(account, now, limit, windowMs) {
-    const row = this.row("SELECT COUNT(*) AS count FROM credit_entry WHERE account = ? AND reason = 'preview_reward' AND time > ?",
-      account, now - windowMs);
-    const remaining = Math.max(0, limit - row.count);
-    const next = remaining === 0 ? this.row(`SELECT time FROM credit_entry
-      WHERE account = ? AND reason = 'preview_reward' AND time > ? ORDER BY time LIMIT 1 OFFSET ?`,
-      account, now - windowMs, row.count - limit)?.time : null;
-    return {mode: 'simulation', limit, remaining, nextAt: next == null ? null : next + windowMs};
+  grantReward(account, event, now, created, reason) {
+    if (!this.previewRewards(account, now).remaining) throw new LedgerError('reward_limit', 409);
+    this.member(account, now, created);
+    this.sql.exec('INSERT INTO ad_reward VALUES (?, ?)', event, account);
+    this.sql.exec('UPDATE member SET credits = credits + 1 WHERE account = ?', account);
+    this.creditEntry(account, 1, reason, now);
   }
 
-  startPreviewAd(account, now, limit, windowMs) {
+  previewRewards(account, now) {
+    const row = this.row(`SELECT COUNT(*) AS count FROM credit_entry
+      WHERE account = ? AND reason IN ('reward', 'preview_reward') AND time > ?`, account, now - rewardWindowMs);
+    const remaining = Math.max(0, rewardLimit - row.count);
+    const next = remaining === 0 ? this.row(`SELECT time FROM credit_entry
+      WHERE account = ? AND reason IN ('reward', 'preview_reward') AND time > ? ORDER BY time LIMIT 1 OFFSET ?`,
+      account, now - rewardWindowMs, row.count - rewardLimit)?.time : null;
+    return {mode: 'simulation', limit: rewardLimit, remaining, nextAt: next == null ? null : next + rewardWindowMs};
+  }
+
+  startPreviewAd(account, now) {
     return this.transaction(() => {
-      if (!this.previewRewards(account, now, limit, windowMs).remaining) throw new LedgerError('reward_limit', 409);
+      if (!this.previewRewards(account, now).remaining) throw new LedgerError('reward_limit', 409);
       const id = crypto.randomUUID();
       const ready = now + 1500;
       this.sql.exec('INSERT OR REPLACE INTO preview_ad VALUES (?, ?, ?, ?)', account, id, ready, now + 120000);
@@ -489,19 +548,15 @@ export class PlusLedger {
     });
   }
 
-  finishPreviewAd(account, id, now, created, limit, windowMs) {
+  finishPreviewAd(account, id, now, created) {
     operationId(id);
     return this.transaction(() => {
       const event = 'preview:' + id;
       if (this.row('SELECT 1 FROM ad_reward WHERE event = ? AND account = ?', event, account)) return false;
       const run = this.row('SELECT ready, expires FROM preview_ad WHERE account = ? AND id = ?', account, id);
       if (!run || now < run.ready || now >= run.expires) throw new LedgerError('reward_invalid', 409);
-      if (!this.previewRewards(account, now, limit, windowMs).remaining) throw new LedgerError('reward_limit', 409);
+      this.grantReward(account, event, now, created, 'preview_reward');
       this.sql.exec('DELETE FROM preview_ad WHERE account = ?', account);
-      this.sql.exec('INSERT INTO ad_reward VALUES (?, ?)', event, account);
-      this.member(account, now, created);
-      this.sql.exec('UPDATE member SET credits = credits + 1 WHERE account = ?', account);
-      this.creditEntry(account, 1, 'preview_reward', now);
       return true;
     });
   }

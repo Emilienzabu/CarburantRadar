@@ -1,10 +1,16 @@
 import {DurableObject} from 'cloudflare:workers';
-import plus, {PlusState} from './index.mjs';
+import plus, {PlusState as BasePlusState} from './index.mjs';
 import {nearby} from './advanced.mjs';
 import {forwardPlus} from './proxy.mjs';
 
-export {PlusState};
-const headers = {'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow'};
+export class PlusState extends BasePlusState {
+  get preview() { return true; }
+}
+const headers = {
+  'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Content-Security-Policy': "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
+};
 const json = (body, status = 200) => Response.json(body, {status, headers});
 const dataDefaults = () => ({favs: {}, names: {}, reps: [], prefs: {}});
 const encoder = new TextEncoder();
@@ -31,6 +37,9 @@ export class PreviewAccounts extends DurableObject {
       const account = await storage.transaction(async txn => {
         const key = 'user:' + email;
         const saved = await txn.get(key) || {email, cree: now, data: dataDefaults()};
+        const sessions = (saved.sessions || []).filter(item => item.expires > now);
+        while (sessions.length >= 5) await txn.delete('session:' + sessions.shift().token);
+        saved.sessions = [...sessions, {token: session, expires: now + 86400000}];
         await txn.put(key, saved);
         await txn.put('session:' + session, {email, expires: now + 86400000});
         return saved;
@@ -44,12 +53,21 @@ export class PreviewAccounts extends DurableObject {
     const session = await storage.get(key);
     if (!session || session.expires <= now) return json({error: 'Connexion de test requise.'}, 401);
     if (path === '/logout') {
-      await storage.delete(key);
+      await storage.transaction(async txn => {
+        await txn.delete(key);
+        const userKey = 'user:' + session.email;
+        const account = await txn.get(userKey);
+        if (account?.sessions) {
+          account.sessions = account.sessions.filter(item => item.token !== token);
+          await txn.put(userKey, account);
+        }
+      });
       return json({ok: true});
     }
     if (path === '/identity') return json({email: session.email});
     const accountKey = 'user:' + session.email;
     const account = await storage.get(accountKey);
+    if (!account) return json({error: 'Compte indisponible.'}, 401);
     if (path === '/save') {
       if (!data || Array.isArray(data) || typeof data !== 'object' || JSON.stringify(data).length > 16000) {
         return json({error: 'Données invalides.'}, 400);
@@ -84,6 +102,10 @@ function tokenFrom(request) { return request.headers.get('Authorization')?.match
 export async function servePreview(request, env) {
   const url = new URL(request.url);
   const {pathname} = url;
+  const origin = request.headers.get('Origin');
+  if (request.method === 'POST' && origin && origin !== url.origin && pathname !== '/plus/stripe/webhook') {
+    return json({error: 'Origine non autorisée.'}, 403);
+  }
   const call = (path, body) => env.PREVIEW_ACCOUNTS.getByName('test-only').fetch('https://accounts.internal' + path,
     {method: 'POST', body: JSON.stringify(body)});
   if (pathname.startsWith('/plus/')) {
@@ -100,14 +122,14 @@ export async function servePreview(request, env) {
       const response = await call('/identity', {token: tokenFrom(request)});
       return (await response.json()).email || null;
     };
-    return forwardPlus(request, bindings, headers, authenticate, () => false);
+    return forwardPlus(request, bindings, headers, authenticate, () => false, true);
   }
   if (['/login', '/register', '/logout', '/account'].includes(pathname)) {
     const method = request.method;
     if (method === 'GET' && pathname === '/account') return call('/account', {token: tokenFrom(request)});
     if (method !== 'POST') return json({error: 'Méthode invalide.'}, 405);
     const body = await request.json().catch(() => null);
-    if (!body) return json({error: 'Requête invalide.'}, 400);
+    if (!body || Array.isArray(body) || typeof body !== 'object') return json({error: 'Requête invalide.'}, 400);
     if (pathname === '/login' || pathname === '/register') {
       return call('/login', {email: typeof body.email === 'string' ? body.email.toLowerCase().trim() : '',
         password: body.password});
@@ -127,7 +149,9 @@ export async function servePreview(request, env) {
   if (pathname === '/') return Response.redirect(new URL('/france/', url), 302);
   const asset = await env.ASSETS.fetch(request);
   const response = new Response(asset.body, asset);
-  response.headers.set('X-Robots-Tag', headers['X-Robots-Tag']);
+  for (const [name, value] of Object.entries(headers)) {
+    if (name !== 'Cache-Control') response.headers.set(name, value);
+  }
   return response;
 }
 

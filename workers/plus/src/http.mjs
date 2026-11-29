@@ -4,6 +4,17 @@ import { detailedAnalysis, detailedTrip } from './advanced.mjs';
 import {radarParameters, searchRadar} from './radar.mjs';
 
 const advancedInFlight = new WeakMap();
+const sensitiveLimits = new Map([
+  ['/preview', ['codes', 12, 900000]],
+  ['/redeem', ['codes', 12, 900000]],
+  ['/checkout', ['checkout', 8, 900000]],
+  ['/portal', ['portal', 12, 900000]],
+  ['/simulation/start', ['simulation', 50, 300000]],
+  ['/simulation/finish', ['simulation', 50, 300000]],
+  ['/radar', ['advanced', 60, 300000]],
+  ['/analysis', ['advanced', 60, 300000]],
+  ['/trip', ['advanced', 60, 300000]],
+]);
 
 async function prepareAdvanced(ledger, account, work) {
   if (!advancedInFlight.has(ledger)) advancedInFlight.set(ledger, new Set());
@@ -18,12 +29,10 @@ function reply(payload, status = 200) {
   return Response.json(payload, {status, headers: {'cache-control': 'no-store'}});
 }
 
-function accountStatus(ledger, env, account, now, created) {
+function accountStatus(ledger, env, account, now, created, simulation) {
   const status = ledger.status(account, now, created);
   status.history = ledger.history(account);
-  if (env.PLUS_REWARD_SIMULATION === '1') {
-    status.rewards = ledger.previewRewards(account, now, ...rewardConfig(env));
-  }
+  if (simulation) status.rewards = ledger.previewRewards(account, now);
   const analysis = ledger.analysis(account, now);
   if (env.PLUS_ANALYSIS_PREVIEW === '1') status.analysis = analysis;
   if (env.PLUS_RADAR_PREVIEW === '1') status.radar = ledger.radar(account, now);
@@ -40,15 +49,6 @@ function accountStatus(ledger, env, account, now, created) {
   return status;
 }
 
-function rewardConfig(env) {
-  const limit = Number(env.PLUS_REWARD_LIMIT ?? 10);
-  const hours = Number(env.PLUS_REWARD_WINDOW_HOURS ?? 5);
-  return [
-    Number.isSafeInteger(limit) && limit > 0 && limit <= 100 ? limit : 10,
-    Number.isFinite(hours) && hours > 0 && hours <= 48 ? hours * 3600000 : 18000000,
-  ];
-}
-
 async function adminAuthorized(request, secret) {
   if (typeof secret !== 'string' || secret.length < 32) return false;
   const provided = request.headers.get('authorization');
@@ -63,10 +63,10 @@ async function adminAuthorized(request, secret) {
   return mismatch === 0;
 }
 
-export async function handleRequest(request, ledger, adminToken, now = Date.now(), billingEnv = {}, clock = () => now) {
+export async function handleRequest(request, ledger, adminToken, now = Date.now(), billingEnv = {}, clock = () => now, preview = false) {
   const {pathname} = new URL(request.url);
   if (request.method !== 'POST') return reply({error: 'method_not_allowed'}, 405);
-  if (['/issue', '/reward', '/scheduled/alerts', '/scheduled/reserve', '/scheduled/remove'].includes(pathname) &&
+  if (['/issue', '/reward', '/erase', '/scheduled/alerts', '/scheduled/reserve', '/scheduled/remove'].includes(pathname) &&
       !(await adminAuthorized(request, adminToken))) {
     return reply({error: 'admin_required'}, 403);
   }
@@ -87,28 +87,35 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
     if (typeof account !== 'string' || !account.trim() || account.length > 256) {
       return reply({error: 'account_required'}, 401);
     }
+    const simulation = preview && billingEnv.PLUS_REWARD_SIMULATION === '1' &&
+      billingEnv.PLUS_BILLING_TEST === '1' && !/^sk_live_/.test(billingEnv.STRIPE_SECRET_KEY || '');
+    if (pathname.startsWith('/simulation/') && !simulation) throw new LedgerError('not_found', 404);
+    const limit = sensitiveLimits.get(pathname);
+    if (limit) ledger.limit(account, limit[0], now, limit[1], limit[2]);
+    const status = (at = now) => accountStatus(ledger, billingEnv, account, at, created, simulation);
     switch (pathname) {
+      case '/erase':
+        ledger.erase(account);
+        return reply({erased: true});
       case '/status': {
         try { await reconcileBilling(ledger, billingEnv, account, now, data.refresh === true); }
         catch { /* L’accès déjà confirmé reste consultable si Stripe est indisponible. */ }
-        return reply(accountStatus(ledger, billingEnv, account, now, created));
+        return reply(status());
       }
       case '/claim': {
         const {claimed} = ledger.claim(account, now, created);
-        return reply({...accountStatus(ledger, billingEnv, account, now, created), claimed});
+        return reply({...status(), claimed});
       }
       case '/simulation/start':
       case '/simulation/finish': {
-        if (billingEnv.PLUS_REWARD_SIMULATION !== '1') throw new LedgerError('not_found', 404);
-        const config = rewardConfig(billingEnv);
-        if (pathname === '/simulation/start') return reply(ledger.startPreviewAd(account, now, ...config));
-        const rewarded = ledger.finishPreviewAd(account, data.id, now, created, ...config);
-        return reply({...accountStatus(ledger, billingEnv, account, now, created), rewarded});
+        if (pathname === '/simulation/start') return reply(ledger.startPreviewAd(account, now));
+        const rewarded = ledger.finishPreviewAd(account, data.id, now, created);
+        return reply({...status(), rewarded});
       }
       case '/preview': return reply(await ledger.preview(account, code, now));
       case '/redeem':
         await ledger.redeem(account, code, now, created);
-        return reply(accountStatus(ledger, billingEnv, account, now, created));
+        return reply(status());
       case '/checkout': return reply(await beginCheckout(ledger, billingEnv, account, data.plan, now, created));
       case '/portal': return reply(await billingPortal(ledger, billingEnv, account));
       case '/radar': {
@@ -118,7 +125,7 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
         ledger.checkRadar(account, now, created, activate);
         const {results, completedAt, usable} = await searchRadar(params, clock);
         ledger.completeRadar(account, completedAt, created, activate, usable);
-        return reply({...accountStatus(ledger, billingEnv, account, completedAt, created), results});
+        return reply({...status(completedAt), results});
       }
       case '/analysis': {
         if (billingEnv.PLUS_ANALYSIS_PREVIEW !== '1') throw new LedgerError('analysis_unavailable', 503);
@@ -131,7 +138,7 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
         else if (!ledger.status(account, now, created).plus.active && !ledger.analysis(account, now).unlocked) {
           throw new LedgerError('confirmation_required', 409);
         }
-        return reply({...accountStatus(ledger, billingEnv, account, now, created), result});
+        return reply({...status(), result});
       }
       case '/trip':
       case '/trip/available': {
@@ -147,9 +154,9 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
         const existing = (pathname === '/trip' && ledger.tripResult(account, data.id, params, now)) ||
           ledger.availableTrip(account, params, now);
         if (pathname === '/trip/available') {
-          return reply({...accountStatus(ledger, billingEnv, account, now, created), result: existing});
+          return reply({...status(), result: existing});
         }
-        if (existing) return reply({...accountStatus(ledger, billingEnv, account, now, created), result: existing});
+        if (existing) return reply({...status(), result: existing});
         const state = ledger.status(account, now, created);
         if (!state.plus.active && data.confirm !== true) throw new LedgerError('confirmation_required', 409);
         if (!state.plus.active && state.credits < 1) throw new LedgerError('credits_insufficient', 409);
@@ -157,7 +164,7 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
           const result = await detailedTrip(data.params, billingEnv.PLUS_OSRM_URL);
           const completedAt = clock();
           const saved = ledger.saveTripResult(account, data.id, params, result, completedAt, created, data.confirm === true);
-          return reply({...accountStatus(ledger, billingEnv, account, completedAt, created), result: saved});
+          return reply({...status(completedAt), result: saved});
         });
       }
       case '/alerts/add':
@@ -172,7 +179,7 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
         if (pathname === '/alerts/renew') ledger.setAlertActive(account, data.id, true, data.sub, preview);
         if (pathname === '/alerts/toggle') ledger.setAlertActive(account, data.id, data.active, data.sub, preview);
         if (pathname === '/alerts/remove') ledger.removeAlert(account, data.id);
-        return reply(accountStatus(ledger, billingEnv, account, now, created));
+        return reply(status());
       }
       case '/reward': return reply(ledger.reward(account, data.event, now, created));
       case '/scheduled/reserve': return reply({reserved: ledger.reserveAlertDelivery(account, data.id, now, data.endpoint)});

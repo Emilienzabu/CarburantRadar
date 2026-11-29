@@ -10,6 +10,8 @@ for (let retry = 0; retry < 30; retry++) {
 }
 assert.equal(index?.status, 200);
 assert.match(index.headers.get('x-robots-tag'), /noindex/);
+assert.match(index.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+assert.equal((await fetch(origin + '/login', {method: 'POST', headers: {Origin: 'https://other.example.test'}})).status, 403);
 const html = await index.text();
 assert.match(html, /var PROXY=location.origin;/);
 assert.doesNotMatch(html, /googlesyndication\.com|googletagmanager\.com|track\.js|google-adsense-account/);

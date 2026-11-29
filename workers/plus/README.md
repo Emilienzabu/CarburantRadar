@@ -2,7 +2,7 @@
 
 Ce service gère les crédits, les codes offerts et les abonnements Stripe de test. Le compte et la session restent vérifiés par `carburant-proxy`.
 
-- Le solde démarre à cinq crédits sur chaque compte. Un crédit supplémentaire peut être réclamé à partir du lendemain de la création du compte, selon le calendrier de Paris. Les crédits réclamés s’accumulent.
+- Le solde démarre à cinq crédits sur chaque compte. La première récupération d’un crédit gratuit est possible immédiatement. Chaque récupération suivante est disponible 24 heures après la précédente. Les crédits réclamés s’accumulent.
 - Les codes offrent six mois, douze mois ou un accès à vie. Une durée offerte prolonge un accès temporaire en cours. Les codes peuvent avoir une échéance et un quota global. Chaque compte peut utiliser un code une seule fois.
 - L’identifiant transmis au service Plus est dérivé de l’identité et de la date de création vérifiées par le service de compte. Les codes sont conservés sous forme d’empreintes.
 
@@ -40,7 +40,7 @@ Le nom du Worker est `carburant-plus-preprod`. Avec le sous-domaine Workers actu
 | `STRIPE_MONTHLY_PRICE`, `STRIPE_YEARLY_PRICE` | Variables | Identifiants de tarifs de test déjà renseignés |
 | `STRIPE_RETURN_URL` | Variable | URL HTTPS de la page France de préproduction |
 | `PLUS_BILLING_TEST` | Variable | `1` pour ouvrir Checkout et le portail de test, `0` pour les désactiver |
-| `PLUS_REWARD_SIMULATION` | Variable | `1` pour la simulation avec les crédits de l’environnement de test, `0` pour la masquer |
+| `PLUS_REWARD_SIMULATION` | Variable | `1` permet la simulation dans le Worker de préproduction avec le mode Stripe de test. Le Worker privé de production ignore cette variable. |
 | `PLUS_ADMIN_TOKEN` | Secret Cloudflare | Jeton interne pour les outils d’administration et une future intégration de récompenses vérifiées |
 
 Dans Stripe Workbench, créer une destination de test pour **Votre compte** avec des événements **Snapshot**. Sélectionner `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`. Le serveur vérifie la signature sur les octets reçus, relit l’abonnement chez Stripe et traite un événement reconnu une seule fois dans la fenêtre de 31 jours. Les données de retour du navigateur ne déclenchent aucune activation. [Webhooks Stripe](https://docs.stripe.com/webhooks)
@@ -77,6 +77,14 @@ Google documente des rappels HTTP GET de validation serveur pour l’inventaire 
 Le point d’attribution privé `/reward` accepte un compte vérifié et un identifiant d’événement unique. L’attribution d’un crédit et son écriture au registre sont atomiques. Le raccordement Google devra vérifier le rappel, associer sa référence temporaire au compte de l’utilisateur, puis appeler cette opération avec l’identifiant stable de la régie. Un événement reçu dans le navigateur ne déclenche aucun crédit réel. Le site en ligne possède déjà `ads.txt`. Vérifier l’alignement de son identifiant éditeur avec les tags existants avant d’activer des annonces.
 
 ## Avant le lancement commercial
+
+La continuité Stripe est limitée à deux heures depuis la dernière échéance payée. Elle concerne uniquement un abonnement récurrent toujours actif, dont la prochaine facture est en brouillon avec finalisation automatique. Un refus de paiement met fin à cette continuité. Une résiliation immédiate retire les droits Stripe dès le traitement du changement.
+
+Le module `src/secure-account-state.mjs` et la passerelle `src/account-gateway.mjs` sont prêts pour l'intégration au proxy historique. Le parcours demande un code par e-mail avec `POST /register`, puis crée le compte avec `POST /verify-email` et les champs `email`, `code`, `password` et `data`. `POST /login` émet une session de 14 jours et `POST /logout-all` révoque toutes les sessions du compte. La passerelle doit être appelée avant le CORS global du proxy. Le proxy doit utiliser l'identité issue de `/identity` sur le même objet sécurisé pour toutes ses routes privées, avec la date de création d'origine lors de la migration.
+
+Avant de raccorder le module, il faut récupérer le projet source de `carburant-proxy`, migrer ses comptes existants et ajouter le formulaire de vérification. La liaison privée `VERIFICATION_MAIL` se charge du message de vérification. La liaison privée `ACCOUNT_ERASURE` doit supprimer ou dissocier les données historiques dans KV, D1 et les abonnements push, et appliquer la durée de conservation validée pour les documents de facturation. Le module bloque les suppressions si cette liaison est absente. Pour un compte avec abonnement actif, la suppression renvoie un conflit jusqu'à la fermeture de l'abonnement. Aucun envoi réel n'est configuré dans cette préproduction.
+
+Avant une migration, tester une restauration en préproduction et consigner les suppressions à réappliquer après restauration. D1 propose Time Travel et export SQL. Les objets durables SQLite ont une restauration à un point dans le temps sur 30 jours. Les données historiques dans KV nécessitent un export séparé et chiffré. Restreindre l'accès aux sauvegardes et documenter leur expiration. [Restauration D1](https://developers.cloudflare.com/d1/reference/time-travel/) · [Stockage SQLite Cloudflare](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) · [Droit à l'effacement](https://www.cnil.fr/fr/falc-droit-effacement)
 
 - Faire valider le titulaire du compte Stripe et AdSense et les informations du vendeur par le représentant légal. Préparer les CGU, CGV et mentions de confidentialité avec les traitements liés au compte, aux crédits, aux paiements et aux annonces. Faire vérifier le prix total, le renouvellement, le droit de rétractation applicable et le parcours de résiliation en ligne. [Règles françaises du commerce en ligne](https://entreprendre.service-public.gouv.fr/vosdroits/F23455)
 - Vérifier les règles de paiement Google Play applicables à l’APK avant d’ouvrir l’abonnement dans la version distribuée sur le Store. [Règles Google Play sur les paiements](https://support.google.com/googleplay/android-developer/answer/9858738?hl=fr)
