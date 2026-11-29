@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from os import environ
 from pathlib import Path
+from re import compile as pattern
 from urllib.parse import urlparse
 
 from playwright.sync_api import expect, sync_playwright
@@ -11,6 +12,7 @@ ASSETS = Path('workers/plus/.preprod-assets')
 SCREENSHOTS = environ.get('PLUS_SCREENSHOTS_DIR')
 FILES = {'/france/': 'text/html', '/france/ui.css': 'text/css', '/france/plus.css': 'text/css',
          '/france/ui.js': 'text/javascript', '/france/plus.js': 'text/javascript',
+         '/france/swipe.js': 'text/javascript',
          '/france/plus-rewarded.mjs': 'text/javascript', '/manifest.json': 'application/json',
          '/icons/icon-96.png': 'image/png', '/icons/icon-192.png': 'image/png'}
 
@@ -107,6 +109,108 @@ def locate(page):
     return response.value
 
 
+def expect_tab(page, name):
+    expect(page.locator('#page-' + name)).to_have_class(pattern(r'\bactive\b'))
+    expect(page.locator('#nav-' + name)).to_have_attribute('aria-current', 'page')
+    assert page.locator('.nav-btn.active').count() == 1
+
+
+def touch_drag(cdp, x, y, dx, dy=0, while_dragging=None):
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y}]})
+    for step in range(1, 7):
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove',
+            'touchPoints': [{'x': x + dx * step / 6, 'y': y + dy * step / 6}]})
+    if while_dragging:
+        while_dragging()
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+
+
+def check_swipes(context, page, backend, detailed=False):
+    cdp = context.new_cdp_session(page)
+    width = page.viewport_size['width']
+    distance = min(190, width // 2)
+    x = width * 0.37
+    searches = len(backend.searches)
+    requests = []
+
+    def monitor(request):
+        url = urlparse(request.url)
+        if url.path.startswith(('/plus/analysis', '/plus/trip', '/plus/radar')) or 'opendatasoft.com' in url.netloc:
+            requests.append(request.url)
+
+    page.on('request', monitor)
+    def swipe(delta, **kwargs):
+        touch_drag(cdp, x if delta > 0 else width * 0.64, 30, delta, **kwargs)
+
+    expect_tab(page, 'radar')
+    if detailed:
+        page.evaluate("document.querySelector('#content').style.minHeight='1050px'; scrollTo(0,160);")
+        assert page.evaluate('scrollY') == 160
+        touch_drag(cdp, 80, 450, 15, -130)
+        expect_tab(page, 'radar')
+        page.evaluate('scrollTo(0,160)')
+
+    swipe(-distance, while_dragging=lambda: expect(page.locator('#page-trajet')).to_have_class(pattern('cr-swipe-preview')))
+    expect_tab(page, 'trajet')
+    page.locator('#trajetDest').fill('Lyon')
+    if detailed:
+        box = page.locator('#trajetDest').bounding_box()
+        touch_drag(cdp, 75, box['y'] + box['height'] / 2, distance)
+        expect_tab(page, 'trajet')
+        page.get_by_role('button', name='Menu', exact=True).click()
+        swipe(-distance)
+        expect_tab(page, 'trajet')
+        page.locator('#crV07Close').click()
+        page.get_by_role('button', name='Comprendre le pourcentage à acheter').click()
+        swipe(-distance)
+        expect_tab(page, 'trajet')
+        page.get_by_role('button', name='Compris').click()
+
+    swipe(-distance)
+    expect_tab(page, 'analyse')
+    page.evaluate("""() => {
+        analyseOpenId = 'ZONE';
+        renderAnalyseListe();
+        afficherResultatZone(['2026-11-20','2026-11-21','2026-11-22'], [1.61,1.68,1.65], 7);
+        window.testGraph = document.getElementById('analyseGraph');
+    }""")
+    if detailed:
+        graph = page.locator('#analyseGraph')
+        graph.scroll_into_view_if_needed()
+        box = graph.bounding_box()
+        touch_drag(cdp, 70, box['y'] + box['height'] / 2, distance)
+        expect_tab(page, 'analyse')
+    swipe(-distance)
+    expect_tab(page, 'analyse')
+    expect(page.locator('html')).not_to_have_class(pattern('cr-swipe-active'))
+    swipe(distance)
+    expect_tab(page, 'trajet')
+    expect(page.locator('#trajetDest')).to_have_value('Lyon')
+    swipe(-distance)
+    expect_tab(page, 'analyse')
+    assert page.evaluate("window.testGraph === document.getElementById('analyseGraph')")
+    swipe(distance)
+    expect_tab(page, 'trajet')
+    swipe(distance)
+    expect_tab(page, 'radar')
+    if detailed:
+        assert page.evaluate('scrollY') == 160
+    swipe(distance)
+    expect_tab(page, 'map')
+    if detailed:
+        touch_drag(cdp, width * 0.64, 170, -distance)
+        expect_tab(page, 'map')
+    swipe(-distance)
+    expect_tab(page, 'radar')
+    expect(page.locator('#crRadarSessionTimer')).to_be_visible()
+    expect(page.locator('#content .card')).to_have_count(2)
+    check_swipes(context, page, backend, detailed=True)
+    expect(page.locator('#crHeaderCreditCount')).to_have_text(str(backend.credits))
+    assert not requests and len(backend.searches) == searches
+    page.remove_listener('request', monitor)
+    cdp.detach()
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
     backend = Radar()
@@ -195,6 +299,7 @@ with sync_playwright() as pw:
 
     viewports = {
         'iphone': pw.devices['iPhone 13'],
+        'smartphone-paysage': pw.devices['Pixel 7 landscape'],
         'tablette-portrait': pw.devices['iPad Mini'],
         'tablette-paysage': pw.devices['iPad Mini landscape'],
         'pc': {'viewport': {'width': 1440, 'height': 900}},
@@ -207,6 +312,16 @@ with sync_playwright() as pw:
         expect(current.locator('#crRadarSessionTimer')).to_be_visible()
         expect(current.locator('#content .card')).to_have_count(2)
         screenshot(current, 'radar-actif-' + name)
+        if name == 'pc':
+            current.mouse.move(600, 30)
+            current.mouse.down()
+            current.mouse.move(300, 30, steps=8)
+            current.mouse.up()
+            expect_tab(current, 'radar')
+            current.locator('#nav-trajet').click()
+            expect_tab(current, 'trajet')
+        else:
+            check_swipes(ctx, current, fixture)
         ctx.close()
 
     backend.plus = True
@@ -220,4 +335,4 @@ with sync_playwright() as pw:
     screenshot(page, 'radar-plus-sans-compteur')
     context.close()
     browser.close()
-    print('Radar : carburant du véhicule, curseur, GPS, adresse, minuterie, expiration et Plus vérifiés sur cinq formats.')
+    print('Radar et navigation : sessions, crédits, gestes en portrait/paysage et clics sur PC vérifiés.')

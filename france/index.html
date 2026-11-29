@@ -299,6 +299,11 @@ html[data-theme="light"]{--nav-glass:rgba(255,255,255,0.55);--nav-glass-border:r
 @keyframes accDrop{from{opacity:0;clip-path:inset(0 0 100% 0);transform:translateY(-6px)}to{opacity:1;clip-path:inset(0);transform:none}}
 .page.active{animation:pageIn .38s cubic-bezier(.2,.8,.2,1)}
 #page-map.active{animation:fadeIn .3s ease}
+html.cr-swipe-active{overflow-x:clip}
+.page.active.cr-swipe-moving,.page.active.cr-swipe-arrived{animation:none!important}
+.page.cr-swipe-moving{transform:translate3d(var(--cr-swipe-x,0px),0,0);will-change:transform}
+.page.cr-swipe-preview{display:block;position:fixed;inset:var(--cr-swipe-top) 0 auto;pointer-events:none;z-index:1}
+.page.cr-swipe-settle{transition:transform .22s cubic-bezier(.2,.7,.3,1)}
 #page-apropos.active,#page-mentions.active,#page-confidentialite.active,#page-contact.active{animation:pageSlide .42s cubic-bezier(.32,.72,0,1)}
 .modal.on{animation:fadeIn .22s ease}
 .modal.on .modal-box{animation:popIn .34s cubic-bezier(.2,1.25,.4,1)}
@@ -452,6 +457,7 @@ body:has(#page-map.active){padding-bottom:0!important}
 </style>
 <link rel="stylesheet" href="ui.css">
 <script src="ui.js" defer></script>
+<script src="swipe.js" defer></script>
 <link rel="stylesheet" href="plus.css">
 </head>
 <body>
@@ -1339,17 +1345,24 @@ function crFillInfo(){
   crUi.info({title:'Quantité de carburant',message:'Le pourcentage correspond à la quantité de carburant que tu veux ajouter.\n\nSi ton réservoir est à moitié plein et que tu veux le remplir, choisis 50 %.'});
 }
 
-function showPage(name){
+var crTabScroll = new Map();
+function showPage(name, options){
+  var previous=document.querySelector('.page.active');
+  var previousName=previous?.id.slice(5);
+  if(previousName&&document.getElementById('nav-'+previousName))crTabScroll.set(previousName,window.scrollY);
+  previous?.classList.remove('cr-swipe-arrived');
   document.querySelectorAll('.page').forEach(function(p){p.classList.remove('active');});
-  document.querySelectorAll('.nav-btn').forEach(function(b){b.classList.remove('active');});
-  document.getElementById('page-'+name).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(function(b){b.classList.remove('active');b.removeAttribute('aria-current');});
+  var page=document.getElementById('page-'+name);
+  if(options?.swipe)page.classList.add('cr-swipe-arrived');
+  page.classList.add('active');
   var navBtn=document.getElementById('nav-'+name);
-  if(navBtn)navBtn.classList.add('active'); // les pages d'info (à propos, mentions...) n'ont pas de bouton dans la nav du bas
+  if(navBtn){navBtn.classList.add('active');navBtn.setAttribute('aria-current','page');}
   if(name==='map') initMap();
   if(name==='trajet') initTrajetPage();
   if(name==='analyse') initAnalysePage();
   if(name==='mentions'||name==='contact') initPagesInfo();
-  window.scrollTo(0,0);
+  window.scrollTo({top:crTabScroll.get(name)||0,left:0,behavior:'instant'});
   window.dispatchEvent(new CustomEvent('cr-page-shown',{detail:name}));
 }
 
@@ -1366,8 +1379,8 @@ function initPagesInfo(){
 }
 
 function initMap(){
-  if(mapInit){if(la&&map)map.setView([la,lo],13);updateMapMarkers();return;}
-  crLoadLeaflet().then(function(){if(!mapInit)initMapCore();}).catch(function(){});
+  if(mapInit){map.invalidateSize({pan:false});updateMapMarkers();return;}
+  crLoadLeaflet().then(function(){if(!mapInit&&pageActuelle()==='map')initMapCore();}).catch(function(){});
 }
 var crLeafletLoad;
 function crLoadLeaflet(){
@@ -2596,7 +2609,6 @@ document.addEventListener('click',function(e){
 // Mode Trajet
 var trajetDestCoords=null,trajetDestLat=null,trajetDestLon=null;
 function initTrajetPage(){
-  if(typeof crSyncFuelControls==='function')crSyncFuelControls();
   renderTrajetReperes();
 }
 function renderTrajetReperes(){
@@ -2863,13 +2875,14 @@ function crTripReRank(){
 // ===== ANALYSE (accordéon) =====
 var analyseItems={}; // id ('ZONE' ou id station) -> {periode:7, rayon:5}
 var analyseOpenId=null;
+var crDeferredAnalysisDraw;
 
 function etatParDefaut(){return {periode:7,rayon:5,carburant:fu};}
 function initAnalysePage(){
   crRenderAnalyseOverview();
   if(!analyseItems.ZONE)analyseItems.ZONE=etatParDefaut();
-  renderAnalyseListe();
-  if(analyseOpenId)chargerAnalyseItem(analyseOpenId);
+  if(!analyseOpenId||!document.getElementById('analyseList').childElementCount)renderAnalyseListe();
+  if(crDeferredAnalysisDraw)crDeferredAnalysisDraw();
 }
 
 function recupererStationParId(id){
@@ -2891,11 +2904,8 @@ function analyserDepuisRadar(id){
   if(!analyseItems[id])analyseItems[id]=etatParDefaut();
   analyseOpenId=id;
   showPage('analyse');
-  // Forcer le rafraichissement de la liste pour afficher la station non-favorite
-  setTimeout(function(){
-    renderAnalyseListe();
-    chargerAnalyseItem(id);
-  },100);
+  renderAnalyseListe();
+  chargerAnalyseItem(id);
 }
 
 function toggleAnalyseItem(id){
@@ -2944,6 +2954,7 @@ function crRenderAnalyseOverview(){
   target.innerHTML='<div class="cr-analyse-overview"><div class="cr-overview-head"><strong>Prix actuellement chargés</strong><span>'+prices.length+' stations avec prix</span></div><div class="cr-overview-grid"><div><small>Prix minimum</small><strong>'+min.toFixed(3)+' €/L</strong></div><div><small>Prix moyen</small><strong>'+mean.toFixed(3)+' €/L</strong></div></div><div class="cr-overview-hint">Résumé des stations du dernier Radar, pour le carburant sélectionné. Ce n’est pas un historique : ouvre « Moyenne zone » pour voir l’évolution.</div></div>';
 }
 function renderAnalyseListe(){
+  crDeferredAnalysisDraw=undefined;
   var favs=getFavs(),names=getNames(),ids=Object.keys(favs);
   var etatZone=analyseItems.ZONE||etatParDefaut();
   var zoneOuverte=analyseOpenId==='ZONE';
@@ -3211,6 +3222,13 @@ function dessinerGraphique(dates,serieStation,serieMoy,periode,labelMain,labelRe
   var container=document.getElementById('analyseGraphContainer');
   var canvas=document.getElementById('analyseGraph');
   if(!canvas||!container)return;
+  if(!container.clientWidth){
+    crDeferredAnalysisDraw=function(){
+      crDeferredAnalysisDraw=undefined;
+      if(canvas.isConnected)dessinerGraphique(dates,serieStation,serieMoy,periode,labelMain,labelRef);
+    };
+    return;
+  }
   var tooltip=document.getElementById('analyseTooltip');
   var hasRef=!!labelRef&&serieMoy.some(function(x){return x!==null;});
   var allVals=serieStation.concat(hasRef?serieMoy:[]).filter(function(x){return x!==null;});

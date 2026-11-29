@@ -1282,8 +1282,11 @@
 
     window.crRunCreditTrip = async function (trip, run) {
       const token = getToken();
-      const current = () => run === crTripRun && token === getToken() && pageActuelle() === 'trajet';
-      if (!current()) return;
+      const current = () => run === crTripRun && token === getToken();
+      if (!current() || pageActuelle() !== 'trajet') {
+        if (current()) crTripStatus('');
+        return;
+      }
       if (!token) {
         crTripStatus('Connecte-toi pour accéder au calcul de trajet.');
         const loginButton = document.createElement('button');
@@ -1307,9 +1310,13 @@
         let state = await requestPlus('trip/available', token, {params});
         if (!current()) return;
         if (!state.result) {
+          if (pageActuelle() !== 'trajet') {
+            crTripStatus('');
+            return;
+          }
           const allowed = await askCredit(state, 1, 'Calculer mon trajet',
             'Compare les stations, les détours et le coût total sur ton itinéraire.', 'route');
-          if (!current()) return;
+          if (!current() || pageActuelle() !== 'trajet') return;
           if (!allowed) {
             crTripStatus('');
             return;
@@ -1428,6 +1435,10 @@
         try {
           const state = await requestPlus('status', token);
           if (!current()) return;
+          if (pageActuelle() !== 'analyse') {
+            showAnalysisError('Sélectionne une période pour afficher le graphique.');
+            return;
+          }
           if (!state.analysis) return original(...args);
           showState(state);
           const needsCredit = !hasDetailedAnalysis();
