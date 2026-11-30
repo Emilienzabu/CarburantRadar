@@ -8,9 +8,9 @@ export class SecureAccounts extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.accounts = new Accounts(ctx.storage, {
-      deliver: env.VERIFICATION_MAIL && (async (email, code) => {
-        const result = await env.VERIFICATION_MAIL.fetch('https://mail.internal/verify', {
-          method: 'POST', body: JSON.stringify({email, code}),
+      deliver: env.VERIFICATION_MAIL && (async (email, code, kind) => {
+        const result = await env.VERIFICATION_MAIL.fetch('https://mail.internal/send', {
+          method: 'POST', body: JSON.stringify({email, code, kind}),
         });
         if (!result.ok) throw new Error('Verification delivery failed');
       }),
@@ -25,4 +25,9 @@ export class SecureAccounts extends DurableObject {
   }
 
   fetch(request) { return this.accounts.fetch(request); }
+
+  // Internal RPC only. Never expose through the HTTP gateway.
+  importVerifiedLegacyAccount(email, record) {
+    return this.accounts.importVerifiedLegacyAccount(email, record);
+  }
 }

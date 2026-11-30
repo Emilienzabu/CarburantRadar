@@ -5,17 +5,19 @@ const publicRoutes = new Set(['/register', '/verify-email', '/login', '/logout',
 const origins = new Set(['https://carburantradar.fr', 'https://www.carburantradar.fr']);
 const headers = {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin'};
 
-export function accountGateway(request, env) {
+export function accountGateway(request, env, allowedOrigin) {
   const url = new URL(request.url);
   if (!publicRoutes.has(url.pathname)) return null;
-  return serveAccount(request, env, url);
+  return serveAccount(request, env, url, allowedOrigin);
 }
 
-async function serveAccount(request, env, url) {
+async function serveAccount(request, env, url, allowedOrigin) {
   const origin = request.headers.get('Origin');
   const responseHeaders = new Headers(headers);
   const fail = (error, status) => Response.json({error}, {status, headers: responseHeaders});
-  if (origin && origin !== url.origin && !origins.has(origin)) return fail('origin_forbidden', 403);
+  if (origin && origin !== url.origin && !(allowedOrigin ? origin === allowedOrigin : origins.has(origin))) {
+    return fail('origin_forbidden', 403);
+  }
   if (origin) responseHeaders.set('Access-Control-Allow-Origin', origin);
   if (request.method === 'OPTIONS') {
     responseHeaders.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
