@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import {DatabaseSync} from 'node:sqlite';
 import {Accounts} from '../src/accounts.mjs';
 import {accountGateway} from '../src/account-gateway.mjs';
+import {accountIdentity} from '../src/proxy.mjs';
 
 test('la boîte doit être vérifiée avant la création du compte et les sessions sont isolées', async () => {
   const db = new DatabaseSync(':memory:');
@@ -88,6 +89,19 @@ test('la boîte doit être vérifiée avant la création du compte et les sessio
   }
   accounts = new Accounts(storage, settings);
   assert.equal((await call('/register', {email: 'limited@example.invalid'})).status, 429);
+  const legacy = 'legacy@example.invalid';
+  const profile = {email: legacy, cree: now - 86400000, donnees: {favs: {example: true}}};
+  assert.throws(() => accounts.importVerifiedLegacyAccount(legacy, {...profile, email: b}));
+  assert.equal(accounts.importVerifiedLegacyAccount(legacy, profile), true);
+  assert.equal(accounts.importVerifiedLegacyAccount(legacy, {...profile, cree: now}), false);
+  assert.equal((await call('/login', {email: legacy, password})).status, 401);
+  assert.equal((await call('/recover', {email: legacy})).status, 202);
+  assert.equal((await call('/reset', {code: sent.get(legacy), password})).status, 200);
+  const migrated = await login(legacy);
+  const identity = await (await call('/identity', {token: migrated})).json();
+  assert.deepEqual(identity, {email: legacy, created: profile.cree});
+  assert.equal(await accountIdentity(legacy, identity.created), await accountIdentity(legacy, profile.cree));
+  assert.deepEqual((await (await call('/account', {token: migrated})).json()).data, profile.donnees);
 });
 
 test('la passerelle refuse les origines étrangères et les formulaires sans JSON', async () => {

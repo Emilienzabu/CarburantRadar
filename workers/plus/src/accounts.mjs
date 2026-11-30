@@ -1,3 +1,5 @@
+import {legacyProfile} from './legacy-accounts.mjs';
+
 const day = 86400000;
 const minute = 60000;
 const encoder = new TextEncoder();
@@ -50,6 +52,16 @@ export class Accounts {
   }
 
   row(query, ...args) { return this.sql.exec(query, ...args).toArray()[0]; }
+
+  importVerifiedLegacyAccount(email, record) {
+    const {created, data} = legacyProfile(record, email);
+    // The operator must verify both historical account and mailbox ownership
+    // before importing. No legacy password or session is copied.
+    const inserted = this.row(`INSERT INTO account (email, password, salt, created, data)
+      VALUES (?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING RETURNING created`,
+      email, null, null, created, data);
+    return Boolean(inserted);
+  }
 
   limit(key, now, max, window) {
     return this.row(`INSERT INTO auth_limit VALUES (?, ?, 1) ON CONFLICT(key) DO UPDATE SET
@@ -189,7 +201,7 @@ export class Accounts {
     if (!validPassword(password)) return json({error: 'invalid_credentials'}, 401);
     const account = this.row('SELECT * FROM account WHERE email = ? AND deleting = 0', email);
     const candidate = await passwordHash(password, account?.salt ?? '00000000000000000000000000000000');
-    if (!equal(candidate, account?.password ?? '0'.repeat(64)) || !account) return json({error: 'invalid_credentials'}, 401);
+    if (!equal(candidate, account?.password ?? '0'.repeat(64)) || !account?.password) return json({error: 'invalid_credentials'}, 401);
     const token = random(32);
     const hash = await digest(token);
     const issued = this.storage.transactionSync(() => {
@@ -209,7 +221,7 @@ export class Accounts {
     if (!this.limit('delete:' + await digest(account.email), now, 6, 15 * minute)) {
       return json({error: 'rate_limited'}, 429);
     }
-    if (!validPassword(password) || !equal(await passwordHash(password, account.salt), account.password)) {
+    if (!validPassword(password) || !account.password || !equal(await passwordHash(password, account.salt), account.password)) {
       return json({error: 'invalid_credentials'}, 401);
     }
     if (!this.row('SELECT 1 FROM account WHERE email = ? AND password = ? AND deleting = 0', account.email, account.password)) {
