@@ -5,13 +5,14 @@ import {accountIdentity, forwardPlus} from './proxy.mjs';
 import {Accounts} from './accounts.mjs';
 import {accountGateway, accountRequest} from './account-gateway.mjs';
 import {allowedTestRecipient, sendBrevo} from './brevo.mjs';
+import {erasePreviewBilling} from './billing.mjs';
 
 export class PlusState extends BasePlusState {
   get preview() { return true; }
 
-  erasePreviewAccount(account) {
-    try { this.ledger.erase(account); return true; }
-    catch (error) { if (error.status === 409) return false; throw error; }
+  async erasePreviewAccount(account) {
+    try { await erasePreviewBilling(this.ledger, this.env, account, Date.now()); return {ok: true}; }
+    catch (error) { if (error.status === 409) return {error: error.code}; throw error; }
   }
 }
 
@@ -36,8 +37,9 @@ export class PreviewSecureAccounts extends DurableObject {
       notify: (email, kind) => send(email, kind),
       erase: async (email, created) => {
         const id = await accountIdentity(email, created);
-        if (!await env.PLUS_STATE.getByName('credits-and-gifts').erasePreviewAccount(id)) {
-          throw Object.assign(new Error('Subscription open'), {status: 409});
+        const result = await env.PLUS_STATE.getByName('credits-and-gifts').erasePreviewAccount(id);
+        if (!result.ok) {
+          throw Object.assign(new Error('Billing not closed'), {status: 409, code: result.error});
         }
       },
     });
@@ -168,7 +170,7 @@ export async function servePreview(request, env) {
     };
     return forwardPlus(request, bindings, headers, authenticate, () => false, true);
   }
-  if (['/france/compte', '/france/compte.html', '/france/compte-preprod.js', '/france/compte-preprod.css'].includes(pathname)) {
+  if (['/france/compte', '/france/compte.html', '/france/compte-preprod.js', '/france/compte-preprod.css', '/france/compte-errors.js'].includes(pathname)) {
     const asset = await env.ASSETS.fetch(request);
     const isolated = new Headers(asset.headers);
     for (const [key, value] of Object.entries(headers)) isolated.set(key, value);

@@ -252,7 +252,9 @@ export class Accounts {
     try { await this.erase(account.email, account.created); }
     catch (error) {
       this.sql.exec('UPDATE account SET deleting = 0 WHERE email = ? AND created = ?', account.email, account.created);
-      return json({error: error.status === 409 ? 'subscription_open' : 'erasure_pending'}, error.status === 409 ? 409 : 503);
+      const code = error.code === 'stripe_checkout_open' ? 'checkout_open' :
+        error.code === 'billing_in_progress' ? 'billing_in_progress' : 'subscription_open';
+      return json({error: error.status === 409 ? code : 'erasure_pending'}, error.status === 409 ? 409 : 503);
     }
     this.storage.transactionSync(() => {
       const current = this.row('SELECT 1 FROM account WHERE email = ? AND created = ?', account.email, account.created);

@@ -7,7 +7,8 @@ form { display: grid; gap: 14px; }
 [hidden] { display: none !important; }
 input, button { box-sizing: border-box; display: block; width: 100%; border-radius: 8px; padding: 11px; font: inherit; }
 input { margin-top: 5px; border: 1px solid #62626c; background: #111116; }
-button { border: 0; background: #f5a623; color: #18181b; font-weight: 700; cursor: pointer; }
+button, .action { border: 0; background: #f5a623; color: #18181b; font-weight: 700; cursor: pointer; }
+.action { display: block; padding: 11px; margin-bottom: 14px; border-radius: 8px; text-align: center; text-decoration: none; }
 button:disabled { opacity: .65; cursor: wait; }
 a { color: #ffc15e; }
 :focus-visible { outline: 2px solid #ffc15e; outline-offset: 3px; }

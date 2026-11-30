@@ -11,7 +11,7 @@ const files = [
 ];
 await Promise.all(['france', 'icons'].map(directory => mkdir(resolve(out, directory), {recursive: true})));
 await Promise.all(files.map(file => copyFile(resolve(root, file), resolve(out, file))));
-await Promise.all(['compte.html', 'compte-preprod.css', 'compte-preprod.js'].map(file =>
+await Promise.all(['compte.html', 'compte-preprod.css', 'compte-preprod.js', 'compte-errors.js'].map(file =>
   copyFile(resolve(root, 'workers/plus/preview', file), resolve(out, 'france', file))));
 
 const input = await readFile(resolve(root, 'france/index.html'), 'utf8');
@@ -27,13 +27,16 @@ if (!html.includes('var PROXY=location.origin;') ||
 await writeFile(resolve(out, 'france/index.html'), html
   .replace(/(id="compteAvertRecup"[^>]*>)[^<]*/, '$1Les adresses de test autorisées reçoivent un lien par e-mail.')
   .replace('<div id="compteFormulaire">', '<div id="compteFormulaire"><p><a style="color:var(--accent)" href="./compte#recuperation">Mot de passe oublié</a></p>')
+  .replace("res.body.error||'Erreur lors de la création du compte.'", "crAccountError(res.body.error,res.status,'La création du compte est indisponible. Réessaie plus tard.')")
+  .replace("res.body.error||'Connexion impossible.'", "crAccountError(res.body.error,res.status,res.status===401?'Adresse e-mail ou mot de passe incorrect.':'La connexion est indisponible. Réessaie plus tard.')")
+  .replace("d.error==='Non authentifié'||d.error==='Compte introuvable'", "d.error==='authentication_required'||d.error==='Non authentifié'||d.error==='Compte introuvable'")
   .replace('<div id="compteConnecte" style="display:none">', '<div id="compteConnecte" style="display:none"><p><a id="crPreviewDelete" style="color:var(--accent)" href="./compte#suppression" hidden>Supprimer mon compte de test</a></p>')
   .replace(/(function updateCompteUI\(\)\{)/, '$1\n  document.getElementById("crPreviewDelete").hidden = !/^[a-f0-9]{64}$/.test(localStorage.getItem(CR_TOKEN_KEY) || "");')
   .replace("    var mdpConfirm=document.getElementById('compteMdpConfirm').value;", "    if(!email.toLowerCase().endsWith('@carburantradar.invalid')){location.href='./compte#inscription';return;}\n    var mdpConfirm=document.getElementById('compteMdpConfirm').value;")
   .replace("localStorage.setItem(CR_EMAIL_KEY,email);", "localStorage.setItem(CR_EMAIL_KEY,email.trim().toLowerCase());")
   .replace("localStorage.setItem(CR_EMAIL_KEY,email);", "localStorage.setItem(CR_EMAIL_KEY,email.trim().toLowerCase());")
   .replace(/<title>/, '<title>Préproduction · ')
-  .replace('</head>', '<script>window.CR_PLUS_PREVIEW=true;</script></head>'));
+  .replace('</head>', '<script src="./compte-errors.js"></script><script>window.CR_PLUS_PREVIEW=true;\nwindow.addEventListener("load",function(){var url=new URL(location.href);if(url.searchParams.get("compte")==="connexion"){url.searchParams.delete("compte");history.replaceState(null,"",url);onboardingOuvrirCompte("login");}});</script></head>'));
 const manifest = JSON.parse(await readFile(resolve(root, 'manifest.json'), 'utf8'));
 Object.assign(manifest, {name: 'CarburantRadar Plus · Préproduction', short_name: 'CR Test', start_url: './france/'});
 await writeFile(resolve(out, 'manifest.json'), JSON.stringify(manifest));

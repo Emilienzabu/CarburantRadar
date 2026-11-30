@@ -4,6 +4,7 @@ import {test} from 'node:test';
 import {createHmac} from 'node:crypto';
 import {PlusLedger} from '../src/ledger.mjs';
 import {handleRequest} from '../src/http.mjs';
+import {erasePreviewBilling} from '../src/billing.mjs';
 import {forwardPlus} from '../src/proxy.mjs';
 import {deliverExtraAlerts} from '../src/scheduled-alerts.mjs';
 import {nearby} from '../src/advanced.mjs';
@@ -375,6 +376,29 @@ test('la suppression Plus est privée et conserve la protection contre les confi
   assert.deepEqual(store.history('a'), []);
   assert.equal(store.status('b', start).credits, 6);
   assert.equal(store.reward('b', 'confirmed', start).rewarded, false);
+});
+
+test('la suppression protège un paiement en cours et vérifie directement les abonnements Stripe de test', async t => {
+  const store = ledger();
+  const account = 'a'.repeat(64);
+  const env = {PLUS_BILLING_TEST: '1', STRIPE_SECRET_KEY: 'sk_test_fixture', STRIPE_WEBHOOK_SECRET: 'whsec_fixture',
+    STRIPE_MONTHLY_PRICE: 'price_Month', STRIPE_YEARLY_PRICE: 'price_Year', STRIPE_RETURN_URL: 'https://test.example/france/'};
+  store.reward(account, 'confirm-delete-test', start);
+  store.checkoutAttempt(account, 'month', start);
+  store.saveCustomer(account, 'cus_DeleteTest');
+  let status = 'active';
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(new URL(url).hostname, 'api.stripe.com');
+    return Response.json({data: status ? [{status}] : [], has_more: false});
+  });
+  await assert.rejects(erasePreviewBilling(store, env, account, start), {code: 'stripe_checkout_open'});
+  const later = start + 3600000;
+  await assert.rejects(erasePreviewBilling(store, env, account, later), {code: 'stripe_subscription_pending'});
+  assert.equal(store.status(account, later).credits, 6);
+  status = null;
+  await erasePreviewBilling(store, env, account, later);
+  assert.equal(store.customer(account), undefined);
+  assert.deepEqual(store.history(account), []);
 });
 
 test('le serveur vérifie les détours, garde le résultat et refuse de débiter en cas d’échec', async t => {

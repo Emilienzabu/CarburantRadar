@@ -41,11 +41,8 @@
       })});
       const data = await response.json();
       if (!response.ok) {
-        if (response.status === 429) result.textContent = 'Trop de tentatives. Réessaie plus tard.';
-        else if (data.error === 'subscription_open') result.textContent = 'Résilie d’abord ton abonnement de test, puis demande un nouveau lien.';
-        else if (response.status === 401) result.textContent = 'Reconnecte-toi ou vérifie ton mot de passe, puis réessaie.';
-        else if (response.status === 400 && code) result.textContent = 'Le lien est expiré, invalide ou déjà utilisé. Vérifie aussi l’adresse saisie.';
-        else result.textContent = 'Cette opération est temporairement indisponible. Réessaie plus tard.';
+        result.textContent = crAccountError(data.error, response.status,
+          'Cette opération est temporairement indisponible. Réessaie plus tard.');
         return;
       }
       if (mode === 'reset' || mode === 'delete') {
@@ -55,6 +52,14 @@
         }
       }
       get('form').hidden = true;
+      get('intro').hidden = true;
+      if (mode === 'verify' || mode === 'reset') {
+        get('title').textContent = mode === 'verify' ? 'Compte activé' : 'Mot de passe modifié';
+        get('login-link').hidden = false;
+        get('login-link').focus();
+      } else if (mode === 'delete') {
+        get('title').textContent = 'Compte supprimé';
+      }
       result.textContent = ({
         inscription: 'Si cette adresse de test est autorisée, un lien de vérification sera envoyé.',
         recuperation: 'Si cette adresse correspond à un compte de test autorisé, un lien sera envoyé.',

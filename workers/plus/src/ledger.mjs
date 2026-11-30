@@ -37,6 +37,7 @@ export class PlusLedger {
     this.transaction = transaction;
     this.subscriptionUpdates = new Map();
     this.billingRefreshes = new Map();
+    this.checkoutLocks = new Set();
     sql.exec(`
       CREATE TABLE IF NOT EXISTS member (
         account TEXT PRIMARY KEY NOT NULL,
@@ -191,7 +192,9 @@ export class PlusLedger {
 
   erase(account) {
     this.transaction(() => {
-      if (this.hasOpenSubscription(account)) throw new LedgerError('stripe_subscription_pending', 409);
+      if (this.row("SELECT 1 FROM stripe_subscription WHERE account = ? AND status NOT IN ('canceled', 'incomplete_expired') LIMIT 1", account)) {
+        throw new LedgerError('stripe_subscription_pending', 409);
+      }
       this.sql.exec('DELETE FROM stripe_billing_details WHERE id IN (SELECT id FROM stripe_subscription WHERE account = ?)', account);
       // Keep global event fingerprints so old confirmations cannot reward a new account.
       this.sql.exec("UPDATE ad_reward SET account = '' WHERE account = ?", account);
@@ -377,6 +380,17 @@ export class PlusLedger {
   hasOpenSubscription(account) {
     return !!this.row(`SELECT 1 FROM stripe_subscription
       WHERE account = ? AND status IN ('active', 'past_due', 'unpaid', 'trialing', 'paused') LIMIT 1`, account);
+  }
+
+  hasPendingCheckout(account, now) {
+    return !!this.row('SELECT 1 FROM stripe_checkout WHERE account = ? AND expires > ?', account, now);
+  }
+
+  async withCheckoutLock(account, operation) {
+    if (this.checkoutLocks.has(account)) throw new LedgerError('billing_in_progress', 409);
+    this.checkoutLocks.add(account);
+    try { return await operation(); }
+    finally { this.checkoutLocks.delete(account); }
   }
 
   billingDetails(account) {

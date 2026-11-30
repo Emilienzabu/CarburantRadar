@@ -22,9 +22,13 @@ test('la boîte doit être vérifiée avant la création du compte et les sessio
   let now = Date.parse('2026-11-29T12:00:00Z');
   const sent = new Map();
   const erased = [];
+  let subscriptionOpen = true;
   const settings = {
     now: () => now, deliver: async (email, code) => { sent.set(email, code); },
-    erase: async (email, created) => { erased.push({email, created}); },
+    erase: async (email, created) => {
+      if (subscriptionOpen) throw Object.assign(new Error('Subscription open'), {status: 409});
+      erased.push({email, created});
+    },
     notify: async () => {},
   };
   let accounts = new Accounts(storage, settings);
@@ -61,11 +65,22 @@ test('la boîte doit être vérifiée avant la création du compte et les sessio
   const changed = (await (await call('/login', {email: a, password: reset.password})).json()).token;
   assert.equal((await call('/delete', {token: changed, password: reset.password})).status, 202);
   assert.equal(erased.length, 0);
-  const deletion = {code: sent.get(a)};
   assert.equal((await call('/confirm-delete', {code: reset.code})).status, 400);
+  const refused = await call('/confirm-delete', {code: sent.get(a)});
+  assert.equal(refused.status, 409);
+  assert.deepEqual(await refused.json(), {error: 'subscription_open'});
+  assert.equal(erased.length, 0);
+  assert.equal((await call('/identity', {token: changed})).status, 200);
+  subscriptionOpen = false;
+  assert.equal((await call('/delete', {token: changed, password: reset.password})).status, 202);
+  const deletion = {code: sent.get(a)};
   assert.deepEqual((await Promise.all([call('/confirm-delete', deletion), call('/confirm-delete', deletion)])).map(r => r.status).sort(), [200, 400]);
   assert.deepEqual(erased, [{email: a, created: now}]);
   assert.equal((await call('/identity', {token: changed})).status, 401);
+  assert.equal((await call('/identity', {token: other})).status, 200);
+  for (const table of ['account', 'session', 'signup', 'account_link']) {
+    assert.equal(db.prepare('SELECT COUNT(*) AS count FROM ' + table + ' WHERE email = ?').get(a).count, 0);
+  }
   now += 14 * 86400000;
   assert.equal((await call('/identity', {token: other})).status, 401);
   for (let index = 0; index < 6; index++) {

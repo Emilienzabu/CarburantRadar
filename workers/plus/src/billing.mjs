@@ -36,6 +36,10 @@ async function stripe(method, path, env, fields, key) {
 }
 
 export async function beginCheckout(ledger, env, account, plan, now, created) {
+  return ledger.withCheckoutLock(account, () => createCheckout(ledger, env, account, plan, now, created));
+}
+
+async function createCheckout(ledger, env, account, plan, now, created) {
   if (!billingReady(env)) throw new LedgerError('billing_unavailable', 503);
   const prices = configuredPrices(env);
   if (plan !== 'month' && plan !== 'year') throw new LedgerError('plan_invalid');
@@ -71,6 +75,25 @@ export async function beginCheckout(ledger, env, account, plan, now, created) {
     expires_at: String(Math.floor(attempt.expires / 1000)),
   }, 'plus-checkout-' + attempt.key);
   return {url: session.url};
+}
+
+export async function erasePreviewBilling(ledger, env, account, now) {
+  return ledger.withCheckoutLock(account, async () => {
+    if (ledger.hasPendingCheckout(account, now)) throw new LedgerError('stripe_checkout_open', 409);
+    const customer = ledger.customer(account);
+    if (customer) {
+      if (!billingReady(env)) throw new LedgerError('billing_unavailable', 503);
+      const {data, has_more: more} = await stripe('GET', '/subscriptions?customer=' + customer + '&status=all&limit=100', env);
+      if (!Array.isArray(data) || typeof more !== 'boolean') throw new LedgerError('billing_unavailable', 503);
+      if (more || data.some(item => !['canceled', 'incomplete_expired'].includes(item.status))) {
+        throw new LedgerError('stripe_subscription_pending', 409);
+      }
+      for (const item of data) {
+        if (subscriptionId.test(item.id || '')) await readAndSaveSubscription(ledger, env, item.id, now);
+      }
+    }
+    ledger.erase(account);
+  });
 }
 
 export async function billingPortal(ledger, env, account) {
