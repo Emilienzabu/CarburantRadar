@@ -40,7 +40,7 @@ export async function sendBrevo(env, email, kind, code, fetcher = fetch) {
   let response;
   try {
     response = await fetcher('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(6000),
+      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(6000),
       headers: {'api-key': env.BREVO_API_KEY, 'Content-Type': 'application/json'},
       body: JSON.stringify(messageFor(email, kind, code)),
     });

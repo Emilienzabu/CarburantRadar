@@ -25,7 +25,7 @@ test('les trois liens restent dans le fragment de la préproduction et les reçu
     await sendBrevo(env, email, kind, code, async (url, options) => {
       assert.equal(url, 'https://api.brevo.com/v3/smtp/email');
       assert.equal(options.headers['api-key'], 'fixture');
-      assert.equal(options.redirect, 'error');
+      assert.equal(options.redirect, 'manual');
       const mail = JSON.parse(options.body);
       assert.deepEqual(mail.to, [{email}]);
       assert.match(mail.htmlContent, /lang="fr"/);
@@ -41,4 +41,10 @@ test('les trois liens restent dans le fragment de la préproduction et les reçu
     assert.doesNotMatch(messageFor(email, kind, code).htmlContent, /href=|a{48}/);
   }
   await assert.rejects(sendBrevo(env, email, 'verify', code, async () => new Response('{}', {status: 429})));
+  let requests = 0;
+  await assert.rejects(sendBrevo(env, email, 'verify', code, async () => {
+    requests++;
+    return new Response(null, {status: 302, headers: {Location: 'https://example.test/'}});
+  }));
+  assert.equal(requests, 1);
 });
