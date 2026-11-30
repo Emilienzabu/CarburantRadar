@@ -1,6 +1,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {sendBrevo, messageFor} from '../src/brevo.mjs';
+import {sendBrevo, messageFor, safeBrevoError} from '../src/brevo.mjs';
+
+test('le diagnostic conserve le statut et le code sans recopier le texte du fournisseur', () => {
+  const error = safeBrevoError(401, {code: 'unauthorized', message: 'Unrecognized IP address 192.0.2.8'});
+  assert.deepEqual(error, {stage: 'response', httpStatus: 401, code: 'unauthorized', message: 'Adresse IP refusée par Brevo'});
+  const unknown = safeBrevoError(403, {code: 'credential-value', message: 'https://example.test/#reset=secret-value'});
+  assert.equal(unknown.httpStatus, 403);
+  assert.doesNotMatch(JSON.stringify(unknown), /secret|credential|example/);
+});
 
 test('Brevo refuse les adresses hors liste avant tout appel réseau', async () => {
   const never = () => assert.fail('unexpected network call');

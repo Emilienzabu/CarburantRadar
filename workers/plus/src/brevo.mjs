@@ -37,11 +37,41 @@ export function messageFor(email, kind, code) {
 
 export async function sendBrevo(env, email, kind, code, fetcher = fetch) {
   if (!env.BREVO_API_KEY || !allowedTestRecipient(env, email)) throw new Error('Mail unavailable');
-  const response = await fetcher('https://api.brevo.com/v3/smtp/email', {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(6000),
-    headers: {'api-key': env.BREVO_API_KEY, 'Content-Type': 'application/json'},
-    body: JSON.stringify(messageFor(email, kind, code)),
-  });
-  await response.body?.cancel();
-  if (response.status !== 201) throw new Error('Mail unavailable');
+  let response;
+  try {
+    response = await fetcher('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(6000),
+      headers: {'api-key': env.BREVO_API_KEY, 'Content-Type': 'application/json'},
+      body: JSON.stringify(messageFor(email, kind, code)),
+    });
+  } catch (error) {
+    console.warn('brevo_delivery', {stage: error?.name === 'TimeoutError' ? 'timeout' : 'transport'});
+    throw new Error('Mail unavailable');
+  }
+  if (response.status === 201) {
+    await response.body?.cancel().catch(() => {});
+    return;
+  }
+  const payload = await response.json().catch(() => null);
+  console.warn('brevo_delivery', safeBrevoError(response.status, payload));
+  throw new Error('Mail unavailable');
+}
+
+const knownCodes = new Set(['unauthorized', 'permission_denied', 'forbidden', 'invalid_parameter', 'missing_parameter',
+  'not_enough_credits', 'out_of_range', 'method_not_allowed', 'document_not_found', 'duplicate_parameter']);
+
+// Only fixed messages enter logs. Provider text can contain IPs, addresses or request values.
+export function safeBrevoError(status, payload) {
+  const message = typeof payload?.message === 'string' ? payload.message : '';
+  const reason = [
+    [/unrecogni[sz]ed IP|unauthori[sz]ed IP|IP address.*(?:block|allow|authori[sz])/i, 'Adresse IP refusée par Brevo'],
+    [/not yet activated|not activated|platform.*disabled|smtp.*disabled|account.*suspended/i, 'Service transactionnel désactivé, suspendu ou non activé'],
+    [/key not found|invalid.*api.key|api.key.*(?:invalid|missing|not found)/i, 'Clé API inconnue, manquante ou invalide'],
+    [/permission|scope|not allowed to access|access denied/i, 'Permission API insuffisante'],
+    [/sender.*(?:invalid|not valid|not verified|not authori[sz]ed)/i, 'Expéditeur refusé'],
+    [/quota|credits|rate limit|too many requests/i, 'Quota ou limite Brevo atteint'],
+    [/required|invalid|missing/i, 'Paramètre de la requête absent ou invalide'],
+  ].find(([pattern]) => pattern.test(message))?.[1];
+  return {stage: 'response', httpStatus: status, code: knownCodes.has(payload?.code) ? payload.code : 'other',
+    message: reason || 'Message Brevo non reconnu, masqué'};
 }

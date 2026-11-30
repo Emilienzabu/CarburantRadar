@@ -4,6 +4,9 @@
   "compatibility_date": "2026-11-26",
   "workers_dev": true,
   "preview_urls": false,
+  "observability": {
+    "logs": {"enabled": true, "invocation_logs": false, "head_sampling_rate": 1}
+  },
   "assets": {
     "directory": ".preprod-assets",
     "binding": "ASSETS",

@@ -19,9 +19,16 @@ export class PreviewSecureAccounts extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     const send = async (email, kind, code) => {
-      if (!env.BREVO_API_KEY || !allowedTestRecipient(env, email)) throw new Error('Mail unavailable');
+      if (!env.BREVO_API_KEY) {
+        console.warn('brevo_delivery', {stage: 'missing_secret'});
+        throw new Error('Mail unavailable');
+      }
+      if (!allowedTestRecipient(env, email)) throw new Error('Mail unavailable');
       // One shard for every mail operation, with a rolling 24-hour budget.
-      if (!this.accounts.limit('brevo:daily', Date.now(), 25, 86400000)) throw new Error('Mail quota reached');
+      if (!this.accounts.limit('brevo:daily', Date.now(), 25, 86400000)) {
+        console.warn('brevo_delivery', {stage: 'local_quota'});
+        throw new Error('Mail quota reached');
+      }
       return sendBrevo(env, email, kind, code);
     };
     this.accounts = new Accounts(ctx.storage, {
