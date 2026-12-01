@@ -1,6 +1,18 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {sendBrevo, messageFor, safeBrevoError} from '../src/brevo.mjs';
+import {readFile} from 'node:fs/promises';
+import {allowedTestRecipient} from '../src/brevo.mjs';
+
+test('la configuration de préproduction autorise exactement les deux boîtes de recette', async () => {
+  const {vars} = JSON.parse(await readFile(new URL('../wrangler.preprod.jsonc', import.meta.url), 'utf8'));
+  for (const email of ['contact@carburantradar.fr', 'carburantradar@gmail.com']) {
+    assert.equal(allowedTestRecipient(vars, email), true);
+  }
+  for (const email of ['carburantradar+test@gmail.com', 'someone@gmail.com', 'carburantradar@gmail.com.example.test']) {
+    assert.equal(allowedTestRecipient(vars, email), false);
+  }
+});
 
 test('le diagnostic conserve le statut et le code sans recopier le texte du fournisseur', () => {
   const error = safeBrevoError(401, {code: 'unauthorized', message: 'Unrecognized IP address 192.0.2.8'});

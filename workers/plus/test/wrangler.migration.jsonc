@@ -1,0 +1,17 @@
+{
+  "name": "carburant-migration-fixtures-local",
+  "main": "migration-runtime.mjs",
+  "compatibility_date": "2026-11-26",
+  "workers_dev": false,
+  "preview_urls": false,
+  "kv_namespaces": [
+    {"binding": "SOURCE_USERS", "id": "00000000000000000000000000000001"},
+    {"binding": "SOURCE_SUBS", "id": "00000000000000000000000000000002"},
+    {"binding": "RESTORE_USERS", "id": "00000000000000000000000000000003"},
+    {"binding": "RESTORE_SUBS", "id": "00000000000000000000000000000004"}
+  ],
+  "d1_databases": [
+    {"binding": "FIXTURE_STATS", "database_name": "carburant-preprod-migration-stats-source", "database_id": "00000000-0000-0000-0000-000000000005"},
+    {"binding": "RESTORE_STATS", "database_name": "carburant-preprod-migration-stats-restore", "database_id": "00000000-0000-0000-0000-000000000006"}
+  ]
+}

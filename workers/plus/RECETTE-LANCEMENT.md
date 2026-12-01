@@ -14,6 +14,21 @@ Le bundle Cloudflare fourni utilise `USERS` pour les profils et les sessions, `S
 
 ## Sauvegarde, effacement et restauration
 
+La recette locale utilise `test/wrangler.migration.jsonc` et crée quatre espaces KV et deux bases D1 émulés. Les identifiants factices ne désignent aucune ressource distante. Ce fichier est réservé à `wrangler dev --local`.
+
+Pour la recette Cloudflare, créer les ressources vides ci-dessous. Les garder séparées du Worker public et de ses liaisons. Une seconde base D1 vide permet de vérifier un import isolé sans restaurer la base source en place.
+
+| Type | Nom | Rôle |
+|---|---|---|
+| KV | `carburant-preprod-migration-users-source` | Profils et sessions fictifs |
+| KV | `carburant-preprod-migration-subs-source` | Alertes fictives |
+| KV | `carburant-preprod-migration-users-restore` | Restauration des profils |
+| KV | `carburant-preprod-migration-subs-restore` | Restauration des alertes |
+| D1 | `carburant-preprod-migration-stats-source` | Statistiques fictives |
+| D1 | `carburant-preprod-migration-stats-restore` | Cible de restauration des statistiques |
+
+Avant le test distant, contrôler le nom et l'identifiant de chaque ressource dans Cloudflare et vérifier que les cibles sont vides. Ne réutiliser aucun identifiant de `carburant_users`, `carburant_subs`, `carburant-stats` ou `carburant-italie`. Le Worker de test local ne doit pas être publié.
+
 1. Utiliser uniquement des espaces KV et D1 isolés avec des données fictives pour la première recette Cloudflare. Bloquer les écritures concurrentes pendant la capture. Prélever un inventaire et comparer les nombres de comptes, sessions et alertes sans afficher leurs clés.
 2. Créer une clé aléatoire de 32 octets et la garder dans un coffre distinct de l'archive. `sealKvBackup` chiffre avec AES-256-GCM et conserve les valeurs, métadonnées et échéances. Retenir sept jours pour la recette, puis supprimer l'archive et la clé selon le calendrier approuvé. La limite cryptographique de lecture ne supprime pas le fichier.
 3. Tenir un registre des effacements séparé des stockages restaurés. Avant d'ouvrir la cible, rejouer les demandes sur D1 et sur le stockage des comptes et de Plus. La restauration KV ignore les profils et alertes marqués effacés ainsi que les sessions historiques. Elle exige deux espaces vides. En cas d'échec partiel, conserver la cible isolée et recommencer sur des espaces vides.

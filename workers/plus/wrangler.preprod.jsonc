@@ -13,7 +13,7 @@
     "run_worker_first": true
   },
   "vars": {
-    "BREVO_TEST_RECIPIENTS": "contact@carburantradar.fr",
+    "BREVO_TEST_RECIPIENTS": "contact@carburantradar.fr,carburantradar@gmail.com",
     "PLUS_BILLING_TEST": "1",
     "PLUS_REWARD_SIMULATION": "1",
     "PLUS_RADAR_PREVIEW": "1",

@@ -32,6 +32,13 @@ jobs:
       - run: node --test workers/plus/test/*.test.mjs
       - run: node workers/plus/prepare-preprod.mjs
       - run: npx --yes wrangler@4 deploy --dry-run --config workers/plus/wrangler.preprod.jsonc
+      - name: Tester migration et restauration avec KV et D1 locaux isolés
+        run: |
+          npx --yes wrangler@4 dev --local --config workers/plus/test/wrangler.migration.jsonc --port 8792 \
+            --persist-to "${{ runner.temp }}/migration-fixtures" > /tmp/plus-migration.log 2>&1 &
+          trap 'kill "$!" 2>/dev/null || true' EXIT
+          curl --no-progress-meter --fail --retry 20 --retry-delay 1 --retry-connrefused -X POST http://localhost:8792/ > /tmp/plus-migration.json || { cat /tmp/plus-migration.log; exit 1; }
+          node --input-type=module -e "import assert from 'node:assert/strict'; import fs from 'node:fs'; assert.deepEqual(JSON.parse(fs.readFileSync('/tmp/plus-migration.json')), {restored:{accounts:1,subscriptions:1},kept:true,erased:true,sessionRevoked:true,pushIsolated:true,statsIsolated:true});"
       - name: Tester le Worker de préproduction en local
         run: |
           npx --yes wrangler@4 dev --local --config workers/plus/wrangler.preprod.jsonc --port 8789 \
