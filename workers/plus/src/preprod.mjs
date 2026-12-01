@@ -6,6 +6,7 @@ import {Accounts} from './accounts.mjs';
 import {accountGateway, accountRequest} from './account-gateway.mjs';
 import {allowedTestRecipient, sendBrevo} from './brevo.mjs';
 import {erasePreviewBilling} from './billing.mjs';
+import {runMigrationFixtures} from '../test/migration-runtime.mjs';
 
 export class PlusState extends BasePlusState {
   get preview() { return true; }
@@ -46,6 +47,15 @@ export class PreviewSecureAccounts extends DurableObject {
   }
 
   fetch(request) { return this.accounts.fetch(request); }
+
+  async rehearseMigration() {
+    const key = 'migration-fixtures-ran';
+    const storage = this.ctx.storage.kv;
+    if (storage.get(key)) return {error: 'already_started'};
+    storage.put(key, true);
+    try { return await runMigrationFixtures(this.env); }
+    catch { return {error: 'fixture_rehearsal_failed'}; }
+  }
 }
 const headers = {
   'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff',
@@ -145,6 +155,17 @@ const secureToken = value => /^[a-f0-9]{64}$/.test(value || '');
 export async function servePreview(request, env) {
   const url = new URL(request.url);
   const {pathname} = url;
+  if (pathname === '/internal/migration-rehearsal') {
+    const token = request.headers.get('Authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+    if (request.method !== 'POST' || !token || !/^[a-f0-9]{64}$/.test(env.MIGRATION_REHEARSAL_SHA256 || '')) {
+      return json({error: 'not_found'}, 404);
+    }
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(token)));
+    const expected = Uint8Array.from(env.MIGRATION_REHEARSAL_SHA256.match(/../g), byte => parseInt(byte, 16));
+    if (digest.reduce((diff, byte, index) => diff | (byte ^ expected[index]), 0)) return json({error: 'not_found'}, 404);
+    const result = await env.SECURE_ACCOUNTS.getByName('migration-fixtures').rehearseMigration();
+    return json(result, result.error ? 409 : 200);
+  }
   const origin = request.headers.get('Origin');
   if (request.method === 'POST' && origin && origin !== url.origin && pathname !== '/plus/stripe/webhook') {
     return json({error: 'Origine non autorisée.'}, 403);
