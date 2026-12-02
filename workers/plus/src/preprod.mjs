@@ -34,12 +34,6 @@ export class PreviewSecureAccounts extends DurableObject {
       return sendBrevo(env, email, kind, code);
     };
     this.accounts = new Accounts(ctx.storage, {
-      diagnostic: (email, operation, outcome) => {
-        const expires = Number(env.PREVIEW_AUTH_DIAGNOSTIC_UNTIL);
-        if (Number.isSafeInteger(expires) && Date.now() < expires && email === 'carburantradar@gmail.com') {
-          console.info('preview_auth_diagnostic', {operation, outcome});
-        }
-      },
       deliver: (email, code, kind) => send(email, kind, code),
       notify: (email, kind) => send(email, kind),
       erase: async (email, created) => {

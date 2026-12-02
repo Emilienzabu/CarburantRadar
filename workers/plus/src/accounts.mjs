@@ -27,12 +27,11 @@ function equal(a, b) {
 // This handler is reachable only through a Worker binding. The caller supplies
 // the trusted client address and implements delivery and external erasure.
 export class Accounts {
-  constructor(storage, {deliver, notify, erase, diagnostic, now = Date.now}) {
+  constructor(storage, {deliver, notify, erase, now = Date.now}) {
     this.storage = storage;
     this.deliver = deliver;
     this.notify = notify;
     this.erase = erase;
-    this.diagnostic = diagnostic;
     this.now = now;
     this.sql = storage.sql;
     this.sql.exec(`
@@ -200,13 +199,11 @@ export class Accounts {
 
   async login(email, password, now) {
     if (!validPassword(password)) {
-      this.diagnostic?.(email, 'login', 'password_format_invalid');
       return json({error: 'invalid_credentials'}, 401);
     }
     const account = this.row('SELECT * FROM account WHERE email = ? AND deleting = 0', email);
     const candidate = await passwordHash(password, account?.salt ?? '00000000000000000000000000000000');
     if (!equal(candidate, account?.password ?? '0'.repeat(64)) || !account?.password) {
-      this.diagnostic?.(email, 'login', account?.password ? 'password_mismatch' : 'account_missing_or_inactive');
       return json({error: 'invalid_credentials'}, 401);
     }
     const token = random(32);
@@ -220,7 +217,6 @@ export class Accounts {
       this.sql.exec('INSERT INTO session VALUES (?, ?, ?)', hash, email, now + 14 * day);
       return true;
     });
-    this.diagnostic?.(email, 'login', issued ? 'session_issued' : 'account_changed');
     return issued ? json({ok: true, token, data: JSON.parse(account.data)}) : json({error: 'invalid_credentials'}, 401);
   }
 
@@ -266,7 +262,6 @@ export class Accounts {
     });
     if (!account) return json({error: 'link_invalid'}, 400);
     if (kind === 'delete') return this.deleteAccount(account);
-    this.diagnostic?.(account.email, 'reset', 'password_persisted');
     await this.receipt(account.email, 'reset-done');
     return json({reset: true, email: account.email});
   }

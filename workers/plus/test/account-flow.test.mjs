@@ -22,9 +22,7 @@ test('activation, deux réinitialisations et connexion via les routes publiques 
     },
   };
   const mail = new Map();
-  const diagnostics = [];
-  const settings = {deliver: async (email, code, kind) => mail.set(email + ':' + kind, code),
-    diagnostic: (_email, operation, outcome) => diagnostics.push([operation, outcome])};
+  const settings = {deliver: async (email, code, kind) => mail.set(email + ':' + kind, code)};
   let accounts = new Accounts(storage, settings);
   const {vars} = JSON.parse(await readFile(new URL('../wrangler.preprod.jsonc', import.meta.url), 'utf8'));
   const env = {SECURE_ACCOUNTS: {getByName(name) {
@@ -44,10 +42,14 @@ test('activation, deux réinitialisations et connexion via les routes publiques 
     const creation = db.prepare('SELECT created FROM account WHERE email = ?').get(email).created;
     let old = initial;
     for (const password of ['fixture-reset-one-É9!', 'fixture-reset-two-É9!']) {
+      const before = db.prepare('SELECT password, salt FROM account WHERE email = ?').get(email);
       assert.equal((await call('/account/recover', {email: alias})).status, 202);
       const reset = await call('/account/reset', {code: mail.get(email + ':reset'), password});
       assert.equal(reset.status, 200);
       assert.equal((await reset.json()).email, email);
+      const after = db.prepare('SELECT password, salt FROM account WHERE email = ?').get(email);
+      assert.ok(before.password !== after.password, 'L’empreinte du mot de passe a changé');
+      assert.ok(before.salt !== after.salt, 'Le sel du mot de passe a changé');
       accounts = new Accounts(storage, settings);
       assert.equal((await call('/login', {email, password: old})).status, 401);
       const connected = await call('/login', {email: alias, password});
@@ -57,8 +59,5 @@ test('activation, deux réinitialisations et connexion via les routes publiques 
       old = password;
     }
   }
-  assert.equal(diagnostics.filter(entry => entry.join(':') === 'reset:password_persisted').length, 4);
-  assert.equal(diagnostics.filter(entry => entry.join(':') === 'login:session_issued').length, 4);
-  assert.equal(diagnostics.filter(entry => entry.join(':') === 'login:password_mismatch').length, 4);
   db.close();
 });

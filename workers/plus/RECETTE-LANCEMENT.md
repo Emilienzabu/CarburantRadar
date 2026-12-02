@@ -1,5 +1,39 @@
 # Recette avant lancement
 
+## État de la recette — 2 décembre 2026
+
+La PR #51 reste en brouillon. La préproduction est séparée des comptes et des données réels. Le lancement commercial, les publicités récompensées réelles et les nouvelles notifications réelles ne sont pas autorisés à ce stade.
+
+| Domaine | État | Preuve ou limite |
+|---|---|---|
+| Comptes et Brevo | Validé en préproduction | Inscription, activation, 5 crédits initiaux, réinitialisation, connexion et suppression testées par l'utilisateur. Connexion Gmail et enregistrement du nouveau mot de passe également confirmés dans les journaux du serveur. |
+| Crédits et Plus | Validé en tests et sur les parcours manuels déjà exécutés | Crédit quotidien glissant, absence de double débit, Radar 10 minutes, analyse, trajet, codes et simulation. La publicité réelle reste hors recette. |
+| Stripe | Validé partiellement | Paiements mensuel et annuel de test, activation, portail et résiliation à échéance testés manuellement. Résiliation immédiate, renouvellement, échecs et événements hors ordre couverts par les tests serveur. Livraisons réelles en mode test de résiliation immédiate et cycle accéléré de renouvellement à contrôler dans Stripe. |
+| Migration et restauration | Répétition distante réussie | Quatre KV et deux D1 isolés contiennent uniquement des données fictives. Préservation des profils, échéances et métadonnées, exclusion des comptes, sessions et alertes effacés confirmée. Aucun compte historique réel importé. |
+| France, Espagne et Italie | Validé pour les parcours existants testés | Suite Playwright et contrôles du bundle avec prix simulés. La préproduction Plus actuelle sert la France. Une recette intégrée du futur proxy et des fonctionnalités destinées à chaque pays reste nécessaire avant leur activation respective. |
+| Contrôles de livraison | Validé | 33 tests serveur, dry-run Wrangler et CI Plus du 2 décembre réussis. [CI Plus](https://github.com/Emilienzabu/CarburantRadar/actions/runs/46974623050) |
+
+### Authentification des e-mails de sécurité
+
+Test manuel du message de confirmation de suppression, avec suivi des clics et des ouvertures présent dans les deux cas.
+
+| Indicateur | Gmail | Dynadot (essais précédents) |
+|---|---|---|
+| SPF | PASS | PASS |
+| DKIM | PASS | FAIL — Computed bodyhash is different from the expected one |
+| DMARC | PASS | Non indiqué |
+| Domaine de signature | carburantradar.fr | carburantradar.fr |
+| Sélecteur | brevo1 | brevo1 |
+| Serveur d'envoi | gx.d.sender-sib.com | gx.d.sender-sib.com |
+| IP d'envoi | 77.32.148.24 | 77.32.148.24 |
+| Politique DMARC | p=none | p=none (DNS public vérifié précédemment) |
+
+Brevo (ticket 5704352) a confirmé la bonne configuration du domaine et de la clé publique brevo1, la signature après réécriture des liens et l'indisponibilité de la désactivation du suivi sur cette offre. Le résultat Gmail écarte l'idée selon laquelle le suivi ferait systématiquement échouer DKIM. Il renforce l'hypothèse d'une différence dans la réception Dynadot ou sa vérification, sans établir où ni pourquoi le corps diverge. Transmettre au support Dynadot les résultats et les identifiants techniques, sans lien de sécurité actif. Aucun changement DNS ni désactivation du suivi nécessaire pour cette étape. Ne pas interpréter p=none comme une politique de rejet. [Vérification DKIM](https://www.rfc-editor.org/rfc/rfc6376.html)
+
+### Diagnostic de connexion Gmail
+
+Le compte préexistant était actif et contenait une empreinte de mot de passe du format attendu. Le serveur a confirmé `password_persisted` à 22 h 47 puis `session_issued` à 23 h 03, heure de Paris, après ouverture directe de la page de connexion. Aucune trace de connexion correspondante n'a été retrouvée pour la tentative infructueuse précédente. La cause exacte de cette tentative reste inconnue. Le diagnostic ciblé a expiré le 2 décembre à 23 h 05, heure de Paris, et ne peut plus émettre de nouvelles traces. Son instrumentation est retirée de la PR pour les prochains déploiements. Le contrôle de persistance du mot de passe est conservé.
+
 ## Constat sur le proxy historique
 
 Le bundle Cloudflare fourni utilise `USERS` pour les profils et les sessions, `SUBS` pour les alertes, `DB_STATS` pour l'activité et `DB_ITALIE` pour les prix italiens. L'adaptateur de répétition conserve les trois routes de prix du bundle et dirige les routes de compte vers le stockage sécurisé. Il laisse les anciennes écritures et le déclencheur planifié hors de la répétition. Le bundle fourni reste hors du dépôt.
@@ -16,7 +50,7 @@ Le bundle Cloudflare fourni utilise `USERS` pour les profils et les sessions, `S
 
 La recette locale utilise `test/wrangler.migration.jsonc` et crée quatre espaces KV et deux bases D1 émulés. Les identifiants factices ne désignent aucune ressource distante. Ce fichier est réservé à `wrangler dev --local`.
 
-Pour la recette Cloudflare, créer les ressources vides ci-dessous. Les garder séparées du Worker public et de ses liaisons. Une seconde base D1 vide permet de vérifier un import isolé sans restaurer la base source en place.
+La recette Cloudflare a été exécutée avec succès le 1er décembre sur les ressources ci-dessous. Elles ont été créées vides puis peuplées uniquement de données fictives. Les garder séparées du Worker public et de ses liaisons. La seconde base D1 permet de vérifier un import isolé sans restaurer la base source en place.
 
 | Type | Nom | Rôle |
 |---|---|---|
@@ -27,7 +61,7 @@ Pour la recette Cloudflare, créer les ressources vides ci-dessous. Les garder s
 | D1 | `carburant-preprod-migration-stats-source` | Statistiques fictives |
 | D1 | `carburant-preprod-migration-stats-restore` | Cible de restauration des statistiques |
 
-Avant le test distant, contrôler le nom et l'identifiant de chaque ressource dans Cloudflare et vérifier que les cibles sont vides. Ne réutiliser aucun identifiant de `carburant_users`, `carburant_subs`, `carburant-stats` ou `carburant-italie`. Le Worker de test local ne doit pas être publié.
+Avant toute nouvelle répétition, contrôler le nom et l'identifiant de chaque ressource dans Cloudflare et utiliser des cibles vides distinctes. Les six ressources de la première répétition contiennent désormais les fixtures. Ne réutiliser aucun identifiant de `carburant_users`, `carburant_subs`, `carburant-stats` ou `carburant-italie`. Le Worker de test local ne doit pas être publié.
 
 1. Utiliser uniquement des espaces KV et D1 isolés avec des données fictives pour la première recette Cloudflare. Bloquer les écritures concurrentes pendant la capture. Prélever un inventaire et comparer les nombres de comptes, sessions et alertes sans afficher leurs clés.
 2. Créer une clé aléatoire de 32 octets et la garder dans un coffre distinct de l'archive. `sealKvBackup` chiffre avec AES-256-GCM et conserve les valeurs, métadonnées et échéances. Retenir sept jours pour la recette, puis supprimer l'archive et la clé selon le calendrier approuvé. La limite cryptographique de lecture ne supprime pas le fichier.
@@ -53,7 +87,14 @@ Avant le test distant, contrôler le nom et l'identifiant de chaque ressource da
 
 ## Feu vert de lancement
 
-- Recette automatisée, dry-run, puis recette des prix en France, Espagne et Italie avec les stockages isolés. Recette des comptes, alertes, crédits, trajet, analyse, renouvellement et résiliation sur mobile et ordinateur.
-- Vérifier l'effacement sur les copies historiques et après restauration. Vérifier que les écritures depuis la bascule sont récupérables et que le retour en arrière a été répété.
-- Valider DKIM sur le message de suppression, les documents et contacts juridiques, puis les métriques et quotas. Valider séparément chaque activation commerciale et de notification.
-- Faire approuver la bascule et son heure. Garder les fonctionnalités de test isolées. Conserver une version de repli, les critères d'arrêt et un responsable identifié.
+- [x] Recette automatisée, dry-run, test de compte Gmail et vérification de restauration fictive sur Cloudflare.
+- [x] DKIM, SPF et DMARC validés sur Gmail pour la confirmation de suppression.
+- [ ] Poursuivre l'investigation Dynadot. Suivre les autres boîtes et les refus de livraison. Ce défaut de réception reste à documenter avant ouverture publique.
+- [ ] Finaliser le raccordement au proxy historique en préproduction. Construire une répétition intégrée de bascule avec comptes vérifiés et alertes attribuées. Vérifier les données de profil et l'identifiant Plus, puis l'effacement et la reprise des écritures après restauration. Prévoir l'inscription et la vérification par adresse réelle en environnement commercial seulement après validation.
+- [ ] Finaliser les protections et routes héritées (authentification des alertes, statistiques, administration, limites et données personnelles). Valider CSP, CORS, isolation et coût avec les trois versions du site. Refaire le parcours normal de connexion Gmail sans lien direct pour exclure une régression de navigation.
+- [ ] Exécuter le test Stripe en mode test de résiliation immédiate, vérifier les livraisons signées dans Workbench et tester le renouvellement avec une horloge Stripe. Vérifier l'absence de coupure pendant la finalisation, le retrait après expiration ou refus de paiement, et le portail.
+- [ ] Faire valider les mentions légales, la confidentialité, les conditions d'abonnement, l'entité responsable et la conformité par la personne adulte responsable de l'activité. Confirmer les durées de conservation et le traitement des données des prestataires.
+- [ ] Vérifier les conditions de distribution et de paiement de l'APK Google Play avant de proposer Plus dans l'application Android. [Règles de paiement Google Play](https://support.google.com/googleplay/android-developer/answer/9858738?hl=fr)
+- [ ] Attendre AdSense. Les récompenses réelles restent conditionnées à une régie compatible, à la vérification côté serveur et aux exigences de consentement. L'approbation publicitaire seule ne valide pas cette intégration.
+- [ ] Vérifier les métriques de quotas, définir les seuils et la procédure de dégradation. Refaire la recette finale sur mobile et ordinateur. Pour une ouverture par pays, valider les routes et règles propres à chaque pays.
+- [ ] Faire approuver séparément la bascule et son heure par le responsable. Garder les stockages de test isolés. Conserver une version de repli, les critères d'arrêt et les responsables identifiés. Le transfert réel, la publication et les éventuelles activations commerciales exigent une décision explicite ultérieure.
