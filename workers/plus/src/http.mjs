@@ -66,7 +66,7 @@ async function adminAuthorized(request, secret) {
 export async function handleRequest(request, ledger, adminToken, now = Date.now(), billingEnv = {}, clock = () => now, preview = false) {
   const {pathname} = new URL(request.url);
   if (request.method !== 'POST') return reply({error: 'method_not_allowed'}, 405);
-  if (['/issue', '/reward', '/erase', '/scheduled/alerts', '/scheduled/reserve', '/scheduled/remove'].includes(pathname) &&
+  if (['/issue', '/reward', '/erase', '/migration/alert', '/migration/alert/remove', '/scheduled/alerts', '/scheduled/reserve', '/scheduled/remove'].includes(pathname) &&
       !(await adminAuthorized(request, adminToken))) {
     return reply({error: 'admin_required'}, 403);
   }
@@ -87,6 +87,7 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
     if (typeof account !== 'string' || !account.trim() || account.length > 256) {
       return reply({error: 'account_required'}, 401);
     }
+    if (pathname !== '/erase' && ledger.isErased(account)) return reply({error: 'account_erased'}, 410);
     const simulation = preview && billingEnv.PLUS_REWARD_SIMULATION === '1' &&
       billingEnv.PLUS_BILLING_TEST === '1' && !/^sk_live_/.test(billingEnv.STRIPE_SECRET_KEY || '');
     if (pathname.startsWith('/simulation/') && !simulation) throw new LedgerError('not_found', 404);
@@ -94,6 +95,11 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
     if (limit) ledger.limit(account, limit[0], now, limit[1], limit[2]);
     const status = (at = now) => accountStatus(ledger, billingEnv, account, at, created, simulation);
     switch (pathname) {
+      case '/migration/alert':
+        return reply({imported: ledger.importLegacyAlert(account, data.id, data.settings)});
+      case '/migration/alert/remove':
+        ledger.removeLegacyAlert(account, data.id);
+        return reply({removed: true});
       case '/erase':
         ledger.erase(account);
         return reply({erased: true});

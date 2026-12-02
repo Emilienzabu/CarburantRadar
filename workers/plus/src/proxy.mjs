@@ -29,11 +29,21 @@ export async function forwardPlus(request, env, headers, authenticate, isAdmin, 
     payload = await request.json().catch(() => null);
     if (!payload || Array.isArray(payload) || typeof payload !== 'object') return fail('invalid_request', 400);
   } else {
-    const email = await authenticate(request, env);
-    const raw = email && await env.USERS.get('user:' + email.trim().toLowerCase());
-    if (!raw) return fail('account_required', 401);
-    const account = JSON.parse(raw);
-    const created = Number.isSafeInteger(account.cree) && account.cree > 0 ? account.cree : null;
+    const identity = await authenticate(request, env);
+    const email = typeof identity === 'string' ? identity : identity?.email;
+    if (typeof email !== 'string' || !email) return fail('account_required', 401);
+    // The integrated secure proxy provides a single authenticated identity,
+    // avoiding a second lookup that might see a re-created account.
+    let created;
+    if (typeof identity === 'object') {
+      if (!Number.isSafeInteger(identity.created) || identity.created <= 0) return fail('account_required', 401);
+      created = identity.created;
+    } else {
+      const raw = await env.USERS.get('user:' + email.trim().toLowerCase());
+      if (!raw) return fail('account_required', 401);
+      const account = JSON.parse(raw);
+      created = Number.isSafeInteger(account.cree) && account.cree > 0 ? account.cree : null;
+    }
     payload = {account: await accountIdentity(email, created), created};
     if (action === '/status') {
       const body = await request.json().catch(() => null);

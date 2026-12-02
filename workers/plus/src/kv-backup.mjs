@@ -49,21 +49,31 @@ export async function restoreKvBackup(archive, rawKey, target, deletionRegister,
   }
   const restored = {accounts: 0, subscriptions: 0};
   const pending = [];
+  const isErased = entry => entry.namespace === 'USERS' ? deletionRegister.hasAccount(entry.name.slice(5))
+    : deletionRegister.hasPushKey(entry.name);
   for (const entry of entries) {
     if (!names.includes(entry.namespace)) throw new Error('Unknown KV namespace');
     // Legacy sessions are deliberately invalidated on cutover and rollback.
     if (entry.namespace === 'USERS' && !entry.name.startsWith('user:')) continue;
     if (entry.expiration && entry.expiration <= Math.ceil(now / 1000) + 60) continue;
-    const erased = entry.namespace === 'USERS' ? await deletionRegister.hasAccount(entry.name.slice(5))
-      : await deletionRegister.hasPushKey(entry.name);
+    const erased = await isErased(entry);
     if (!erased) pending.push(entry);
   }
+  const written = [];
   for (const entry of pending) {
+    if (await isErased(entry)) continue;
     await target[entry.namespace].put(entry.name, decode(entry.value), {
       ...(entry.expiration && {expiration: entry.expiration}),
       ...(entry.metadata != null && {metadata: entry.metadata}),
     });
     restored[entry.namespace === 'USERS' ? 'accounts' : 'subscriptions']++;
+    written.push(entry);
+  }
+  // The copy remains isolated throughout. Replay any newly recorded erasures
+  // before reporting counts. Freeze or reconcile again at actual cutover.
+  for (const entry of written) if (await isErased(entry)) {
+    await target[entry.namespace].delete(entry.name);
+    restored[entry.namespace === 'USERS' ? 'accounts' : 'subscriptions']--;
   }
   return restored;
 }

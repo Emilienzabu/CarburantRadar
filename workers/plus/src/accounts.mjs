@@ -27,11 +27,12 @@ function equal(a, b) {
 // This handler is reachable only through a Worker binding. The caller supplies
 // the trusted client address and implements delivery and external erasure.
 export class Accounts {
-  constructor(storage, {deliver, notify, erase, now = Date.now}) {
+  constructor(storage, {deliver, notify, erase, isErased, now = Date.now}) {
     this.storage = storage;
     this.deliver = deliver;
     this.notify = notify;
     this.erase = erase;
+    this.isErased = isErased;
     this.now = now;
     this.sql = storage.sql;
     this.sql.exec(`
@@ -48,19 +49,28 @@ export class Accounts {
       CREATE INDEX IF NOT EXISTS session_expires ON session(expires);
       CREATE TABLE IF NOT EXISTS auth_limit (key TEXT PRIMARY KEY, expires INTEGER, count INTEGER);
       CREATE INDEX IF NOT EXISTS auth_limit_expires ON auth_limit(expires);
+      CREATE TABLE IF NOT EXISTS legacy_import (email TEXT PRIMARY KEY, fingerprint TEXT NOT NULL);
     `);
   }
 
   row(query, ...args) { return this.sql.exec(query, ...args).toArray()[0]; }
 
-  importVerifiedLegacyAccount(email, record) {
+  importVerifiedLegacyAccount(email, record, fingerprint = null) {
     const {created, data} = legacyProfile(record, email);
     // The operator must verify both historical account and mailbox ownership
     // before importing. No legacy password or session is copied.
-    const inserted = this.row(`INSERT INTO account (email, password, salt, created, data)
-      VALUES (?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING RETURNING created`,
-      email, null, null, created, data);
-    return Boolean(inserted);
+    return this.storage.transactionSync(() => {
+      if (fingerprint && this.row('SELECT 1 FROM legacy_import WHERE email = ? AND fingerprint = ?', email, fingerprint)) {
+        return Boolean(this.row('SELECT 1 FROM account WHERE email = ? AND created = ? AND deleting = 0', email, created));
+      }
+      // Also reject a signup already in progress, not just an active account.
+      if (this.row('SELECT 1 FROM signup WHERE email = ? AND expires > ?', email, this.now())) return false;
+      const inserted = this.row(`INSERT INTO account (email, password, salt, created, data)
+        VALUES (?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING RETURNING created`,
+        email, null, null, created, data);
+      if (inserted && fingerprint) this.sql.exec('INSERT INTO legacy_import VALUES (?, ?)', email, fingerprint);
+      return Boolean(inserted);
+    });
   }
 
   limit(key, now, max, window) {
@@ -108,16 +118,20 @@ export class Accounts {
     if (path === '/login') return this.login(email, data.password, now);
     if (path === '/recover') {
       const account = this.row('SELECT email, created FROM account WHERE email = ? AND deleting = 0', email);
-      if (account) await this.sendLink('reset', email, now);
+      if (account && !await this.isErased?.(email, account.created)) await this.sendLink('reset', email, now);
       return json({accepted: true}, 202);
     }
     if (path === '/user') return json(this.row('SELECT email, created AS cree FROM account WHERE email = ? AND deleting = 0', email) || null);
 
     if (typeof data.token !== 'string' || !/^[a-f0-9]{64}$/.test(data.token)) return json({error: 'authentication_required'}, 401);
     const hash = await digest(data.token);
-    const account = this.row(`SELECT a.* FROM account a JOIN session s ON s.email = a.email
-      WHERE s.hash = ? AND s.expires > ?`, hash, now);
-    if (!account || account.deleting) return json({error: 'authentication_required'}, 401);
+    const currentSession = () => this.row(`SELECT a.* FROM account a JOIN session s ON s.email = a.email
+      WHERE s.hash = ? AND s.expires > ?`, hash, this.now());
+    let account = currentSession();
+    if (!account || account.deleting || await this.isErased?.(account.email, account.created)) return json({error: 'authentication_required'}, 401);
+    const current = currentSession();
+    if (!current || current.deleting || current.created !== account.created) return json({error: 'authentication_required'}, 401);
+    account = current;
     switch (path) {
       case '/identity': return json({email: account.email, created: account.created});
       case '/account': return json({ok: true, email: account.email, data: JSON.parse(account.data)});
@@ -187,10 +201,10 @@ export class Accounts {
         this.sql.exec('UPDATE signup SET tries = tries + 1 WHERE email = ?', email);
         return false;
       }
-      this.sql.exec('INSERT OR IGNORE INTO account (email, password, salt, created, data) VALUES (?, ?, ?, ?, ?)',
+      const inserted = this.row('INSERT OR IGNORE INTO account (email, password, salt, created, data) VALUES (?, ?, ?, ?, ?) RETURNING email',
         email, storedPassword, salt, now, JSON.stringify(data));
       this.sql.exec('DELETE FROM signup WHERE email = ?', email);
-      return true;
+      return Boolean(inserted);
     });
     if (!verified) return json({error: 'verification_invalid'}, 400);
     await this.receipt(email, 'verified');
@@ -203,7 +217,7 @@ export class Accounts {
     }
     const account = this.row('SELECT * FROM account WHERE email = ? AND deleting = 0', email);
     const candidate = await passwordHash(password, account?.salt ?? '00000000000000000000000000000000');
-    if (!equal(candidate, account?.password ?? '0'.repeat(64)) || !account?.password) {
+    if (!equal(candidate, account?.password ?? '0'.repeat(64)) || !account?.password || await this.isErased?.(email, account.created)) {
       return json({error: 'invalid_credentials'}, 401);
     }
     const token = random(32);
@@ -242,7 +256,8 @@ export class Accounts {
     const hash = await digest(code);
     const find = () => this.row(`SELECT a.email, a.created FROM account_link l JOIN account a ON a.email = l.email
       WHERE l.kind = ? AND l.hash = ? AND l.expires > ? AND a.deleting = 0`, kind, hash, this.now());
-    if (!find()) return json({error: 'link_invalid'}, 400);
+    const before = find();
+    if (!before || await this.isErased?.(before.email, before.created)) return json({error: 'link_invalid'}, 400);
     const salt = kind === 'reset' ? random(16) : null;
     const updated = salt ? await passwordHash(password, salt) : null;
     const account = this.storage.transactionSync(() => {
@@ -269,7 +284,9 @@ export class Accounts {
   async deleteAccount(account) {
     try { await this.erase(account.email, account.created); }
     catch (error) {
-      this.sql.exec('UPDATE account SET deleting = 0 WHERE email = ? AND created = ?', account.email, account.created);
+      // A failed multi-store erasure can already have removed some data. Never
+      // reopen that account automatically; a trusted retry completes the purge.
+      if (error.status === 409) this.sql.exec('UPDATE account SET deleting = 0 WHERE email = ? AND created = ?', account.email, account.created);
       const code = error.code === 'stripe_checkout_open' ? 'checkout_open' :
         error.code === 'billing_in_progress' ? 'billing_in_progress' : 'subscription_open';
       return json({error: error.status === 409 ? code : 'erasure_pending'}, error.status === 409 ? 409 : 503);
@@ -280,9 +297,16 @@ export class Accounts {
       this.sql.exec('DELETE FROM signup WHERE email = ?', account.email);
       this.sql.exec('DELETE FROM account_link WHERE email = ?', account.email);
       this.sql.exec('DELETE FROM session WHERE email = ?', account.email);
+      this.sql.exec('DELETE FROM legacy_import WHERE email = ?', account.email);
       this.sql.exec('DELETE FROM account WHERE email = ?', account.email);
     });
     await this.receipt(account.email, 'deleted');
     return json({deleted: true, email: account.email});
+  }
+
+  async resumeDeletion(email, created) {
+    const account = this.row('SELECT email, created FROM account WHERE email = ? AND created = ? AND deleting = 1', email, created);
+    if (!account) return json({error: 'not_found'}, 404);
+    return this.deleteAccount(account);
   }
 }

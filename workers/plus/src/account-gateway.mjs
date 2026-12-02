@@ -3,7 +3,8 @@ import {accountIdentity} from './proxy.mjs';
 const publicRoutes = new Set(['/register', '/verify-email', '/login', '/logout', '/logout-all', '/account', '/account/delete',
   '/account/recover', '/account/reset', '/account/confirm-delete']);
 const origins = new Set(['https://carburantradar.fr', 'https://www.carburantradar.fr']);
-const headers = {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin'};
+const headers = {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin',
+  'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; base-uri 'none'; frame-ancestors 'none'"};
 
 export function accountGateway(request, env, allowedOrigin) {
   const url = new URL(request.url);

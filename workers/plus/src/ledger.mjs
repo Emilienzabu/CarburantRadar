@@ -46,6 +46,7 @@ export class PlusLedger {
         gift_until INTEGER,
         gift_lifetime INTEGER NOT NULL DEFAULT 0
       );
+      CREATE TABLE IF NOT EXISTS erased_member (account TEXT PRIMARY KEY NOT NULL);
       CREATE TABLE IF NOT EXISTS gift_code (
         hash TEXT PRIMARY KEY NOT NULL,
         months INTEGER,
@@ -157,6 +158,7 @@ export class PlusLedger {
   }
 
   member(account, now, created = null) {
+    if (this.isErased(account)) throw new LedgerError('account_erased', 410);
     const existing = this.row('SELECT * FROM member WHERE account = ?', account);
     if (existing) return existing;
     // L’ancienne colonne reste présente pour les bases déjà déployées.
@@ -195,6 +197,7 @@ export class PlusLedger {
       if (this.row("SELECT 1 FROM stripe_subscription WHERE account = ? AND status NOT IN ('canceled', 'incomplete_expired') LIMIT 1", account)) {
         throw new LedgerError('stripe_subscription_pending', 409);
       }
+      this.sql.exec('INSERT OR IGNORE INTO erased_member VALUES (?)', account);
       this.sql.exec('DELETE FROM stripe_billing_details WHERE id IN (SELECT id FROM stripe_subscription WHERE account = ?)', account);
       // Keep global event fingerprints so old confirmations cannot reward a new account.
       this.sql.exec("UPDATE ad_reward SET account = '' WHERE account = ?", account);
@@ -206,6 +209,10 @@ export class PlusLedger {
     });
   }
 
+  isErased(account) {
+    return Boolean(this.row('SELECT 1 FROM erased_member WHERE account = ?', account));
+  }
+
   debit(account, credits, reason, now) {
     const updated = this.row('UPDATE member SET credits = credits - ? WHERE account = ? AND credits >= ? RETURNING account',
       credits, account, credits);
@@ -214,6 +221,7 @@ export class PlusLedger {
   }
 
   limit(account, bucket, now, maximum, duration) {
+    if (this.isErased(account)) throw new LedgerError('account_erased', 410);
     const expires = (Math.floor(now / duration) + 1) * duration;
     const allowed = this.row(`INSERT INTO request_limit VALUES (?, ?, ?, 1)
       ON CONFLICT(account, bucket) DO UPDATE SET expires = excluded.expires,
@@ -302,6 +310,32 @@ export class PlusLedger {
       }
       this.sql.exec('INSERT INTO extra_alert(account, id, data, activated) VALUES (?, ?, ?, 1)',
         account, id, JSON.stringify(settings));
+    });
+  }
+
+  importLegacyAlert(account, id, value) {
+    operationId(id);
+    return this.transaction(() => {
+      if (this.isErased(account)) throw new LedgerError('account_erased', 410);
+      const existing = this.row('SELECT removed FROM extra_alert WHERE account = ? AND id = ?', account, id);
+      if (existing) return !existing.removed;
+      const settings = extraAlert(value, {preview: true, legacyThreshold: 8});
+      this.checkAlertSettings(account, id, settings, true);
+      // No credit use and no old push credentials. The verified owner can
+      // explicitly reactivate with a new subscription later.
+      this.sql.exec('INSERT INTO extra_alert(account, id, data, activated, paused) VALUES (?, ?, ?, 1, 1)',
+        account, id, JSON.stringify(settings));
+      return true;
+    });
+  }
+
+  removeLegacyAlert(account, id) {
+    operationId(id);
+    this.transaction(() => {
+      // An interrupted import cannot resurrect a previously removed alert.
+      this.sql.exec("INSERT OR IGNORE INTO extra_alert(account, id, data, removed, paused) VALUES (?, ?, '{}', 1, 1)",
+        account, id);
+      this.removeAlert(account, id);
     });
   }
 
@@ -404,6 +438,7 @@ export class PlusLedger {
   }
 
   refreshBilling(account, now, update) {
+    if (this.isErased(account)) return;
     const running = this.billingRefreshes.get(account);
     if (running) return running;
     const previous = this.row('SELECT checked FROM stripe_billing_check WHERE account = ?', account);
@@ -415,6 +450,7 @@ export class PlusLedger {
   }
 
   saveCustomer(account, customer) {
+    if (this.isErased(account)) throw new LedgerError('account_erased', 410);
     if (!/^cus_[a-zA-Z0-9]+$/.test(customer || '')) throw new LedgerError('billing_unavailable', 503);
     this.sql.exec('INSERT OR IGNORE INTO stripe_customer VALUES (?, ?)', account, customer);
     const saved = this.customer(account);
@@ -423,6 +459,7 @@ export class PlusLedger {
   }
 
   checkoutAttempt(account, plan, now) {
+    if (this.isErased(account)) throw new LedgerError('account_erased', 410);
     const current = this.row('SELECT * FROM stripe_checkout WHERE account = ?', account);
     if (current?.expires > now) {
       if (current.plan !== plan) throw new LedgerError('checkout_other_plan_pending', 409);
@@ -451,6 +488,7 @@ export class PlusLedger {
 
   saveStripeSubscription(id, account, {until, status, plan, periodEnd, cancelAtPeriodEnd, renewalPending}, event, now) {
     this.transaction(() => {
+      if (this.isErased(account)) return;
       if (event) {
         // Les écritures d’index font partie de rowsWritten dans Cloudflare.
         const applied = this.row(`INSERT INTO stripe_event (id, received, applied) VALUES (?, ?, 1)

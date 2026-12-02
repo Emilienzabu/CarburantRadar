@@ -45,6 +45,14 @@ jobs:
             --var "PREVIEW_LOGIN_PASSWORD:local-fixture-never-used-elsewhere" > /tmp/plus-worker.log 2>&1 &
           trap 'kill "$!" 2>/dev/null || true' EXIT
           node workers/plus/test/preprod-smoke.mjs || { cat /tmp/plus-worker.log; exit 1; }
+      - name: Recette intégrée du proxy de migration (ressources locales uniquement)
+        run: |
+          npx --yes wrangler@4 deploy --dry-run --config workers/plus/test/wrangler.proxy-runtime.jsonc
+          npx --yes wrangler@4 dev --local --config workers/plus/test/wrangler.proxy-runtime.jsonc --port 8793 \
+            --persist-to "${{ runner.temp }}/proxy-rehearsal" > /tmp/proxy-rehearsal.log 2>&1 &
+          trap 'kill "$!" 2>/dev/null || true' EXIT
+          curl --no-progress-meter --fail --retry 20 --retry-delay 1 --retry-connrefused -X POST http://localhost:8793/ > /tmp/proxy-rehearsal.json || { cat /tmp/proxy-rehearsal.log; exit 1; }
+          node --input-type=module -e "import assert from 'node:assert/strict'; import fs from 'node:fs'; assert.deepEqual(JSON.parse(fs.readFileSync('/tmp/proxy-rehearsal.json')), {isolated:true,partialQuarantined:true,accountMigrated:true,alertVerifiedPaused:true,erasedRestored:false,sessionsRevoked:true,d1Reconciled:true,creditsPreserved:true});"
       - name: Reproduire la régression Stripe sur SQLite Cloudflare
         run: |
           npx --yes wrangler@4 dev --local --config workers/plus/test/wrangler.storage.jsonc --port 8790 \

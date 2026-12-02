@@ -96,6 +96,8 @@ Avant une migration, tester une restauration en préproduction et consigner les 
 
 ### Répétition de la migration historique
 
+La recette intégrée du nouveau candidat, les précautions d'inventaire et de restauration ainsi que les décisions de raccordement sont détaillées dans [MIGRATION-REPETITION.md](MIGRATION-REPETITION.md). Le candidat n'a aucune configuration de déploiement réel. Les configurations de recette sont exclusivement locales.
+
 1. Récupérer le projet source exact de `carburant-proxy` et inventorier les liaisons et les schémas. La répétition utilise exclusivement des espaces de test distincts de `USERS`, `DB_STATS`, `SUBS` et Plus. Commencer avec des données fictives.
 2. Vérifier la maîtrise de l’ancien compte et de la boîte mail avant d’associer un profil historique à une adresse. Les inscriptions historiques n’attestaient pas la maîtrise de la boîte. Vérifier les collisions et mettre de côté les cas ambigus. Le module `Accounts.importVerifiedLegacyAccount` conserve la date de création et les préférences et refuse d’écraser un compte existant. Ouvrir la session via un nouveau mot de passe après récupération. Les anciens jetons et hachages ne sont pas importés.
 3. Répéter l’effacement avec `eraseLegacyAccount` sur des copies isolées. L’inventaire des sessions doit se faire hors du chemin de requête utilisateur, sur un instantané complet sans écritures concurrentes. Vérifier le rattachement des abonnements push avant de fournir leurs identifiants. Le format historique des abonnements ne porte pas l’adresse du compte. Les lignes de statistiques liées à l’adresse sont supprimées. Les activités anonymes sur un appareil partagé demandent une attribution vérifiée.

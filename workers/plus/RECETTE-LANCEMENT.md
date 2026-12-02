@@ -1,5 +1,9 @@
 # Recette avant lancement
 
+## Mise à jour — 3 décembre 2026
+
+La PR contient désormais un candidat de bascule intégré du proxy historique, un inventaire durable fermé par défaut, une revendication à deux preuves, le contrôle de propriété des alertes et un registre indépendant d'effacement. Les tests incluent une interruption volontaire, une reprise et un retour arrière sur des données fictives. Voir [MIGRATION-REPETITION.md](MIGRATION-REPETITION.md) pour le périmètre, les résultats, les quotas gratuits et les conditions de raccordement restantes. Aucun déploiement ni accès aux ressources distantes de migration n'est effectué dans cette intervention.
+
 ## État de la recette — 2 décembre 2026
 
 La PR #51 reste en brouillon. La préproduction est séparée des comptes et des données réels. Le lancement commercial, les publicités récompensées réelles et les nouvelles notifications réelles ne sont pas autorisés à ce stade.
