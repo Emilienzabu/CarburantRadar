@@ -8,6 +8,8 @@ La PR #51 reste en brouillon. Aucune ressource réelle, destination publique, cl
 
 `test/wrangler.proxy-runtime.jsonc` contient seulement des identifiants artificiels et des valeurs de test publiques. Il doit être utilisé avec **`wrangler dev --local` et un répertoire temporaire neuf**, jamais avec `deploy` sans `--dry-run`. Le test échoue avant l'ensemencement si les six KV ou trois D1 locaux ne sont pas vides. La CI teste aussi le candidat via Node/SQLite avec des fournisseurs de prix simulés, et l'ancien exercice de restauration.
 
+La recette locale a réussi sur Node 24 (38 tests). Les dry-runs des deux configurations ont réussi et le scénario intégré a également réussi dans le runtime Wrangler local de [GitHub Actions](https://github.com/Emilienzabu/CarburantRadar/actions/runs/46991128153), avec les vrais adaptateurs KV, D1 et objets durables émulés. Sous Windows, le serveur local démarrait mais la connexion au socket local était interdite ; la CI a permis de vérifier ce parcours sans autorisation Cloudflare ni accès distant.
+
 ## Séquence de migration à blanc
 
 1. Préparer une copie fictive du format historique `user:<email>` : champ `cree`, données `donnees`, profils. Séparer les liens, mots de passe, anciennes sessions et alertes. Toutes les écritures historiques doivent être gelées pendant l'inventaire et l'instantané.

@@ -15,6 +15,7 @@ function namespace(entries = []) {
       return {value: new TextEncoder().encode(value).buffer, metadata};
     },
     async put(name, value, options) { data.set(name, {value: new TextDecoder().decode(value), ...options}); },
+    async delete(name) { data.delete(name); },
   };
 }
 
@@ -38,6 +39,20 @@ test('la sauvegarde chiffrée conserve les métadonnées et écarte les données
   assert.deepEqual([...target.USERS.data], [['user:keep@example.invalid', profile]]);
   assert.deepEqual([...target.SUBS.data], [['sub_123_a', profile]]);
   await assert.rejects(restoreKvBackup(archive, key, target, registry, now), /empty targets/);
+});
+
+test('un effacement enregistré pendant une restauration isolée est rejoué avant sa validation', async () => {
+  const now = 1796000000000, key = crypto.getRandomValues(new Uint8Array(32));
+  const email = 'late@example.invalid';
+  const source = {USERS: namespace([['user:' + email, {value: '{}'}]]), SUBS: namespace()};
+  const archive = await sealKvBackup(source, key, now, 86400000);
+  const target = {USERS: namespace(), SUBS: namespace()};
+  let erased = false;
+  const put = target.USERS.put;
+  target.USERS.put = async (...args) => { await put(...args); erased = true; };
+  const registry = {hasAccount: async value => value === email && erased, hasPushKey: async () => false};
+  assert.deepEqual(await restoreKvBackup(archive, key, target, registry, now), {accounts: 0, subscriptions: 0});
+  assert.equal(target.USERS.data.size, 0);
 });
 
 test('la répétition conserve les trois routes de prix et isole les anciennes écritures', async () => {

@@ -2,8 +2,9 @@ import {DurableObject} from 'cloudflare:workers';
 import {Accounts} from './accounts.mjs';
 import {erasePlus} from './account-gateway.mjs';
 
-// Bind inside the real proxy only after legacy accounts and data sources
-// have a migration and erasure plan. No mail provider is selected here.
+// Generic account service. For the planned historical cutover, use the
+// additional reservation, proof and independent erasure guards in
+// proxy-candidate.mjs instead of binding this older helper directly.
 export class SecureAccounts extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -29,5 +30,10 @@ export class SecureAccounts extends DurableObject {
   // Internal RPC only. Never expose through the HTTP gateway.
   importVerifiedLegacyAccount(email, record) {
     return this.accounts.importVerifiedLegacyAccount(email, record);
+  }
+
+  async resumeDeletion(email, created) {
+    const response = await this.accounts.resumeDeletion(email, created);
+    return {status: response.status, ...await response.json()};
   }
 }

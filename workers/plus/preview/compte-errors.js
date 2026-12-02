@@ -11,7 +11,7 @@ globalThis.crAccountError = (code, status, fallback) => {
     subscription_open: 'Résilie ton abonnement de test et attends sa fin effective, puis demande un nouveau lien.',
     checkout_open: 'Une session de paiement de test est encore ouverte. Attends son expiration, puis demande un nouveau lien.',
     billing_in_progress: 'Une opération Stripe est en cours. Attends qu’elle se termine, puis demande un nouveau lien.',
-    erasure_pending: 'La suppression a été interrompue. Réessaie avec un nouveau lien.',
+    erasure_pending: 'La suppression a été interrompue. Ton compte reste protégé. Contacte le support pour terminer la suppression.',
     erasure_unavailable: 'La suppression est momentanément indisponible. Réessaie plus tard.',
     account_unavailable: 'Le compte est momentanément indisponible. Réessaie plus tard.',
   };

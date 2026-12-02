@@ -48,6 +48,12 @@ export class PreviewSecureAccounts extends DurableObject {
 
   fetch(request) { return this.accounts.fetch(request); }
 
+  // Private recovery only, never exposed as a public account route.
+  async resumeDeletion(email, created) {
+    const response = await this.accounts.resumeDeletion(email, created);
+    return {status: response.status, ...await response.json()};
+  }
+
   async rehearseMigration() {
     const key = 'migration-fixtures-ran';
     const storage = this.ctx.storage.kv;
