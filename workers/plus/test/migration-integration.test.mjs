@@ -278,6 +278,8 @@ test('le recours ne confirme pas l’existence du compte et exige une deuxième 
   const {reference} = await first.json();
   assert.equal(await h.registry().resolveReview(accountA, reference, {decision:'approved', proofClass:'mailbox', evidence, reviewer:actor}), false);
   assert.equal(await h.registry().resolveReview(accountA, reference, {decision:'rejected', reviewer:actor}), true);
+  const resubmitted=await h.registry().requestReview(accountA,'review');
+  assert.equal(await h.registry().resolveReview(accountA,resubmitted,{decision:'approved',proofClass:'verified_device_control',evidence,reviewer:actor}),false);
   const appeal = await (await h.call('/account/migration/review', {email:accountA, kind:'appeal', parent: reference})).json();
   assert.equal(await h.registry().resolveReview(accountA, appeal.reference, {decision:'approved', proofClass:'verified_device_control', evidence, reviewer:actor}), false);
   assert.equal(await h.registry().resolveReview(accountA, appeal.reference, {decision:'approved', proofClass:'verified_device_control', evidence, reviewer:other}), true);

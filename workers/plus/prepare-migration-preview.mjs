@@ -1,6 +1,7 @@
 import {copyFile, mkdir, readFile, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {Script} from 'node:vm';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const out=fileURLToPath(new URL('.migration-assets/',import.meta.url));
 const countries=['france','espagne','italie'];
@@ -18,8 +19,9 @@ for(const country of countries){
     .replace(/<link\b[^>]*rel=["']manifest["'][^>]*>/gi,'')
     .replace(/var PROXY='https:\/\/carburant-proxy\.[^']+';/,'var PROXY=location.origin;')
     .replace(/var SNAPSHOT_V2_URL=[^;]+;/,"var SNAPSHOT_V2_URL='';")
-    .replace(/^[ \t]*navigator\.serviceWorker\.register\([^\n]+$/gm,'')
+    .replace(/if\('serviceWorker' in navigator\)\{[\s\S]*?\n\}\s*(?=window\.addEventListener\('load',function\(\)\{)/,'')
     .replace(/^[ \t]*fetch\(PROXY\+'\/track'[^\n]+$/gm,'')
+    .replace(/function synchroniserVersServeur\(\)\{/,'function synchroniserVersServeur(){if(window.CR_MIGRATION_PREVIEW)return;')
     .replace(/fetch\(PROXY\+'\/account',\{headers:/g,"fetch(PROXY+'/account?country="+country+"',{headers:")
     .replace(/if\(d\.ok\)\{appliquerDonneesServeur\(d\.data\);rafraichirApresSync\(\);\}/g,'if(d.ok){window.crMigrationProfile(d);}')
     .replace(/else if\(d\.error==='Non authentifié'\|\|d\.error==='Compte introuvable'\)\{localStorage\.removeItem\(CR_TOKEN_KEY\);localStorage\.removeItem\(CR_EMAIL_KEY\);\}/g,
@@ -32,6 +34,11 @@ for(const country of countries){
   for(const key of profileKeys)html=html.replaceAll("'"+key+"'","'cr_migration_profile_"+country+"_"+key+"'").replaceAll('"'+key+'"','"cr_migration_profile_'+country+'_'+key+'"');
   if(!html.includes('var PROXY=location.origin;')||!html.includes('window.crMigrationProfile(d)')||
       /googlesyndication\.com|googletagmanager\.com|googletagservices\.com|securepubads\.g\.doubleclick\.net|gtag\(|serviceWorker\.register\(|carburant-proxy\./i.test(html))throw new Error('Unsafe preview asset: '+country);
+  // Catch a broken inline script before the browser ever receives this copy.
+  for(const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
+    if(/\bsrc=|\btype=/i.test(match[1]))continue;
+    new Script(match[2],{filename:country+'/inline-preview.js'});
+  }
   await writeFile(resolve(out,country,'index.html'),html);
   await copyFile(resolve(root,'workers/plus/preview/migration-account.html'),resolve(out,country,'compte.html'));
   await Promise.all(uiFiles.map(file=>copyFile(resolve(root,'workers/plus/preview',file),resolve(out,country,file))));

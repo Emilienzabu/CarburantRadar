@@ -24,6 +24,7 @@
     if(label!==undefined)n.textContent=label;return n;};
   const header=document.querySelector('header'), menu=header?.querySelector('.menu-btn');
   if(!header||!menu)return;
+  header.children[1]?.classList.add('cr-header-brand');
   const coin=make('button',{type:'button',id:'crHeaderCredits',class:'cr-header-credits','aria-label':words.credits});
   coin.append(make('span',{'data-icon':'coins','data-icon-taille':'17px'}),make('span',{id:'crHeaderCreditCount','aria-live':'polite'},'—'));
   header.insertBefore(coin,menu);

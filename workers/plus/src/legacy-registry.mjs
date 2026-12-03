@@ -8,7 +8,7 @@ const sha = async value => hex(await crypto.subtle.digest('SHA-256', encoder.enc
 const emailValid = email => typeof email === 'string' && email.length <= 254 && email === email.trim().toLowerCase() &&
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 const keyValid = key => typeof key === 'string' && /^sub_\d+_[a-z0-9]{1,80}$/i.test(key);
-const referenceValid = value => typeof value === 'string' && /^[a-f0-9-]{36}$/.test(value);
+const referenceValid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
 const secretValid = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const nowDefault = () => Date.now();
 
@@ -105,10 +105,16 @@ export class LegacyRegistry {
     if (!emailValid(email) || !['review', 'appeal'].includes(kind)) throw new Error('Invalid review request');
     const emailKey = await this.pseudonym('email', email);
     const id = crypto.randomUUID();
-    const related = kind === 'appeal' && referenceValid(parent) ?
-      this.row("SELECT id FROM owner_review WHERE id = ? AND email_key = ? AND state = 'rejected'", parent, emailKey) : null;
     const now = this.now();
     this.sql.exec('DELETE FROM owner_review WHERE expires <= ?', now);
+    let related = kind === 'appeal' && referenceValid(parent) ?
+      this.row("SELECT id FROM owner_review WHERE id = ? AND email_key = ? AND state = 'rejected'", parent, emailKey) : null;
+    if (kind === 'review') {
+      // Resubmitting the ordinary form cannot sidestep independent review
+      // after a refusal. The HTTP response remains equally generic.
+      related = this.row("SELECT id FROM owner_review WHERE email_key = ? AND state='rejected' ORDER BY expires DESC, rowid DESC LIMIT 1", emailKey);
+      if (related) kind = 'appeal';
+    }
     this.sql.exec('INSERT INTO owner_review(id,email_key,state,kind,parent,expires) VALUES (?, ?, ?, ?, ?, ?)',
       id, emailKey, 'pending', kind, related?.id ?? null, now + 30 * 86400000);
     return id;
