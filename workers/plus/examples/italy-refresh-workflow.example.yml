@@ -1,0 +1,27 @@
+# EXAMPLE ONLY — not installed in .github/workflows and therefore not active.
+# Copy only after explicit approval and a qualified isolated D1 rehearsal.
+name: Actualiser les prix italiens
+on:
+  schedule:
+    - cron: '15 9 * * *'
+  workflow_dispatch:
+concurrency:
+  group: italian-price-daily
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  refresh:
+    if: vars.CR_ITALY_REFRESH_APPROVED == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node workers/plus/italy-daily-runner.mjs --approved-daily
+        env:
+          CR_ITALY_REFRESH_APPROVED: ${{ vars.CR_ITALY_REFRESH_APPROVED }}
+          ITALY_REFRESH_ORIGIN: ${{ vars.ITALY_REFRESH_ORIGIN }}
+          ITALY_REFRESH_SECRET: ${{ secrets.ITALY_REFRESH_SECRET }}

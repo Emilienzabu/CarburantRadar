@@ -291,7 +291,8 @@ export class PlusLedger {
     if (checkLimit && current.length >= EXTRA_ALERT_LIMIT) throw new LedgerError('extra_alert_limit', 409);
     if (current.some(row => {
       const other = JSON.parse(row.data);
-      return ['lat', 'lon', 'carburant', 'rayon', 'seuil'].every(key => other[key] === settings[key]);
+      return (other.country || 'france') === (settings.country || 'france') &&
+        ['lat', 'lon', 'carburant', 'rayon', 'seuil'].every(key => other[key] === settings[key]);
     })) throw new LedgerError('extra_alert_duplicate', 409);
   }
 
@@ -343,6 +344,7 @@ export class PlusLedger {
     operationId(id);
     return this.transaction(() => {
       const previous = JSON.parse(this.findAlert(account, id).data);
+      if ((value?.country || 'france') !== (previous.country || 'france')) throw new LedgerError('extra_alert_invalid');
       const settings = extraAlert({...value, sub: value?.sub ?? previous.sub},
         {preview: preview || !previous.sub && !value?.sub, legacyThreshold: previous.seuil});
       if (preview && previous.sub) settings.sub = previous.sub;

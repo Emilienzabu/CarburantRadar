@@ -75,7 +75,7 @@ const oldRecord = email => JSON.stringify({email, cree: created, donnees: profil
 const push = JSON.stringify({sub: {endpoint: 'https://fcm.googleapis.com/fcm/send/fixture', keys: {p256dh: 'a'.repeat(87), auth: 'b'.repeat(22)}},
   lat: 48.8, lon: 2.35, carburant: 'E10', rayon: 5, seuil: 3});
 
-function harness() {
+function harness(scopedProfiles = false) {
   const legacyUsers = kv([[one(accountA), oldRecord(accountA)], [one(accountB), oldRecord(accountB)],
     [one(ambiguous), oldRecord(ambiguous)], [oldSession, accountB],
     ...Array.from({length: 12}, (_, i) => ['session:' + String(i).padStart(43, '0'), accountB])]);
@@ -87,7 +87,7 @@ function harness() {
   const ledger = new PlusLedger(creditStorage.sql, creditStorage.transactionSync);
   let registry = new LegacyRegistry(controlStorage, {users: legacyUsers, subscriptions: legacySubs, stats: d1(stats.db), secret: 'c'.repeat(64)});
   const mails = new Map();
-  const settings = {deliver: async (email, code, kind) => mails.set(email + ':' + kind, code),
+  const settings = {scopedProfiles, deliver: async (email, code, kind) => mails.set(email + ':' + kind, code),
     isErased: async (email, date) => registry.hasAccountIdentity(await accountIdentity(email, date)),
     erase: async (email, date) => {
       ledger.erase(await accountIdentity(email, date));
@@ -105,6 +105,7 @@ function harness() {
     MIGRATION_REGISTRY: binding(() => ({
       hasAccount: email => registry.hasAccount(email), hasAccountIdentity: id => registry.hasAccountIdentity(id),
       signupAllowed: email => registry.signupAllowed(email),
+      requestReview: (...args) => registry.requestReview(...args),
       limit: (...args) => registry.limit(...args), dailyUid: (...args) => registry.dailyUid(...args),
       claim: (email, token) => registry.claim(email, token, (...args) => accounts.importVerifiedLegacyAccount(...args)),
       managePush: (...args) => registry.managePush(...args),
@@ -124,6 +125,12 @@ function harness() {
   return {env, call, mails, ledger, accounts, storage, registry: () => registry, restartRegistry, legacyUsers, legacySubs, stats};
 }
 const one = email => 'user:' + email;
+async function issue(h, email) {
+  const evidence = crypto.randomUUID(), reviewer = crypto.randomUUID();
+  const reviewId = await h.registry().requestReview(email);
+  assert.equal(await h.registry().resolveReview(email, reviewId, {decision: 'approved', proofClass: 'documented_prior_control', evidence, reviewer}), true);
+  return h.registry().issueClaim(email, {method: 'independent_review', evidence, reviewId});
+}
 async function inventory(h) {
   assert.equal(await h.registry().signupAllowed('new@example.invalid'), false);
   assert.equal(await h.registry().inventoryStep(), true);
@@ -131,7 +138,7 @@ async function inventory(h) {
   assert.equal(await h.registry().signupAllowed(accountA), false);
 }
 async function activate(h, email, ip) {
-  const token = await h.registry().issueClaim(email, reviewed);
+  const token = await issue(h, email);
   assert.equal((await h.call('/account/migration/claim', {email, claim: token}, {ip})).status, 202);
   assert.equal((await h.call('/account/migration/claim', {email, claim: token}, {ip})).status, 400);
   assert.equal((await h.call('/login', {email, password: 'legacy-password-hash'}, {ip})).status, 401);
@@ -152,7 +159,7 @@ test('bascule complète: preuve indépendante + boîte, conservation des profils
   assert.equal((await h.call('/account', undefined, {token: oldSession.slice(8)})).status, 401);
   await assert.rejects(h.registry().issueClaim(accountA, {method: 'email_only', evidence: crypto.randomUUID()}));
   assert.equal((await h.call('/account/migration/claim', {email: accountA, claim: 'f'.repeat(64)})).status, 400);
-  const wrong = await h.registry().issueClaim(accountA, reviewed);
+  const wrong = await issue(h, accountA);
   assert.equal((await h.call('/account/migration/claim', {email: accountB, claim: wrong})).status, 400);
   const identityA = await accountIdentity(accountA, created);
   h.ledger.claim(identityA, Date.now(), created); // old identity already has 6 credits
@@ -204,21 +211,79 @@ test('bascule complète: preuve indépendante + boîte, conservation des profils
   assert.equal((await h.call('/account/migration/claim', {email: accountA, claim: 'a'.repeat(64)}, {origin: 'https://attacker.example.invalid'})).status, 403);
 });
 
+test('un compte et son solde sont partagés entre FR ES IT sans écraser les profils ou les alertes des autres pays', async()=>{
+  const h=harness(true);await inventory(h);
+  const token=await activate(h,accountA,'198.51.100.41');
+  const get=async country=>(await (await h.call('/account?country='+country,undefined,{token})).json()).data;
+  assert.deepEqual(await get('france'),profile);
+  assert.deepEqual((await get('espagne')).favs,{});
+  const es={favs:{'42':true},names:{'42':'Espagne'},reps:[],prefs:{fu:'GasoleoA',ra:10}};
+  const it={favs:{'42':true},names:{'42':'Italie'},reps:[],prefs:{fu:'benzina',ra:5}};
+  for(const [country,data] of [['espagne',es],['italie',it]]) {
+    assert.equal((await h.call('/account',{country,data},{token})).status,200);
+    assert.deepEqual(await get(country),data);
+  }
+  assert.deepEqual(await get('france'),profile);
+  assert.equal((await h.call('/account',{data:{}},{token})).status,400);
+  const account=await accountIdentity(accountA,created);
+  for(const [country,carburant,lat,lon] of [['france','E10',48.8,2.3],['espagne','GasoleoA',40.4,-3.7],['italie','benzina',41.9,12.5]]){
+    const id=crypto.randomUUID(),settings={name:country,country,carburant,lat,lon,rayon:5,seuil:3};
+    h.ledger.addAlert(account,id,settings,Date.now(),created,true,true);
+    h.ledger.addAlert(account,id,settings,Date.now(),created,true,true);
+    assert.throws(()=>h.ledger.editAlert(account,id,{...settings,country:'other'},true));
+  }
+  assert.equal((await (await h.call('/plus/status',{}, {token})).json()).credits,2);
+  assert.equal(h.ledger.alerts(account,Date.now(),created,true).length,3);
+  assert.throws(()=>h.ledger.addAlert(account,crypto.randomUUID(),{name:'invalid',country:'italie',carburant:'Gazole',lat:41.9,lon:12.5,rayon:5,seuil:3},Date.now(),created,true,true));
+  assert.equal(h.ledger.status(account,Date.now(),created).credits,2);
+});
+
+test('un profil historique sans pays demeure intact jusqu’au choix explicite de son propriétaire',async()=>{
+  const h=harness(true);await inventory(h);
+  const legacy={favs:{'99':true},names:{'99':'Original'},reps:[],prefs:{}};
+  await h.legacyUsers.put(one(accountA),JSON.stringify({email:accountA,cree:created,donnees:legacy}));
+  const token=await activate(h,accountA,'198.51.100.42');
+  const first=await (await h.call('/account?country=italie',undefined,{token})).json();
+  assert.equal(first.historicalPending,true);assert.deepEqual(first.data.favs,{});
+  assert.equal((await h.call('/account/adopt-profile',{country:'italie'})).status,401);
+  const adopted=await (await h.call('/account/adopt-profile',{country:'italie'},{token})).json();
+  assert.deepEqual(adopted.data,legacy);
+  assert.equal((await h.call('/account/adopt-profile',{country:'france'},{token})).status,409);
+  assert.deepEqual(JSON.parse(h.storage.db.prepare('SELECT data FROM account WHERE email=?').get(accountA).data).favs,legacy.favs);
+});
+
 test('un enregistrement modifié, une revendication concurrente ou une collision ne remplace jamais un profil', async () => {
   const h = harness();
   await inventory(h);
-  const token = await h.registry().issueClaim(accountA, reviewed);
+  const token = await issue(h, accountA);
   await h.legacyUsers.put(one(accountA), JSON.stringify({email: accountA, cree: created, donnees: {changed: true}}));
   assert.equal((await h.call('/account/migration/claim', {email: accountA, claim: token})).status, 400);
   assert.equal(h.storage.db.prepare('SELECT COUNT(*) AS n FROM account').get().n, 0);
-  const approved = await h.registry().issueClaim(accountA, reviewed);
+  const approved = await issue(h, accountA);
   const responses = await Promise.all([1, 2].map(() => h.call('/account/migration/claim', {email: accountA, claim: approved})));
   assert.deepEqual(responses.map(r => r.status).sort(), [202, 400]);
   assert.equal(h.storage.db.prepare('SELECT COUNT(*) AS n FROM account').get().n, 1);
   await h.legacyUsers.put(one(accountA), oldRecord(accountA));
-  const second = await h.registry().issueClaim(accountA, reviewed);
+  const second = await issue(h, accountA);
   assert.equal((await h.call('/account/migration/claim', {email: accountA, claim: second}, {ip: '198.51.100.22'})).status, 400);
   assert.deepEqual(JSON.parse(h.storage.db.prepare('SELECT data FROM account WHERE email=?').get(accountA).data), {changed: true});
+});
+
+test('le recours ne confirme pas l’existence du compte et exige une deuxième revue indépendante', async () => {
+  const h = harness(); await inventory(h);
+  const actor = crypto.randomUUID(), other = crypto.randomUUID(), evidence = crypto.randomUUID();
+  const first = await h.call('/account/migration/review', {email: accountA, kind: 'review'});
+  const unknown = await h.call('/account/migration/review', {email: 'none@example.invalid', kind: 'review'});
+  assert.equal(first.status, 202); assert.equal(unknown.status, 202);
+  const {reference} = await first.json();
+  assert.equal(await h.registry().resolveReview(accountA, reference, {decision:'approved', proofClass:'mailbox', evidence, reviewer:actor}), false);
+  assert.equal(await h.registry().resolveReview(accountA, reference, {decision:'rejected', reviewer:actor}), true);
+  const appeal = await (await h.call('/account/migration/review', {email:accountA, kind:'appeal', parent: reference})).json();
+  assert.equal(await h.registry().resolveReview(accountA, appeal.reference, {decision:'approved', proofClass:'verified_device_control', evidence, reviewer:actor}), false);
+  assert.equal(await h.registry().resolveReview(accountA, appeal.reference, {decision:'approved', proofClass:'verified_device_control', evidence, reviewer:other}), true);
+  const proof = {method:'independent_review', evidence, reviewId:appeal.reference};
+  assert.match(await h.registry().issueClaim(accountA, proof), /^[a-f0-9]{64}$/);
+  await assert.rejects(h.registry().issueClaim(accountA, proof));
 });
 
 test('échec partiel, reprise de l’effacement, restauration isolée et retour arrière sans anciens droits ni sessions', async () => {

@@ -1,5 +1,7 @@
 # Recette de bascule du proxy historique — 3 décembre 2026
 
+**Suite de la recette :** voir [MIGRATION-RECETTE2.md](MIGRATION-RECETTE2.md) pour l'interface multilingue, les recours, les comptes/crédits/alertes par pays, le nouvel import italien et la préparation distante. Les décisions encore ouvertes décrites dans ce document de phase 1 sont précisées dans la phase 2.
+
 ## Périmètre et preuves
 
 La PR #51 reste en brouillon. Aucune ressource réelle, destination publique, clé secrète réelle, donnée utilisateur, inscription publique, DNS, notification, publicité ou paiement réel ne fait partie de cette recette. Les quatre KV et les deux D1 créés précédemment **contiennent des données fictives** : ils ne sont ni considérés comme vides ni utilisés ici.

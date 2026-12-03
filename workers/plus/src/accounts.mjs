@@ -1,4 +1,5 @@
 import {legacyProfile} from './legacy-accounts.mjs';
+import {countryValid, countryProfile, mergeCountryProfile, historicalPending, adoptHistoricalProfile} from './country-profile.mjs';
 
 const day = 86400000;
 const minute = 60000;
@@ -27,12 +28,13 @@ function equal(a, b) {
 // This handler is reachable only through a Worker binding. The caller supplies
 // the trusted client address and implements delivery and external erasure.
 export class Accounts {
-  constructor(storage, {deliver, notify, erase, isErased, now = Date.now}) {
+  constructor(storage, {deliver, notify, erase, isErased, scopedProfiles = false, now = Date.now}) {
     this.storage = storage;
     this.deliver = deliver;
     this.notify = notify;
     this.erase = erase;
     this.isErased = isErased;
+    this.scopedProfiles = scopedProfiles;
     this.now = now;
     this.sql = storage.sql;
     this.sql.exec(`
@@ -115,7 +117,7 @@ export class Accounts {
     }
     if (path === '/register') return this.register(email, data, now);
     if (path === '/verify') return this.verify(email, data, now);
-    if (path === '/login') return this.login(email, data.password, now);
+    if (path === '/login') return this.login(email, data.password, now, data.country);
     if (path === '/recover') {
       const account = this.row('SELECT email, created FROM account WHERE email = ? AND deleting = 0', email);
       if (account && !await this.isErased?.(email, account.created)) await this.sendLink('reset', email, now);
@@ -134,11 +136,29 @@ export class Accounts {
     account = current;
     switch (path) {
       case '/identity': return json({email: account.email, created: account.created});
-      case '/account': return json({ok: true, email: account.email, data: JSON.parse(account.data)});
+      case '/account': {
+        const profile = JSON.parse(account.data);
+        return json({ok: true, email: account.email, data: countryProfile(profile, data.country),
+          ...(countryValid(data.country) && {historicalPending: !!historicalPending(profile)})});
+      }
       case '/save':
         if (!validData(data.data)) return json({error: 'invalid_data'}, 400);
-        this.sql.exec('UPDATE account SET data = ? WHERE email = ? AND deleting = 0', JSON.stringify(data.data), account.email);
+        if (this.scopedProfiles || data.country !== undefined) {
+          if (!countryValid(data.country)) return json({error: 'invalid_data'}, 400);
+          const profile = mergeCountryProfile(JSON.parse(account.data), data.country, data.data);
+          const saved = JSON.stringify(profile);
+          if (saved.length > 64000) return json({error: 'invalid_data'}, 400);
+          this.sql.exec('UPDATE account SET data = ? WHERE email = ? AND deleting = 0', saved, account.email);
+        } else {
+          this.sql.exec('UPDATE account SET data = ? WHERE email = ? AND deleting = 0', JSON.stringify(data.data), account.email);
+        }
         return json({ok: true});
+      case '/adopt-profile': {
+        const adopted = adoptHistoricalProfile(JSON.parse(account.data), data.country);
+        if (!adopted) return json({error: 'historical_profile_unavailable'}, 409);
+        this.sql.exec('UPDATE account SET data = ? WHERE email = ? AND deleting = 0', JSON.stringify(adopted), account.email);
+        return json({ok: true, data: countryProfile(adopted, data.country)});
+      }
       case '/logout':
         this.sql.exec('DELETE FROM session WHERE hash = ?', hash);
         return json({ok: true});
@@ -187,7 +207,7 @@ export class Accounts {
     catch { /* The operation committed already, even when the receipt fails. */ }
   }
 
-  async verify(email, {code, password, data}, now) {
+  async verify(email, {code, password, data, country}, now) {
     if (typeof code !== 'string' || !/^[a-f0-9]{48}$/.test(code) || !validPassword(password) || !validData(data)) {
       return json({error: 'verification_invalid'}, 400);
     }
@@ -201,8 +221,10 @@ export class Accounts {
         this.sql.exec('UPDATE signup SET tries = tries + 1 WHERE email = ?', email);
         return false;
       }
+      if (this.scopedProfiles && !countryValid(country)) return false;
+      const profile = countryValid(country) ? mergeCountryProfile({}, country, data) : data;
       const inserted = this.row('INSERT OR IGNORE INTO account (email, password, salt, created, data) VALUES (?, ?, ?, ?, ?) RETURNING email',
-        email, storedPassword, salt, now, JSON.stringify(data));
+        email, storedPassword, salt, now, JSON.stringify(profile));
       this.sql.exec('DELETE FROM signup WHERE email = ?', email);
       return Boolean(inserted);
     });
@@ -211,7 +233,7 @@ export class Accounts {
     return json({verified: true});
   }
 
-  async login(email, password, now) {
+  async login(email, password, now, country) {
     if (!validPassword(password)) {
       return json({error: 'invalid_credentials'}, 401);
     }
@@ -231,7 +253,9 @@ export class Accounts {
       this.sql.exec('INSERT INTO session VALUES (?, ?, ?)', hash, email, now + 14 * day);
       return true;
     });
-    return issued ? json({ok: true, token, data: JSON.parse(account.data)}) : json({error: 'invalid_credentials'}, 401);
+    const profile = issued ? JSON.parse(account.data) : null;
+    return issued ? json({ok: true, token, data: countryProfile(profile, country),
+      ...(countryValid(country) && {historicalPending: !!historicalPending(profile)})}) : json({error: 'invalid_credentials'}, 401);
   }
 
   async requestDeletion(account, password, now) {

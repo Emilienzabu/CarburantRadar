@@ -946,12 +946,13 @@
 
     function renderAlerts(state) {
       alertCost.hidden = !!alertEditing || state.plus.active;
-      const key = JSON.stringify([getToken(), state.alerts]);
+      const localAlerts = state.alerts.filter(item => (item.country || 'france') === 'france');
+      const key = JSON.stringify([getToken(), localAlerts]);
       if (key === alertListKey) return;
       alertListKey = key;
-      alertSaved.hidden = !state.alerts.length;
+      alertSaved.hidden = !localAlerts.length;
       alertList.replaceChildren();
-      for (const item of state.alerts) {
+      for (const item of localAlerts) {
         const card = document.createElement('li');
         card.className = 'cr-money-panel cr-alert-card';
         card.dataset.alertId = item.id;

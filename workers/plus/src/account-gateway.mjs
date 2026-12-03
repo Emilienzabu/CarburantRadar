@@ -1,7 +1,7 @@
 import {accountIdentity} from './proxy.mjs';
 
 const publicRoutes = new Set(['/register', '/verify-email', '/login', '/logout', '/logout-all', '/account', '/account/delete',
-  '/account/recover', '/account/reset', '/account/confirm-delete']);
+  '/account/recover', '/account/reset', '/account/confirm-delete', '/account/adopt-profile']);
 const origins = new Set(['https://carburantradar.fr', 'https://www.carburantradar.fr']);
 const headers = {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin',
   'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; base-uri 'none'; frame-ancestors 'none'"};
@@ -28,7 +28,7 @@ async function serveAccount(request, env, url, allowedOrigin) {
   const token = request.headers.get('Authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
   let data = {};
   let path = url.pathname;
-  if (request.method === 'GET' && path === '/account') data = {token};
+  if (request.method === 'GET' && path === '/account') data = {token, country: url.searchParams.get('country') ?? undefined};
   else if (request.method === 'POST') {
     if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/json') return fail('invalid_request', 415);
     const reader = request.body?.getReader();
@@ -56,7 +56,7 @@ async function serveAccount(request, env, url, allowedOrigin) {
   } else return fail('method_not_allowed', 405);
   if (path === '/verify-email') path = '/verify';
   if (path === '/account/delete') path = '/delete';
-  if (['/account/recover', '/account/reset', '/account/confirm-delete'].includes(path)) path = path.slice('/account'.length);
+  if (['/account/recover', '/account/reset', '/account/confirm-delete', '/account/adopt-profile'].includes(path)) path = path.slice('/account'.length);
   const result = await accountRequest(env, path, data);
   return new Response(result.body, {status: result.status, headers: responseHeadersWithJson(responseHeaders)});
 }

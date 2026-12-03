@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
+  <title>CarburantRadar · Compte</title>
+  <link rel="stylesheet" href="./compte-preprod.css">
+  <script src="./migration-locales.js" defer></script><script src="./migration-account.js" defer></script>
+</head>
+<body>
+  <main>
+    <a class="brand" id="home-link"><img src="/icons/icon-96.png" alt="" width="36" height="36">CarburantRadar</a>
+    <h1 id="title"></h1><p id="intro"></p>
+    <form id="form" hidden>
+      <label id="email-field" hidden><span data-word="email"></span><input id="email" type="email" maxlength="254" autocomplete="email"></label>
+      <label id="password-field" hidden><span data-word="password"></span><input id="password" type="password" minlength="8" maxlength="128" autocomplete="new-password"></label>
+      <label id="claim-field" hidden><span data-word="code"></span><input id="claim" type="password" minlength="64" maxlength="64" pattern="[0-9a-fA-F]{64}" autocapitalize="none" spellcheck="false" autocomplete="off"></label>
+      <label id="parent-field" hidden><span data-word="reference"></span><input id="parent" type="text" maxlength="36" autocomplete="off" spellcheck="false"></label>
+      <button id="submit" type="submit"></button>
+    </form>
+    <p id="status" role="status" aria-live="polite"></p>
+    <p id="case" hidden><strong data-word="reference"></strong> <code id="case-id"></code></p>
+    <a class="action" id="login-link" hidden data-word="login"></a>
+    <p><a id="review-link" data-word="reviewLink"></a></p>
+    <p><a id="appeal-link" data-word="appealLink"></a></p>
+    <a id="back-link" data-word="back"></a>
+  </main>
+</body>
+</html>

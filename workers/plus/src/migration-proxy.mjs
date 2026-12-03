@@ -6,7 +6,7 @@ import {handleEspagne, handleItalie} from './legacy-prices.mjs';
 const encoder = new TextEncoder();
 const oldAccountRoutes = new Set(['/register', '/verify-email']);
 const oldAlertRoutes = new Set(['/subscribe', '/unsubscribe', '/update-names']);
-const sensitive = new Set(['/track', '/admin/stats', '/admin/day-users', '/admin/users', '/account/migration/claim', ...oldAlertRoutes]);
+const sensitive = new Set(['/track', '/admin/stats', '/admin/day-users', '/admin/users', '/account/migration/claim', '/account/migration/review', ...oldAlertRoutes]);
 const countryNames = new Set(['france', 'espagne', 'italie']);
 const publicPricePaths = new Set(['/', '/es', '/it']);
 const frenchCache = new Map();
@@ -117,6 +117,17 @@ export async function migrationProxyFetch(request, env, ctx) {
         return pathname === '/register' ? reply({verificationRequired: true}, 202) : reply({error: 'verification_invalid'}, 400);
       }
       return await accountGateway(request, env, env.PROXY_ALLOWED_ORIGIN);
+    }
+    if (pathname === '/account/migration/review') {
+      if (request.method !== 'POST') return reply({error: 'method_not_allowed'}, 405);
+      if (!network || !await registry(env).limit('review-network', ip, 6, 3600000)) return reply({error: 'rate_limited'}, 429);
+      const body = await boundedJson(request, 2000);
+      const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+      if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+          !['review', 'appeal'].includes(body?.kind) ||
+          !await registry(env).limit('review-address', email, 3, 86400000)) return reply({error: 'invalid_request'}, 400);
+      const reference = await registry(env).requestReview(email, body.kind, body.parent);
+      return reply({accepted: true, reference}, 202);
     }
     if (pathname === '/account/migration/claim') {
       if (request.method !== 'POST') return reply({error: 'method_not_allowed'}, 405);

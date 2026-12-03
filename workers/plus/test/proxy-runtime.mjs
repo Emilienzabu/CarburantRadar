@@ -4,6 +4,8 @@ import {migrationProxyFetch} from '../src/migration-proxy.mjs';
 import {PlusState} from '../src/index.mjs';
 import {legacyFingerprint} from '../src/legacy-registry.mjs';
 import {sealKvBackup, restoreKvBackup} from '../src/kv-backup.mjs';
+import {ItalyRefresh} from '../src/italy-refresh-state.mjs';
+import {ItalyImport, runDailyItalyImport, italyManifest, italyReadSnapshot} from '../src/italy-import.mjs';
 
 export {PlusState};
 const localEnv = env => ({...env, PLUS: {fetch: (url, options) =>
@@ -24,6 +26,9 @@ export class FixtureMail extends DurableObject {
   }
   code(email, kind) { return this.ctx.storage.get(email + ':' + kind); }
 }
+export class FixtureItalyRefresh extends ItalyRefresh {
+  constructor(ctx,env){super(ctx,env);this.importer=new ItalyImport(env.DB_ITALIE,{minCount:1});}
+}
 
 const check = (truth, step) => { if (!truth) throw new Error('Fixture failed: ' + step); };
 const kept = 'keep@example.invalid', erased = 'erase@example.invalid';
@@ -34,10 +39,9 @@ const push = JSON.stringify({lat: 48.85, lon: 2.35, carburant: 'E10', rayon: 5, 
   sub: {endpoint: 'https://fcm.googleapis.com/fcm/send/fixture', keys: {p256dh: 'a'.repeat(87), auth: 'b'.repeat(22)}}});
 const password = 'fixture-password-unique';
 
-async function exercise(env, ctx) {
+export async function exercise(env, ctx) {
   const now = Date.now();
   const created = now - 86400000;
-  const review = {method: 'independent_review', evidence: crypto.randomUUID()};
   for (const kv of [env.LEGACY_USERS, env.LEGACY_SUBS, env.RESTORE_USERS, env.RESTORE_SUBS, env.PARTIAL_USERS, env.PARTIAL_SUBS]) {
     const page = await kv.list({limit: 1});
     check(!page.keys.length && page.list_complete, 'fresh isolation');
@@ -79,7 +83,10 @@ async function exercise(env, ctx) {
     ...(body !== undefined && {body: JSON.stringify(body)}),
   }), localEnv(env), ctx);
   const activate = async email => {
-    const token = await register.issueClaim(email, review);
+    const reviewId = await register.requestReview(email, 'review');
+    const evidence = crypto.randomUUID();
+    check(await register.resolveReview(email, reviewId, {decision:'approved', proofClass:'documented_prior_control', evidence, reviewer:crypto.randomUUID()}), 'independent review');
+    const token = await register.issueClaim(email, {method:'independent_review', evidence, reviewId});
     check((await call('/account/migration/claim', {email, claim: token})).status === 202, 'claim');
     check((await call('/account/migration/claim', {email, claim: token})).status === 400, 'one use');
     const code = await mail.code(email, 'reset');
@@ -120,8 +127,24 @@ async function exercise(env, ctx) {
   check((await env.RESTORE_STATS.prepare('SELECT COUNT(*) AS n FROM usage_days').first()).n === 0, 'D1 erase replay');
   check((await call('/account', undefined, tokenB)).status === 401, 'session revoked');
   check((await call('/plus/status', {}, tokenA)).status === 200, 'unaffected account');
+  const importJob=env.ITALY_REFRESH.getByName('italy-refresh-fixture');
+  await importJob.initialize();
+  const day=new Date().toISOString().slice(0,10);
+  const rows=Array.from({length:33},(_,i)=>({id:String(i+1),gestore:'Fixture',bandiera:'Fixture',
+    adresse:'Via prova',ville:'Roma',provincia:'RM',lat:41.9,lon:12.5,
+    benzina_prix:1.7,gasolio_prix:null,gpl_prix:null,metano_prix:null}));
+  const manifest=await italyManifest(rows);
+  const stage=await importJob.begin({day,...manifest});
+  const [same,conflict]=await Promise.allSettled([importJob.begin({day,...manifest}),importJob.begin({day,count:33,digest:'b'.repeat(64)})]);
+  check(same.status==='fulfilled'&&same.value.run===stage.run&&conflict.status==='rejected','italy import lock');
+  check((await importJob.append({run:stage.run,offset:0,rows:rows.slice(0,32)})).next===32,'italy first batch');
+  check((await importJob.append({run:stage.run,offset:0,rows:rows.slice(0,32)})).replayed,'italy idempotent');
+  check((await runDailyItalyImport(rows,importJob,day)).published,'italy atomic publish');
+  const snapshotItaly=await italyReadSnapshot(env.DB_ITALIE,{lat:41.9,lon:12.5,dist:5});
+  check(snapshotItaly.results.length===33&&snapshotItaly.snapshotDate===day,'italy snapshot');
+  check((await importJob.begin({day,...manifest})).alreadyPublished,'italy daily gate');
   return {isolated: true, partialQuarantined: true, accountMigrated: true, alertVerifiedPaused: true, erasedRestored: false,
-    sessionsRevoked: true, d1Reconciled: true, creditsPreserved: true};
+    sessionsRevoked: true, d1Reconciled: true, creditsPreserved: true, italyPublished:true, italyGuarded:true};
 }
 
 export default {

@@ -1,3 +1,4 @@
+import {italyReadSnapshot} from './italy-import.mjs';
 // Routes de prix du bundle historique fourni le 1er décembre 2026. Seules les fonctions Espagne/Italie sont reprises; aucun compte, secret, push ou admin.
 // ==================== ESPAGNE ====================
 // Source officielle : Ministerio para la Transicion Ecologica (Espagne)
@@ -307,9 +308,11 @@ async function handleItalie(request, env, ctx, headers) {
 
   var latDelta = dist / 111;
   var lonDelta = dist / (111 * Math.cos(lat * Math.PI / 180) || 1);
-  var lignes = await db.prepare(
-    "SELECT id,gestore,bandiera,adresse,ville,provincia,lat,lon,benzina_prix,gasolio_prix,gpl_prix,metano_prix FROM stations_it WHERE lat BETWEEN ?1 AND ?2 AND lon BETWEEN ?3 AND ?4"
-  ).bind(lat - latDelta, lat + latDelta, lon - lonDelta, lon + lonDelta).all();
+  var lignes = env.ITALY_ATOMIC_IMPORT === '1'
+    ? await italyReadSnapshot(db, {lat, lon, dist})
+    : await db.prepare(
+      "SELECT id,gestore,bandiera,adresse,ville,provincia,lat,lon,benzina_prix,gasolio_prix,gpl_prix,metano_prix FROM stations_it WHERE lat BETWEEN ?1 AND ?2 AND lon BETWEEN ?3 AND ?4"
+    ).bind(lat - latDelta, lat + latDelta, lon - lonDelta, lon + lonDelta).all();
 
   var resultats = (lignes.results || []).map(function(s) {
     return {
@@ -325,7 +328,7 @@ async function handleItalie(request, env, ctx, headers) {
     return a.distance - b.distance;
   }).slice(0, limit);
 
-  return new Response(JSON.stringify({ results: resultats }), { headers });
+  return new Response(JSON.stringify({ results: resultats, ...(lignes.snapshotDate && {snapshotDate: lignes.snapshotDate}) }), { headers });
 }
 // ==================== FIN ITALIE ====================
 export {handleEspagne, handleItalie};

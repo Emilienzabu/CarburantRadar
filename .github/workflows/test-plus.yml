@@ -15,6 +15,7 @@ on:
       - 'tests/plus_radar.py'
       - 'tests/plus_trajet_reel.py'
       - 'tests/ui_controls.py'
+      - 'tests/migration_mobile.py'
       - '.github/workflows/test-plus.yml'
 
 permissions:
@@ -23,7 +24,7 @@ permissions:
 jobs:
   plus:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,6 +33,11 @@ jobs:
       - run: node --test workers/plus/test/*.test.mjs
       - run: node workers/plus/prepare-preprod.mjs
       - run: npx --yes wrangler@4 deploy --dry-run --config workers/plus/wrangler.preprod.jsonc
+      - name: Vérifier les configurations de recette distante et d’import italien sans déployer
+        run: |
+          node workers/plus/prepare-remote-rehearsal.mjs workers/plus/test/remote-manifest.fixture.json
+          npx --yes wrangler@4 deploy --dry-run --config workers/plus/test/wrangler.remote.generated.jsonc
+          npx --yes wrangler@4 deploy --dry-run --config workers/plus/examples/wrangler.italy-refresh.example.jsonc
       - name: Tester migration et restauration avec KV et D1 locaux isolés
         run: |
           npx --yes wrangler@4 dev --local --config workers/plus/test/wrangler.migration.jsonc --port 8792 \
@@ -52,7 +58,7 @@ jobs:
             --persist-to "${{ runner.temp }}/proxy-rehearsal" > /tmp/proxy-rehearsal.log 2>&1 &
           trap 'kill "$!" 2>/dev/null || true' EXIT
           curl --no-progress-meter --fail --retry 20 --retry-delay 1 --retry-connrefused -X POST http://localhost:8793/ > /tmp/proxy-rehearsal.json || { cat /tmp/proxy-rehearsal.log; exit 1; }
-          node --input-type=module -e "import assert from 'node:assert/strict'; import fs from 'node:fs'; assert.deepEqual(JSON.parse(fs.readFileSync('/tmp/proxy-rehearsal.json')), {isolated:true,partialQuarantined:true,accountMigrated:true,alertVerifiedPaused:true,erasedRestored:false,sessionsRevoked:true,d1Reconciled:true,creditsPreserved:true});"
+          node --input-type=module -e "import assert from 'node:assert/strict'; import fs from 'node:fs'; assert.deepEqual(JSON.parse(fs.readFileSync('/tmp/proxy-rehearsal.json')), {isolated:true,partialQuarantined:true,accountMigrated:true,alertVerifiedPaused:true,erasedRestored:false,sessionsRevoked:true,d1Reconciled:true,creditsPreserved:true,italyPublished:true,italyGuarded:true});"
       - name: Reproduire la régression Stripe sur SQLite Cloudflare
         run: |
           npx --yes wrangler@4 dev --local --config workers/plus/test/wrangler.storage.jsonc --port 8790 \
@@ -76,6 +82,17 @@ jobs:
       - run: python tests/ui_controls.py
         env:
           PLUS_SCREENSHOTS_DIR: ${{ runner.temp }}/plus-screenshots
+      - name: Tester la migration et les alertes FR ES IT sur mobile
+        env:
+          PLUS_SCREENSHOTS_DIR: ${{ runner.temp }}/plus-screenshots
+        run: |
+          node workers/plus/prepare-migration-preview.mjs
+          npx --yes wrangler@4 deploy --dry-run --config workers/plus/test/wrangler.migration-ui.jsonc
+          npx --yes wrangler@4 dev --local --config workers/plus/test/wrangler.migration-ui.jsonc --port 8794 \
+            --persist-to "${{ runner.temp }}/migration-ui" > /tmp/migration-ui.log 2>&1 &
+          trap 'kill "$!" 2>/dev/null || true' EXIT
+          curl --no-progress-meter --fail --retry 20 --retry-delay 1 --retry-connrefused http://localhost:8794/france/ -o /dev/null || { cat /tmp/migration-ui.log; exit 1; }
+          python tests/migration_mobile.py || { cat /tmp/migration-ui.log; exit 1; }
       - name: Tester les trajets réels sur cinq formats d’écran
         env:
           PLUS_SCREENSHOTS_DIR: ${{ runner.temp }}/plus-screenshots

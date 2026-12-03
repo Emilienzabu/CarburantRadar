@@ -6,18 +6,23 @@ export class LedgerError extends Error {
   }
 }
 
-const fuels = ['Gazole', 'SP95', 'SP98', 'E10', 'E85', 'GPLc'];
+const fuels = {
+  france: ['Gazole', 'SP95', 'SP98', 'E10', 'E85', 'GPLc'],
+  espagne: ['GasoleoA', 'GasoleoPremium', 'Gasolina95', 'Gasolina98', 'GLP'],
+  italie: ['benzina', 'gasolio', 'gpl', 'metano'],
+};
 const pushHosts = new Set(['fcm.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com']);
 
 export function extraAlert(value, {preview = false, legacyThreshold} = {}) {
   const {name, lat, lon, carburant, rayon, seuil, sub} = value || {};
+  const country = value?.country ?? 'france';
   if (typeof name !== 'string' || !name.trim() || name.length > 80 ||
       !Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lon) || Math.abs(lon) > 180 ||
-      !fuels.includes(carburant) || ![5, 10, 20, 50].includes(rayon) ||
+      !Object.hasOwn(fuels, country) || !fuels[country].includes(carburant) || ![5, 10, 20, 50].includes(rayon) ||
       !([1, 2, 3, 4, 5, 6].includes(seuil) || (seuil === 8 && legacyThreshold === 8))) {
     throw new LedgerError('extra_alert_invalid');
   }
-  const settings = {name: name.trim(), lat, lon, carburant, rayon, seuil};
+  const settings = {name: name.trim(), lat, lon, carburant, rayon, seuil, ...(country !== 'france' && {country})};
   return preview ? settings : {...settings, sub: alertSubscription(sub)};
 }
 

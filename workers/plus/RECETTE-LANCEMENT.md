@@ -1,5 +1,9 @@
 # Recette avant lancement
 
+## Phase 2 de migration — 3 décembre 2026
+
+Le candidat dispose d'une interface de récupération en trois langues, d'un parcours privé de revue et de recours, de profils et alertes cloisonnés par pays, d'un import italien quotidien préparé et d'une configuration de recette distante séparée. Les résultats et limites se trouvent dans [MIGRATION-RECETTE2.md](MIGRATION-RECETTE2.md). Aucun raccordement public, aucun import réel, aucune activation commerciale.
+
 ## Mise à jour — 3 décembre 2026
 
 La PR contient désormais un candidat de bascule intégré du proxy historique, un inventaire durable fermé par défaut, une revendication à deux preuves, le contrôle de propriété des alertes et un registre indépendant d'effacement. Les tests incluent une interruption volontaire, une reprise et un retour arrière sur des données fictives. Voir [MIGRATION-REPETITION.md](MIGRATION-REPETITION.md) pour le périmètre, les résultats, les quotas gratuits et les conditions de raccordement restantes. Aucun déploiement ni accès aux ressources distantes de migration n'est effectué dans cette intervention.

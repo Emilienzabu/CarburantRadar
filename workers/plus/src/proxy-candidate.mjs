@@ -16,6 +16,8 @@ export class MigrationRegistry extends DurableObject {
     });
   }
   issueClaim(email, evidence) { return this.registry.issueClaim(email, evidence); }
+  requestReview(email, kind, parent) { return this.registry.requestReview(email, kind, parent); }
+  resolveReview(email, id, decision) { return this.registry.resolveReview(email, id, decision); }
   inventoryStep() { return this.registry.inventoryStep(); }
   signupAllowed(email) { return this.registry.signupAllowed(email); }
   claim(email, token) {
@@ -56,6 +58,7 @@ export class MigrationSecureAccounts extends DurableObject {
     super(ctx, env);
     const registry = () => env.MIGRATION_REGISTRY.getByName('independent-registry');
     const send = async (email, kind, code) => {
+      if (env.REHEARSAL_FIXTURE_ONLY === '1' && !/^[^@]+@example\.invalid$/.test(email)) throw new Error('Fixture only');
       if (!env.VERIFICATION_MAIL || !this.accounts.limit('mail:daily', Date.now(), 25, 86400000)) {
         throw new Error('Mail unavailable');
       }
@@ -65,6 +68,7 @@ export class MigrationSecureAccounts extends DurableObject {
       if (!response.ok) throw new Error('Mail unavailable');
     };
     this.accounts = new Accounts(ctx.storage, {
+      scopedProfiles: true,
       deliver: (email, code, kind) => send(email, kind, code),
       notify: (email, kind) => send(email, kind),
       isErased: async (email, created) => registry().hasAccountIdentity(await accountIdentity(email, created)),

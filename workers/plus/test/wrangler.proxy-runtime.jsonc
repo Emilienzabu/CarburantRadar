@@ -28,8 +28,9 @@
       {"name": "MIGRATION_REGISTRY", "class_name": "FixtureRegistry"},
       {"name": "SECURE_ACCOUNTS", "class_name": "FixtureAccounts"},
       {"name": "PLUS_STATE", "class_name": "PlusState"},
-      {"name": "FIXTURE_MAIL", "class_name": "FixtureMail"}
+      {"name": "FIXTURE_MAIL", "class_name": "FixtureMail"},
+      {"name": "ITALY_REFRESH", "class_name": "FixtureItalyRefresh"}
     ]
   },
-  "migrations": [{"tag": "fixture-v1", "new_sqlite_classes": ["FixtureRegistry", "FixtureAccounts", "PlusState", "FixtureMail"]}]
+  "migrations": [{"tag": "fixture-v1", "new_sqlite_classes": ["FixtureRegistry", "FixtureAccounts", "PlusState", "FixtureMail", "FixtureItalyRefresh"]}]
 }

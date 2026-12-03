@@ -27,6 +27,9 @@ export class LegacyRegistry {
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS legacy_claim (email_key TEXT PRIMARY KEY, fingerprint TEXT NOT NULL,
         proof TEXT NOT NULL, evidence TEXT NOT NULL, expires INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS owner_review (id TEXT PRIMARY KEY, email_key TEXT NOT NULL, state TEXT NOT NULL,
+        kind TEXT NOT NULL, parent TEXT, proof_class TEXT, evidence TEXT, reviewer TEXT, expires INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS owner_review_email ON owner_review(email_key);
       CREATE TABLE IF NOT EXISTS reserved_email (email_key TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS migration_state (name TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS retired_email (email_key TEXT PRIMARY KEY);
@@ -96,6 +99,45 @@ export class LegacyRegistry {
     });
   }
   dailyUid(uid, day) { return this.pseudonym('daily-uid', day + ':' + uid); }
+  // Public requests create a reference only. They do not disclose whether
+  // an old account exists, store evidence files or authorize migration.
+  async requestReview(email, kind = 'review', parent = null) {
+    if (!emailValid(email) || !['review', 'appeal'].includes(kind)) throw new Error('Invalid review request');
+    const emailKey = await this.pseudonym('email', email);
+    const id = crypto.randomUUID();
+    const related = kind === 'appeal' && referenceValid(parent) ?
+      this.row("SELECT id FROM owner_review WHERE id = ? AND email_key = ? AND state = 'rejected'", parent, emailKey) : null;
+    const now = this.now();
+    this.sql.exec('DELETE FROM owner_review WHERE expires <= ?', now);
+    this.sql.exec('INSERT INTO owner_review(id,email_key,state,kind,parent,expires) VALUES (?, ?, ?, ?, ?, ?)',
+      id, emailKey, 'pending', kind, related?.id ?? null, now + 30 * 86400000);
+    return id;
+  }
+
+  // A trusted reviewer attests that independent, pre-existing evidence has
+  // been checked outside this system. No screenshots, personal identifiers,
+  // passwords or legacy session tokens are retained here. A second reviewer
+  // is required for an appeal linked to a prior refusal.
+  async resolveReview(email, id, {decision, proofClass, evidence, reviewer} = {}) {
+    if (!emailValid(email) || !referenceValid(id) || !referenceValid(reviewer) ||
+        !['approved', 'rejected'].includes(decision)) return false;
+    if (decision === 'approved' && (!['verified_device_control', 'documented_prior_control'].includes(proofClass) ||
+        !referenceValid(evidence))) return false;
+    const emailKey = await this.pseudonym('email', email);
+    return this.storage.transactionSync(() => {
+      const review = this.row("SELECT * FROM owner_review WHERE id = ? AND email_key = ? AND state = 'pending' AND expires > ?",
+        id, emailKey, this.now());
+      if (!review) return false;
+      if (review.kind === 'appeal') {
+        const previous = review.parent && this.row("SELECT reviewer FROM owner_review WHERE id = ? AND state = 'rejected' AND email_key = ?", review.parent, emailKey);
+        if (!previous || previous.reviewer === reviewer) return false;
+      }
+      if (decision === 'approved' && this.row('SELECT 1 FROM retired_email WHERE email_key = ?', emailKey)) return false;
+      this.sql.exec('UPDATE owner_review SET state=?, proof_class=?, evidence=?, reviewer=? WHERE id=?',
+        decision, decision === 'approved' ? proofClass : null, decision === 'approved' ? evidence : null, reviewer, id);
+      return true;
+    });
+  }
   async record(email) {
     const raw = await this.users.get('user:' + email);
     if (!raw || raw.length > 32000) throw new Error('Legacy record unavailable');
@@ -107,7 +149,7 @@ export class LegacyRegistry {
   // Operator only: a reviewed, independent owner proof must exist before
   // issuing this random capability through the verified out-of-band channel.
   // Evidence is an opaque case identifier, not a document, name or password.
-  async issueClaim(email, {evidence, method} = {}) {
+  async issueClaim(email, {reviewId, evidence, method} = {}) {
     if (!emailValid(email) || method !== 'independent_review' || !referenceValid(evidence) || await this.hasAccount(email)) {
       throw new Error('Ownership review required');
     }
@@ -115,10 +157,15 @@ export class LegacyRegistry {
     const emailKey = await this.pseudonym('email', email);
     if (this.row("SELECT value FROM migration_state WHERE name = 'inventory'")?.value !== 'complete' ||
         !this.row('SELECT 1 FROM reserved_email WHERE email_key = ?', emailKey)) throw new Error('Inventory incomplete');
+    if (!referenceValid(reviewId) || !this.row("SELECT 1 FROM owner_review WHERE id = ? AND email_key = ? AND evidence = ? AND state = 'approved' AND expires > ?",
+      reviewId, emailKey, evidence, this.now())) throw new Error('Approved independent review required');
     const token = hex(crypto.getRandomValues(new Uint8Array(32)));
     const proof = await sha(token);
     this.storage.transactionSync(() => {
       if (this.row('SELECT 1 FROM retired_email WHERE email_key = ?', emailKey)) throw new Error('Retired account');
+      const changed = this.row("UPDATE owner_review SET state='issued' WHERE id=? AND email_key=? AND state='approved' AND expires > ? RETURNING id",
+        reviewId, emailKey, this.now());
+      if (!changed) throw new Error('Review already used');
       this.sql.exec('INSERT OR REPLACE INTO legacy_claim VALUES (?, ?, ?, ?, ?)',
         emailKey, record.fingerprint, proof, evidence, this.now() + 86400000);
     });
@@ -215,6 +262,7 @@ export class LegacyRegistry {
       this.sql.exec('INSERT OR IGNORE INTO retired_email VALUES (?)', emailKey);
       this.sql.exec('INSERT OR IGNORE INTO retired_account VALUES (?)', account);
       this.sql.exec('DELETE FROM legacy_claim WHERE email_key = ?', emailKey);
+      this.sql.exec('DELETE FROM owner_review WHERE email_key = ?', emailKey);
       this.sql.exec('INSERT OR IGNORE INTO erasure_progress VALUES (?, NULL, 0)', account);
     });
     const owned = this.sql.exec('SELECT key, fingerprint FROM owned_push WHERE account_key = ? LIMIT 12', account).toArray();
