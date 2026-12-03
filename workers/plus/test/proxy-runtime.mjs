@@ -65,7 +65,8 @@ export async function exercise(env, ctx) {
   const archive = await sealKvBackup(source, secret, now, 86400000);
   await env.DB_STATS.prepare('CREATE TABLE usage_days(uid TEXT, jour TEXT, pays TEXT, email TEXT, ville TEXT, PRIMARY KEY(uid, jour))').run();
   await env.DB_STATS.prepare('INSERT INTO usage_days VALUES (?, ?, ?, ?, ?)').bind('one', '2026-12-01', 'france', erased, 'fixture').run();
-  const snapshot = (await env.DB_STATS.prepare('SELECT * FROM usage_days').all()).results;
+  await env.DB_STATS.prepare('INSERT INTO usage_days VALUES (?, ?, ?, ?, ?)').bind('two', '2026-12-01', 'italie', kept, 'retained fixture').run();
+  const snapshot = (await env.DB_STATS.prepare('SELECT * FROM usage_days ORDER BY uid').all()).results;
   let writes = 0;
   const partial = {
     USERS: {list: (...args) => env.PARTIAL_USERS.list(...args), put: async (...args) => {
@@ -124,7 +125,8 @@ export async function exercise(env, ctx) {
   for (const row of snapshot) if (!row.email || !await register.hasAccount(row.email)) {
     await env.RESTORE_STATS.prepare('INSERT INTO usage_days VALUES (?, ?, ?, ?, ?)').bind(row.uid, row.jour, row.pays, row.email, row.ville).run();
   }
-  check((await env.RESTORE_STATS.prepare('SELECT COUNT(*) AS n FROM usage_days').first()).n === 0, 'D1 erase replay');
+  const restoredStats = (await env.RESTORE_STATS.prepare('SELECT * FROM usage_days ORDER BY uid').all()).results;
+  check(restoredStats.length===1&&restoredStats[0].email===kept&&restoredStats[0].uid==='two', 'D1 erase replay');
   check((await call('/account', undefined, tokenB)).status === 401, 'session revoked');
   check((await call('/plus/status', {}, tokenA)).status === 200, 'unaffected account');
   const importJob=env.ITALY_REFRESH.getByName('italy-refresh-fixture');
@@ -149,7 +151,7 @@ export async function exercise(env, ctx) {
   const snapshotItaly=await italyReadSnapshot(env.DB_ITALIE,{lat:41.9,lon:12.5,dist:5});
   check(snapshotItaly.results.length===33&&snapshotItaly.snapshotDate===day,'italy snapshot');
   check((await importJob.begin({day,...manifest})).alreadyPublished,'italy daily gate');
-  check((await env.RESTORE_STATS.prepare('SELECT COUNT(*) AS n FROM usage_days').first()).n===0,'Italy does not change restored stats');
+  check(JSON.stringify((await env.RESTORE_STATS.prepare('SELECT * FROM usage_days ORDER BY uid').all()).results)===JSON.stringify(restoredStats),'Italy does not change restored stats');
   return {isolated: true, partialQuarantined: true, accountMigrated: true, alertVerifiedPaused: true, erasedRestored: false,
     sessionsRevoked: true, d1Reconciled: true, creditsPreserved: true, italyPublished:true, italyGuarded:true,italyStatsIsolated:true,
     italyFixtureBatchWrites};

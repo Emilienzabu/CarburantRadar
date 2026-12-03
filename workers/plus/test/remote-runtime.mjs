@@ -19,10 +19,22 @@ function compactFixtureEnv(env){
 }
 
 export class FixtureRunGate extends DurableObject {
-  start(){return this.ctx.storage.transaction(async tx=>{
-    if(await tx.get('started'))return false;
-    await tx.put('started',true);return true;
-  });}
+  async run(){
+    // The outer Free-plan HTTP Worker only authenticates and forwards.
+    // The multi-step fixture runs in this SQLite Durable Object, whose CPU
+    // allowance is larger; no extra object class or database is necessary.
+    const started=await this.ctx.storage.transaction(async tx=>{
+      if(await tx.get('started'))return false;
+      await tx.put('started',true);return true;
+    });
+    if(!started)return {status:409,body:{error:'already_started'}};
+    try{
+      return {status:200,body:await exercise(compactFixtureEnv(this.env),this.ctx)};
+    }catch(error){
+      const stage=typeof error?.message==='string'&&error.message.match(/^Fixture failed: ([a-z ]{1,70})$/);
+      return {status:409,body:{error:'isolated_rehearsal_failed',...(stage&&{stage:stage[1]})}};
+    }
+  }
 }
 async function authorized(request,env){
   if(env.REHEARSAL_FIXTURE_ONLY!=='1'||!/^carburant-migration-recette2\.[a-z0-9-]+\.workers\.dev$/.test(env.REHEARSAL_HOST||'')||
@@ -37,12 +49,11 @@ const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control
 export default {
   async fetch(request,env,ctx){
     if(request.method!=='POST'||new URL(request.url).pathname!=='/internal/migration-rehearsal'||!await authorized(request,env))return json({error:'not_found'},404);
-    if(!await env.FIXTURE_RUN_GATE.getByName('recette2-once').start())return json({error:'already_started'},409);
-    // Every fixture store is inspected for emptiness by exercise before any
-    // seed write. The runner returns only aggregate booleans, never records.
-    try{return json(await exercise(compactFixtureEnv(env),ctx));}catch(error){
-      const stage=typeof error?.message==='string'&&error.message.match(/^Fixture failed: ([a-z ]{1,70})$/);
-      return json({error:'isolated_rehearsal_failed',...(stage&&{stage:stage[1]})},409);
-    }
+    // The only publicly reachable function forwards to the durable lock.
+    // Gate results are already sanitized; never return raw exception text.
+    try{
+      const result=await env.FIXTURE_RUN_GATE.getByName('recette2-once').run();
+      return json(result.body,result.status);
+    }catch{return json({error:'isolated_rehearsal_failed'},409);}
   }
 };
