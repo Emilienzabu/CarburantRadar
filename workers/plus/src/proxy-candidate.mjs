@@ -27,6 +27,7 @@ export class MigrationRegistry extends DurableObject {
   hasAccount(email) { return this.registry.hasAccount(email); }
   hasAccountIdentity(id) { return this.registry.hasAccountIdentity(id); }
   hasPushKey(key) { return this.registry.hasPushKey(key); }
+  reserveRestoreTargets(ids) { return this.registry.reserveRestoreTargets(ids); }
   limit(bucket, value, max, interval) { return this.registry.limit(bucket, value, max, interval); }
   dailyUid(uid, day) { return this.registry.dailyUid(uid, day); }
   async approvePush(email, created, key, evidence) {

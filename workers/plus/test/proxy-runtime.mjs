@@ -68,16 +68,23 @@ export async function exercise(env, ctx) {
   await env.DB_STATS.prepare('INSERT INTO usage_days VALUES (?, ?, ?, ?, ?)').bind('two', '2026-12-01', 'italie', kept, 'retained fixture').run();
   const snapshot = (await env.DB_STATS.prepare('SELECT * FROM usage_days ORDER BY uid').all()).results;
   let writes = 0;
+  let confirmedPartialWrites = 0;
   const partial = {
     USERS: {list: (...args) => env.PARTIAL_USERS.list(...args), put: async (...args) => {
-      if (++writes === 2) throw new Error('fixture partial'); return env.PARTIAL_USERS.put(...args);
+      if (++writes === 2) throw new Error('fixture partial');
+      await env.PARTIAL_USERS.put(...args); confirmedPartialWrites++;
     }},
     SUBS: env.PARTIAL_SUBS,
   };
   let failed = false, rejected = false;
-  try { await restoreKvBackup(archive, secret, partial, register, now); } catch { failed = true; }
-  try { await restoreKvBackup(archive, secret, partial, register, now); } catch { rejected = true; }
-  check(failed && rejected && (await env.PARTIAL_USERS.list()).keys.length === 1, 'partial quarantine');
+  // Synthetic, stable destination identities for this single isolated fixture.
+  // Production operators pass the independently verified real namespace IDs.
+  const partialIds={USERS:'1'.repeat(32),SUBS:'2'.repeat(32)};
+  try { await restoreKvBackup(archive, secret, partial, register, now, partialIds); } catch { failed = true; }
+  try { await restoreKvBackup(archive, secret, partial, register, now, partialIds); } catch (e) { rejected = e?.message === 'Restore targets already reserved; quarantine'; }
+  // Read-after-write list() is not a reliable assertion in real Workers KV.
+  // The durable reservation must reject the retry before any additional put.
+  check(failed && rejected && writes === 2 && confirmedPartialWrites === 1, 'partial quarantine');
   const call = (path, body, token) => migrationProxyFetch(new Request('https://fixture.example.invalid' + path, {
     method: body === undefined ? 'GET' : 'POST', headers: {'Content-Type': 'application/json',
       'CF-Connecting-IP': '198.51.100.1', ...(token && {Authorization: 'Bearer ' + token})},
@@ -117,7 +124,7 @@ export async function exercise(env, ctx) {
     check(retry.status === 200, 'resume');
   }
   const target = {USERS: env.RESTORE_USERS, SUBS: env.RESTORE_SUBS};
-  const restored = await restoreKvBackup(archive, secret, target, register, now);
+  const restored = await restoreKvBackup(archive, secret, target, register, now, {USERS:'3'.repeat(32),SUBS:'4'.repeat(32)});
   check(restored.accounts === 1 && restored.subscriptions === 1, 'safe restoration');
   check(await target.USERS.get('user:' + erased) === null && await target.USERS.get(oldSession) === null &&
     await target.SUBS.get(oldPush) === null && await target.SUBS.get(ambiguous) === push, 'tombstones');

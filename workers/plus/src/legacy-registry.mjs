@@ -35,6 +35,7 @@ export class LegacyRegistry {
       CREATE TABLE IF NOT EXISTS retired_email (email_key TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS retired_account (account_key TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS retired_push (push_key TEXT PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS restore_target (namespace_id TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS owned_push (key TEXT PRIMARY KEY, email_key TEXT NOT NULL,
         account_key TEXT NOT NULL, fingerprint TEXT NOT NULL, names TEXT);
       CREATE INDEX IF NOT EXISTS owned_push_email ON owned_push(email_key);
@@ -43,6 +44,20 @@ export class LegacyRegistry {
     `);
   }
   row(query, ...params) { return this.sql.exec(query, ...params).toArray()[0]; }
+
+  // KV.list() is eventually consistent. The trusted operator supplies the
+  // immutable namespace IDs; reserve each separately in this independent
+  // registry BEFORE any attempted write. Never release a reservation, even
+  // if the restore fails or is interrupted, and never restore this registry.
+  reserveRestoreTargets(ids) {
+    if (!Array.isArray(ids) || ids.length !== 2 || new Set(ids).size !== 2 ||
+        !ids.every(id => typeof id === 'string' && /^[a-f0-9]{32}$/.test(id))) return false;
+    return this.storage.transactionSync(() => {
+      if (ids.some(id => this.row('SELECT 1 FROM restore_target WHERE namespace_id = ?', id))) return false;
+      for (const id of ids) this.sql.exec('INSERT INTO restore_target VALUES (?)', id);
+      return true;
+    });
+  }
 
   async pseudonym(kind, value) {
     const key = await crypto.subtle.importKey('raw', encoder.encode(this.secret),

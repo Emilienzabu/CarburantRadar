@@ -37,12 +37,19 @@ export async function sealKvBackup(source, rawKey, now, retentionMs) {
   return {version: 1, iv: encode(iv), ciphertext: encode(sealed)};
 }
 
-export async function restoreKvBackup(archive, rawKey, target, deletionRegister, now) {
-  if (archive.version !== 1 || !deletionRegister) throw new Error('Invalid restore context');
+export async function restoreKvBackup(archive, rawKey, target, deletionRegister, now, targetIds) {
+  if (archive.version !== 1 || !deletionRegister || typeof deletionRegister.reserveRestoreTargets !== 'function' ||
+      !targetIds || !names.every(name => typeof targetIds[name] === 'string' && /^[a-f0-9]{32}$/.test(targetIds[name])) ||
+      targetIds.USERS === targetIds.SUBS) throw new Error('Invalid restore context');
   const opened = await crypto.subtle.decrypt({name: 'AES-GCM', iv: decode(archive.iv), additionalData: context},
     await keyFor(rawKey), decode(archive.ciphertext));
   const {expiresAt, entries} = JSON.parse(decoder.decode(opened));
   if (!Number.isSafeInteger(expiresAt) || expiresAt <= now || !Array.isArray(entries)) throw new Error('Archive expired or invalid');
+  // A stale empty KV listing cannot authorize a second restore. Atomically
+  // reserve the independently verified physical destination IDs in durable
+  // storage before consulting KV or performing any write. Failure is terminal
+  // for both targets; the operator must quarantine them, not retry in place.
+  if (!await deletionRegister.reserveRestoreTargets(names.map(name => targetIds[name]))) throw new Error('Restore targets already reserved; quarantine');
   for (const name of names) {
     const page = await target[name].list({limit: 1});
     if (page.keys.length || !page.list_complete) throw new Error('Restore requires empty targets');

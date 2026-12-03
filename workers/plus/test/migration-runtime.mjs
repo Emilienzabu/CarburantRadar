@@ -32,10 +32,17 @@ export async function runMigrationFixtures(env) {
     await eraseLegacyAccount({users: source.USERS, subscriptions: source.SUBS, stats}, {
       email: erased, sessionKeys: [session], pushKeys: ['sub_123_a'],
     });
+    const reserved=new Set();
     const restored = await restoreKvBackup(archive, key, target, {
       hasAccount: async email => email === erased,
       hasPushKey: async id => id === 'sub_123_a',
-    }, now);
+      // CI-only mock; real migration always uses the independent durable registry.
+      reserveRestoreTargets: async ids=>{
+        if(ids.some(id=>reserved.has(id)))return false;
+        for(const id of ids)reserved.add(id);
+        return true;
+      },
+    }, now,{USERS:'3'.repeat(32),SUBS:'4'.repeat(32)});
     const keptProfile = await target.USERS.getWithMetadata('user:' + kept, {type: 'json'});
     const keptKey = (await target.USERS.list()).keys[0];
     const remaining = await stats.prepare('SELECT email FROM usage_days').all();

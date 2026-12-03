@@ -300,8 +300,12 @@ test('échec partiel, reprise de l’effacement, restauration isolée et retour 
   const archive = await sealKvBackup({USERS: h.legacyUsers, SUBS: h.legacySubs}, key, now, 86400000);
   const statsSnapshot = h.stats.db.prepare('SELECT * FROM usage_days').all();
   const interrupted = {USERS: kv([], 2), SUBS: kv()};
-  await assert.rejects(restoreKvBackup(archive, key, interrupted, h.registry(), now), /simulated write failure/);
-  await assert.rejects(restoreKvBackup(archive, key, interrupted, h.registry(), now), /empty targets/);
+  const partialIds={USERS:'1'.repeat(32),SUBS:'2'.repeat(32)};
+  interrupted.USERS.list=async()=>({keys:[],list_complete:true}); // simulate eventual consistency
+  await assert.rejects(restoreKvBackup(archive, key, interrupted, h.registry(), now,partialIds), /simulated write failure/);
+  h.restartRegistry();
+  await assert.rejects(restoreKvBackup(archive, key, interrupted, h.registry(), now,partialIds), /already reserved/);
+  await assert.rejects(restoreKvBackup(archive, key, interrupted, h.registry(), now,{USERS:partialIds.USERS,SUBS:'5'.repeat(32)}), /already reserved/);
   assert.equal(await h.legacyUsers.get(one(accountA)), oldRecord(accountA));
   const a = await activate(h, accountA, '198.51.100.15');
   const b = await activate(h, accountB, '198.51.100.16');
@@ -336,7 +340,7 @@ test('échec partiel, reprise de l’effacement, restauration isolée et retour 
   assert.equal(await h.legacySubs.get(unknownPush), push);
   await assert.rejects(h.registry().issueClaim(accountB, reviewed));
   const target = {USERS: kv(), SUBS: kv()};
-  assert.deepEqual(await restoreKvBackup(archive, key, target, h.registry(), now), {accounts: 2, subscriptions: 2});
+  assert.deepEqual(await restoreKvBackup(archive, key, target, h.registry(), now,{USERS:'3'.repeat(32),SUBS:'4'.repeat(32)}), {accounts: 2, subscriptions: 2});
   assert.equal(await target.USERS.get(one(accountB)), null);
   assert.equal(await target.USERS.get(oldSession), null);
   assert.equal(await target.SUBS.get(otherPush), null);

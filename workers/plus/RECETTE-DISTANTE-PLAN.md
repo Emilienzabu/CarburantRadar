@@ -93,3 +93,12 @@ Créer les sept ressources en une opération préparée, enregistrer le manifest
 
 Décisions réellement restantes : autorisation de cette recette isolée ; conduite à tenir si la capacité gratuite évolue ; validation ultérieure des preuves historiques et de la procédure de récupération par une personne habilitée avant toute donnée réelle. Un import national distant ne fait pas partie de cette recette. Les derniers essais Stripe sont une étape séparée, exclusivement en mode test.
 
+
+
+### Résultat de l'intervention du 3 décembre 2026 — deuxième recette distante
+
+- Inventaire : 8/10 D1, 12 KV, 6 Workers, 9 classes Durable Objects ; les sept ressources du deuxième exercice étaient distinctes, vérifiées vides avant l'exécution. Les six ressources du premier exercice et la production n'ont pas été modifiées.
+- Liaisons strictement conformes, aucun cron, aucun domaine personnalisé. Télémétrie désactivée, confirmée indépendamment dans le tableau de bord après que l'API a omis les réglages. Les trois refus de sécurité ont donné les réponses JSON 404 attendues. Une seule exécution authentifiée a atteint le code de recette.
+- **Recette distante interrompue (HTTP 409, `partial quarantine`).** Le KV partiel contient deux profils fictifs au lieu d'un : une seconde restauration a pu passer un contrôle de vacuité reposant sur une liste KV périmée. La cohérence éventuelle de KV est documentée par [Cloudflare](https://developers.cloudflare.com/kv/concepts/how-kv-works/). L'adresse de test a été désactivée et les ressources peuplées sont conservées en quarantaine, sans relance ni effacement.
+- Correctif : réservation atomique et irréversible des deux identifiants physiques de destination dans le registre SQLite indépendant avant toute écriture KV ; ce registre n'est jamais restauré avec les données. Tests de liste périmée, concurrence, identité de destination partagée et persistance après reconstruction du registre. Vérification locale de la recette compacte : HTTP 200, contrôle de rejeu HTTP 409, migration/restauration/effacement/crédits/Italie synthétique réussis, 68 écritures mesurées par l'import italien local. Cette mesure n'est **pas** une mesure distante de l'import.
+- La validation distante de bout en bout demeure bloquée : une nouvelle exécution nécessite des cibles de test fraîches, sans réutiliser les ressources peuplées. Aucune migration réelle, aucun import italien national, aucune opération Stripe réelle. Le jeton temporaire doit être révoqué après l'intervention.
