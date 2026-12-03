@@ -1,5 +1,5 @@
 import {legacyProfile} from './legacy-accounts.mjs';
-import {countryValid, countryProfile, mergeCountryProfile, historicalPending, adoptHistoricalProfile} from './country-profile.mjs';
+import {countryValid, countryProfile, mergeCountryProfile, historicalPending, countryNeedsDecision, adoptHistoricalProfile, initializeBlankCountry} from './country-profile.mjs';
 
 const day = 86400000;
 const minute = 60000;
@@ -139,13 +139,15 @@ export class Accounts {
       case '/account': {
         const profile = JSON.parse(account.data);
         return json({ok: true, email: account.email, data: countryProfile(profile, data.country),
-          ...(countryValid(data.country) && {historicalPending: !!historicalPending(profile)})});
+          ...(countryValid(data.country) && {historicalPending: !!historicalPending(profile), countryNeedsDecision:countryNeedsDecision(profile,data.country)})});
       }
       case '/save':
         if (!validData(data.data)) return json({error: 'invalid_data'}, 400);
         if (this.scopedProfiles || data.country !== undefined) {
           if (!countryValid(data.country)) return json({error: 'invalid_data'}, 400);
-          const profile = mergeCountryProfile(JSON.parse(account.data), data.country, data.data);
+          const currentProfile=JSON.parse(account.data);
+          if(countryNeedsDecision(currentProfile,data.country))return json({error:'historical_profile_pending'},409);
+          const profile = mergeCountryProfile(currentProfile, data.country, data.data);
           const saved = JSON.stringify(profile);
           if (saved.length > 64000) return json({error: 'invalid_data'}, 400);
           this.sql.exec('UPDATE account SET data = ? WHERE email = ? AND deleting = 0', saved, account.email);
@@ -154,10 +156,11 @@ export class Accounts {
         }
         return json({ok: true});
       case '/adopt-profile': {
-        const adopted = adoptHistoricalProfile(JSON.parse(account.data), data.country);
+        const profile=JSON.parse(account.data);
+        const adopted = data.mode==='fresh' ? initializeBlankCountry(profile,data.country) : adoptHistoricalProfile(profile, data.country);
         if (!adopted) return json({error: 'historical_profile_unavailable'}, 409);
         this.sql.exec('UPDATE account SET data = ? WHERE email = ? AND deleting = 0', JSON.stringify(adopted), account.email);
-        return json({ok: true, data: countryProfile(adopted, data.country)});
+        return json({ok: true, data: countryProfile(adopted, data.country), historicalPending:!!historicalPending(adopted), countryNeedsDecision:false});
       }
       case '/logout':
         this.sql.exec('DELETE FROM session WHERE hash = ?', hash);
@@ -255,7 +258,7 @@ export class Accounts {
     });
     const profile = issued ? JSON.parse(account.data) : null;
     return issued ? json({ok: true, token, data: countryProfile(profile, country),
-      ...(countryValid(country) && {historicalPending: !!historicalPending(profile)})}) : json({error: 'invalid_credentials'}, 401);
+      ...(countryValid(country) && {historicalPending: !!historicalPending(profile),countryNeedsDecision:countryNeedsDecision(profile,country)})}) : json({error: 'invalid_credentials'}, 401);
   }
 
   async requestDeletion(account, password, now) {

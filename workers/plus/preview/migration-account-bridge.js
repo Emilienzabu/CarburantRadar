@@ -1,7 +1,7 @@
 (() => {
   const country=window.crMigrationCountry, t=window.crMigrationText, home='/'+country+'/';
   if(!country||typeof window.updateCompteUI!=='function')return;
-  let ready=false, historicalPending=false, appliedToken=null, syncing=false, pendingSync=false;
+  let ready=false, historicalPending=false, countryNeedsDecision=false, appliedToken=null, syncing=false, pendingSync=false;
   const profileKeys=['cr_favs','cr_names','cr_reps','cr_fu','cr_ra','cr_vehicles','cr_vehicle_default','cr_preferred_fuel','cr_alert_key','cr_alert_info','cr_dest_favs','cr_consumption','cr_fill_pct','cr_tank_size'];
   const cacheKey=(c,key)=>'cr_migration_profile_'+c+'_'+key;
   function clearProfileCache(){
@@ -17,11 +17,12 @@
   form.append(help);
   const manage=document.createElement('div');manage.className='cr-migration-links';
   const adopt=link(t.adopt,'adopt','crHistoricalAdopt');adopt.hidden=true;
-  manage.append(adopt,link(t.erase,'suppression'));connected.append(manage);
+  const fresh=link(t.fresh,'fresh','crHistoricalFresh');fresh.hidden=true;
+  manage.append(adopt,fresh,link(t.erase,'suppression'));connected.append(manage);
   const oldUpdate=window.updateCompteUI;
   window.updateCompteUI=function(){
     oldUpdate();
-    adopt.hidden=!getToken()||!historicalPending;
+    adopt.hidden=fresh.hidden=!getToken()||!historicalPending||!countryNeedsDecision;
     if(country!=='france')window.dispatchEvent(new Event('cr-account-updated'));
   };
   const oldMode=window.basculerModeCompte;
@@ -35,6 +36,7 @@
     ready=false;if(appliedToken&&appliedToken!==token)clearProfileCache();
     appliedToken=token;
     historicalPending=payload.historicalPending===true;
+    countryNeedsDecision=payload.countryNeedsDecision===true;
     // Apply an explicit blank profile too; otherwise cached preferences from
     // another session/country could reappear on the next sync.
     const d=payload.data||{}, prefs=d.prefs||{};
@@ -50,7 +52,7 @@
   };
   const oldLogout=window.seDeconnecter;
   window.seDeconnecter=function(){
-    ready=false;historicalPending=false;appliedToken=null;
+    ready=false;historicalPending=false;countryNeedsDecision=false;appliedToken=null;
     oldLogout();clearProfileCache();
     // Clear current render immediately, without carrying a labelled place or
     // selected vehicle into the next account.
@@ -77,7 +79,7 @@
     finally{button.disabled=false;button.textContent=t.login;}
   };
   window.synchroniserVersServeur=async function(){
-    if(!ready||!getToken()||getToken()!==appliedToken)return;
+    if(!ready||countryNeedsDecision||!getToken()||getToken()!==appliedToken)return;
     if(syncing){pendingSync=true;return;}
     syncing=true;const token=getToken();
     try{
@@ -91,7 +93,7 @@
     finally{syncing=false;if(pendingSync){pendingSync=false;void window.synchroniserVersServeur();}}
   };
   window.crMigrationExpire=function(){
-    ready=false;historicalPending=false;appliedToken=null;clearProfileCache();
+    ready=false;historicalPending=false;countryNeedsDecision=false;appliedToken=null;clearProfileCache();
     localStorage.removeItem('cr_account_token');localStorage.removeItem('cr_account_email');updateCompteUI();
     try{appliquerDonneesServeur({favs:{},names:{},reps:[],prefs:{fu:Object.keys(FL)[0],ra:5,
       ...(country==='france'&&{vehicles:[],vehicleDefault:null})}});rafraichirApresSync();}catch{}

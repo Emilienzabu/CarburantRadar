@@ -26,6 +26,9 @@ export function historicalPending(profile) {
     (Object.keys(profile.favs || {}).length > 0 || Object.keys(profile.names || {}).length > 0 ||
       profile.reps?.length > 0 || Object.keys(profile.prefs || {}).length > 0 || profile.vehicles?.length > 0);
 }
+export function countryNeedsDecision(profile,country) {
+  return countryValid(country) && !!historicalPending(profile) && !object(profile.countries?.[country]);
+}
 export function mergeCountryProfile(profile, country, data) {
   if (!countryValid(country) || !object(data)) throw new Error('Invalid country profile');
   const safe = Object.fromEntries(Object.entries(data).filter(([key]) => !['countries', 'historicalAdopted', 'country', '__proto__', 'constructor', 'prototype'].includes(key)));
@@ -39,4 +42,7 @@ export function mergeCountryProfile(profile, country, data) {
 export function adoptHistoricalProfile(profile, country) {
   if (!countryValid(country) || !historicalPending(profile) || object(profile.countries?.[country])) return null;
   return {...mergeCountryProfile(profile, country, rootProfile(profile)), historicalAdopted: country};
+}
+export function initializeBlankCountry(profile,country) {
+  return countryNeedsDecision(profile,country) ? mergeCountryProfile(profile,country,blank()) : null;
 }

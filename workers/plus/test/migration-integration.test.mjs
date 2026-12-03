@@ -244,7 +244,11 @@ test('un profil historique sans pays demeure intact jusqu’au choix explicite d
   await h.legacyUsers.put(one(accountA),JSON.stringify({email:accountA,cree:created,donnees:legacy}));
   const token=await activate(h,accountA,'198.51.100.42');
   const first=await (await h.call('/account?country=italie',undefined,{token})).json();
-  assert.equal(first.historicalPending,true);assert.deepEqual(first.data.favs,{});
+  assert.equal(first.historicalPending,true);assert.equal(first.countryNeedsDecision,true);assert.deepEqual(first.data.favs,{});
+  assert.equal((await h.call('/account',{country:'italie',data:{favs:{}}},{token})).status,409);
+  const blank=await (await h.call('/account/adopt-profile',{country:'espagne',mode:'fresh'},{token})).json();
+  assert.equal(blank.historicalPending,true);assert.equal(blank.countryNeedsDecision,false);assert.deepEqual(blank.data.favs,{});
+  assert.equal((await h.call('/account',{country:'espagne',data:{favs:{'55':true}}},{token})).status,200);
   assert.equal((await h.call('/account/adopt-profile',{country:'italie'})).status,401);
   const adopted=await (await h.call('/account/adopt-profile',{country:'italie'},{token})).json();
   assert.deepEqual(adopted.data,legacy);

@@ -13,11 +13,11 @@
   history.replaceState(null, '', location.pathname);
   const endpoints = {inscription:'/register', recuperation:'/account/recover', historique:'/account/migration/claim',
     review:'/account/migration/review', appeal:'/account/migration/review', suppression:'/account/delete',
-    verify:'/verify-email', reset:'/account/reset', delete:'/account/confirm-delete', adopt:'/account/adopt-profile'};
+    verify:'/verify-email', reset:'/account/reset', delete:'/account/confirm-delete', adopt:'/account/adopt-profile', fresh:'/account/adopt-profile'};
   const needEmail = ['inscription','recuperation','historique','review','appeal','verify'].includes(mode);
   const needPassword = ['suppression','verify','reset'].includes(mode);
   const needClaim = mode === 'historique', needParent = mode === 'appeal';
-  const needsSession = ['suppression','adopt'].includes(mode);
+  const needsSession = ['suppression','adopt','fresh'].includes(mode);
   const validLink = !['verify','reset','delete'].includes(mode) || /^[0-9a-f]{48}$/.test(code || '');
   if (!Object.hasOwn(endpoints, mode) || !validLink) {get('title').textContent=t.invalid;return;}
   const [title, intro, action] = t.flows[mode];
@@ -38,6 +38,7 @@
     if (['review','appeal'].includes(mode)) body.kind=mode;
     if (code) body.code=code;
     if (mode==='verify') body.data={favs:{},names:{},reps:[],prefs:{}};
+    if (mode==='fresh') body.mode='fresh';
     const headers={'Content-Type':'application/json'};
     if (needsSession) headers.Authorization='Bearer '+(localStorage.getItem('cr_account_token')||'');
     try {
@@ -48,7 +49,7 @@
       if(result.reference && ['review','appeal'].includes(mode)){
         get('case-id').textContent=result.reference;get('case').hidden=false;get('status').textContent=t.reviewAccepted;
       }else{
-        get('status').textContent=({historique:t.claimAccepted,verify:t.activated,reset:t.resetDone,delete:t.deleted,adopt:t.adopted})[mode]||t.accepted;
+        get('status').textContent=({historique:t.claimAccepted,verify:t.activated,reset:t.resetDone,delete:t.deleted,adopt:t.adopted,fresh:t.freshDone})[mode]||t.accepted;
       }
       if(['verify','reset'].includes(mode)){get('login-link').hidden=false;get('login-link').focus();}
       if(['reset','delete'].includes(mode) && localStorage.getItem('cr_account_email')===result.email){
