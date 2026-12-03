@@ -137,14 +137,22 @@ export async function exercise(env, ctx) {
   const stage=await importJob.begin({day,...manifest});
   const [same,conflict]=await Promise.allSettled([importJob.begin({day,...manifest}),importJob.begin({day,count:33,digest:'b'.repeat(64)})]);
   check(same.status==='fulfilled'&&same.value.run===stage.run&&conflict.status==='rejected','italy import lock');
-  check((await importJob.append({run:stage.run,offset:0,rows:rows.slice(0,32)})).next===32,'italy first batch');
+  const firstItalyBatch=await importJob.append({run:stage.run,offset:0,rows:rows.slice(0,32)});
+  check(firstItalyBatch.next===32,'italy first batch');
   check((await importJob.append({run:stage.run,offset:0,rows:rows.slice(0,32)})).replayed,'italy idempotent');
-  check((await runDailyItalyImport(rows,importJob,day)).published,'italy atomic publish');
+  let italyFixtureBatchWrites=firstItalyBatch.measuredWrites;
+  const measuredImport={begin:data=>importJob.begin(data),append:async data=>{
+    const batch=await importJob.append(data);italyFixtureBatchWrites+=batch.measuredWrites;return batch;
+  },publish:run=>importJob.publish(run)};
+  check((await runDailyItalyImport(rows,measuredImport,day)).published,'italy atomic publish');
+  check(Number.isSafeInteger(italyFixtureBatchWrites)&&italyFixtureBatchWrites>=33&&italyFixtureBatchWrites<=107,'italy fixture write metric');
   const snapshotItaly=await italyReadSnapshot(env.DB_ITALIE,{lat:41.9,lon:12.5,dist:5});
   check(snapshotItaly.results.length===33&&snapshotItaly.snapshotDate===day,'italy snapshot');
   check((await importJob.begin({day,...manifest})).alreadyPublished,'italy daily gate');
+  check((await env.RESTORE_STATS.prepare('SELECT COUNT(*) AS n FROM usage_days').first()).n===0,'Italy does not change restored stats');
   return {isolated: true, partialQuarantined: true, accountMigrated: true, alertVerifiedPaused: true, erasedRestored: false,
-    sessionsRevoked: true, d1Reconciled: true, creditsPreserved: true, italyPublished:true, italyGuarded:true};
+    sessionsRevoked: true, d1Reconciled: true, creditsPreserved: true, italyPublished:true, italyGuarded:true,italyStatsIsolated:true,
+    italyFixtureBatchWrites};
 }
 
 export default {

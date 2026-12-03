@@ -4,6 +4,7 @@ name: Actualiser les prix italiens
 on:
   schedule:
     - cron: '15 9 * * *'
+    - cron: '15 13 * * *' # retry only; same-source publication remains idempotent
   workflow_dispatch:
 concurrency:
   group: italian-price-daily

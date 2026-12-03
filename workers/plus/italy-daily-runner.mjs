@@ -1,4 +1,4 @@
-import {prepareItalianDaily} from './src/italy-daily-node.mjs';
+import {prepareItalianDaily,expectedItalianSourceDay} from './src/italy-daily-node.mjs';
 import {runDailyItalyImport} from './src/italy-import.mjs';
 const day=new Date().toISOString().slice(0,10);
 const mode=process.argv[2]||'--check-fixture';
@@ -15,7 +15,8 @@ if(mode==='--check-fixture'){
   const secret=process.env.ITALY_REFRESH_SECRET;
   if(origin.protocol!=='https:'||origin.pathname!=='/'||origin.search||origin.hash||origin.username||origin.password||
       !/^carburant-italie-refresh\.[a-z0-9-]+\.workers\.dev$/.test(origin.hostname)||! /^[0-9a-f]{64}$/.test(secret||''))throw new Error('Dedicated refresh endpoint required');
-  const {rows}=await prepareItalianDaily({day});
+  const sourceDay=expectedItalianSourceDay();
+  const {rows}=await prepareItalianDaily({day:sourceDay});
   const call=async(path,body)=>{
     const response=await fetch(new URL(path,origin),{method:'POST',redirect:'manual',signal:AbortSignal.timeout(20000),
       headers:{'Content-Type':'application/json',Authorization:'Bearer '+secret},body:JSON.stringify(body)});
@@ -24,6 +25,6 @@ if(mode==='--check-fixture'){
   };
   const client={begin:data=>call('/begin',data),append:data=>call('/append',data),publish:run=>call('/publish',{run})};
   // Schema initialization is an explicit, separate operator step.
-  const result=await runDailyItalyImport(rows,client,day);
-  console.log(JSON.stringify({published:result.published===true,alreadyPublished:result.alreadyPublished===true,count:rows.length}));
+  const result=await runDailyItalyImport(rows,client,day,sourceDay);
+  console.log(JSON.stringify({published:result.published===true,alreadyPublished:result.alreadyPublished===true,count:rows.length,sourceDay}));
 }else throw new Error('Unknown refresh mode');

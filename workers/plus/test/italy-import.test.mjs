@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {DatabaseSync} from 'node:sqlite';
 import {ItalyImport,italyManifest,italyReadSnapshot,runDailyItalyImport,ITALY_BATCH_SIZE} from '../src/italy-import.mjs';
-import {parseItalianFiles} from '../src/italy-daily-node.mjs';
+import {parseItalianFiles,analyseItalianFiles,expectedItalianSourceDay} from '../src/italy-daily-node.mjs';
 
 function mockD1(){
   const db=new DatabaseSync(':memory:');let failure=false;
@@ -76,10 +76,36 @@ test('quota italien persistant, lot désordonné et empreinte incomplète bloque
   await assert.rejects(job.publish(begin.run),/Incomplete/);
 });
 test('CSV italien fictif : validation des dates, préférence self-service, couverture et format',()=>{
-  const stations='Estrazione del 03/12/2026\nid|gestore|brand|tipo|c|indirizzo|comune|provincia|lat|lon\n1|A|B|strada|x|"Via | Test"|Roma|RM|41.9|12.5\n2|C|D|strada|x|Via Due|Roma|RM|41.91|12.5';
-  const prices='Estrazione del 03/12/2026\nid|tipo|prezzo|self\n1|Benzina|1.80|0\n1|Benzina|1,70|1\n2|Gasolio|1.60|1';
-  const parsed=parseItalianFiles(stations,prices,{day:'2026-12-03',minStations:1});
+  const headers='idImpianto|Gestore|Bandiera|Tipo Impianto|Nome Impianto|Indirizzo|Comune|Provincia|Latitudine|Longitudine';
+  const priceHeader='idImpianto|descCarburante|prezzo|isSelf|dtComu';
+  const date='02/12/2026 08:00:00';
+  const stations='Estrazione del 2026-12-02\n'+headers+'\n1|A|B|strada|x|"Via | Test"|Roma|RM|41.9|12.5\n2|C "literal|D|strada|x|Via Due|Roma|RM|41.91|12.5';
+  const prices='Estrazione del 2026-12-02\n'+priceHeader+'\n1|Benzina|1.80|0|'+date+'\n1|Benzina|1,70|1|'+date+'\n2|Gasolio|1.60|1|'+date;
+  const parsed=parseItalianFiles(stations,prices,{day:'2026-12-02',minStations:1});
   assert.equal(parsed.length,2);assert.equal(parsed[0].benzina_prix,1.7);assert.equal(parsed[0].adresse,'Via | Test');
-  assert.throws(()=>parseItalianFiles(stations,prices,{day:'2026-12-04',minStations:1}),/date/);
-  assert.throws(()=>parseItalianFiles(stations,prices.split('\n').slice(0,3).join('\n'),{day:'2026-12-03',minStations:1}),/coverage/);
+  assert.equal(parsed[1].gestore,'C "literal');
+  assert.throws(()=>parseItalianFiles(stations,prices,{day:'2026-12-03',minStations:1}),/date/);
+  assert.throws(()=>parseItalianFiles(stations,prices.split('\n').slice(0,3).join('\n'),{day:'2026-12-02',minStations:1}),/coverage/);
+  assert.throws(()=>parseItalianFiles(stations.replace(headers,'wrong|columns'),prices,{day:'2026-12-02',minStations:1}),/columns/);
+  const many='Estrazione del 2026-12-02\n'+headers+'\n'+Array.from({length:100},(_,i)=>(i+1)+'|A|B|strada|x|Via Test|Roma|RM|41.9|12.5').join('\n')+'\n101|A|B|strada|x|Via|ambiguous|Roma|RM|41.9|12.5';
+  const manyPrices='Estrazione del 2026-12-02\n'+priceHeader+'\n'+Array.from({length:100},(_,i)=>(i+1)+'|Benzina|1.70|1|'+date).join('\n');
+  const {report}=analyseItalianFiles(many,manyPrices,{day:'2026-12-02',minStations:1});
+  assert.equal(report.malformedStations,1);assert.equal(report.stationsWithPrices,100);
+});
+test('la date MIMIT est distincte du jour UTC de quota et ne peut pas régresser',async()=>{
+  let now=Date.parse('2026-12-03T09:15:00Z');
+  assert.equal(expectedItalianSourceDay(now),'2026-12-02');
+  assert.equal(expectedItalianSourceDay(Date.parse('2026-07-02T22:30:00Z')),'2026-07-02');
+  const db=mockD1(),job=new ItalyImport(db,{now:()=>now,minCount:1});await job.initialize();
+  const data=rows(2),manifest=await italyManifest(data);
+  await assert.rejects(job.begin({day:'2026-12-03',sourceDay:'2026-12-01',...manifest}),/date/);
+  await runDailyItalyImport(data,job,'2026-12-03','2026-12-02');
+  assert.equal((await job.state()).published_day,'2026-12-02');
+  assert.equal((await job.state()).published_job_day,'2026-12-03');
+  assert.equal((await job.state()).budget_day,'2026-12-03');
+  assert.equal((await italyReadSnapshot(db,{lat:41.9,lon:12.5,dist:5},now)).snapshotDate,'2026-12-02');
+  await assert.rejects(job.begin({day:'2026-12-03',sourceDay:'2026-12-03',...manifest}),/Daily/);
+  now+=86400000;
+  await runDailyItalyImport(data,job,'2026-12-04','2026-12-03');
+  assert.equal((await job.state()).published_day,'2026-12-03');
 });

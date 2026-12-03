@@ -1,5 +1,7 @@
 # Recette finale de migration — phase 2 (3 décembre 2026)
 
+> Mise à jour du 3 décembre : [plan compact et qualification des CSV officiels](RECETTE-DISTANTE-PLAN.md). Le plan ci-dessous a été actualisé.
+
 Cette phase est **isolée** : aucune donnée ou liaison de production, aucun paiement, aucune publicité ni notification réelle, aucune fusion. La configuration déployée de préproduction France n'est pas modifiée. Les six ressources de la première recette sont conservées et ne sont jamais utilisées ici.
 
 ## Parcours utilisateur, trois langues
@@ -29,7 +31,7 @@ Les tests utilisent uniquement des attestations simulées, jamais des preuves d'
 
 ## Import italien quotidien
 
-Le transfert national est séparé des requêtes publiques. Le runner Node lit les deux CSV MIMIT (`anagrafica_impianti_attivi.csv`, `prezzo_alle_8.csv`) hors du CPU du Worker gratuit. La validation refuse des dates incohérentes, une couverture insuffisante, des lignes contradictoires, mal formées ou une taille excessive ; les prix self-service sont prioritaires. Seuls des CSV fictifs ont été utilisés pour cette phase. Le format et volume de la source réelle devront être mesurés sur un exercice autorisé de lecture des prix publics.
+Le transfert national est séparé des requêtes publiques. Le runner Node lit les deux CSV MIMIT (`anagrafica_impianti_attivi.csv`, `prezzo_alle_8.csv`) hors du CPU du Worker gratuit. La validation refuse des dates incohérentes, une couverture insuffisante, des lignes contradictoires, mal formées ou une taille excessive ; les prix self-service sont prioritaires. Les CSV officiels ont depuis été qualifiés en local : voir le plan compact et les mesures liées aux index.
 
 - L'adaptateur privé `ItalyRefresh` coordonne un seul écrivain. Le verrou et l'avancement sont persistés dans D1 : une autre exécution du même manifeste reprend son lot, un manifeste différent le même jour est rejeté. Les lots de 32 stations sont ordonnés, avec empreintes et contrôle de répétition. Le mode de préparation ne fait jamais de requête d'import depuis le navigateur.
 - Deux emplacements de snapshot sont alternés ; les lectures utilisent la génération publiée. Un lot interrompu ne peut rendre visible un fichier partiel. La publication nécessite la totalité du manifeste et sa chaîne d'empreintes, puis un changement atomique de pointeur. Les anciens enregistrements d'emplacements restent non visibles ; leur nettoyage peut être qualifié séparément en dehors du budget quotidien.
@@ -41,24 +43,14 @@ Sources des limites : [D1 — limites](https://developers.cloudflare.com/d1/plat
 
 ## Recette distante préparée (pas exécutée)
 
-Pour éviter toute modification des ressources de la première recette, préparer un Worker dédié **`carburant-migration-recette2`** et neuf ressources nouvelles, dont la disponibilité et la vacuité devront être vérifiées avant tout accès en écriture :
-
-- Six KV : `carburant-migration-recette2-users-source`, `-subs-source`, `-users-restore`, `-subs-restore`, `-users-partial`, `-subs-partial`.
-- Trois D1 : `carburant-migration-recette2-stats-source`, `-stats-restore`, `-italy-fixture`.
-- Vérifier que le compte dispose encore de trois emplacements D1 dans la limite gratuite de dix bases. S'il n'en dispose pas, ne supprimer aucune base : adapter le scénario à des ressources libres dûment autorisées.
-
-Le script `prepare-remote-rehearsal.mjs` génère une configuration uniquement à partir d'un manifeste explicitement vérifié, rejette les IDs des six ressources de la première recette, les doublons et les noms/hôtes non dédiés. Le manifeste d'exemple ne comporte que des IDs fictifs. La vérification de correspondance nom/ID dans Cloudflare reste indispensable, car un fichier local ne constitue pas une preuve de leur identité. Le script ne fait aucun appel Cloudflare et ne déploie rien.
-
-Le point d'entrée distant n'expose qu'une route POST de recette authentifiée, sous un hôte dédié et un mode exclusivement fictif. Un verrou durable autorise un seul essai (en cas d'échec, maintenir l'isolation et préparer de nouvelles cibles). Il contrôle la vacuité de chaque KV et D1 avant de les peupler ; tous les profils utilisent `example.invalid`, le mail est simulé, les données de prix sont synthétiques. Aucun service Brevo, Stripe, AdSense, Push ou Worker historique n'est lié. Le résultat ne renvoie que des booléens agrégés.
-
-Le responsable autorisé devra, lors de la dernière recette distante, confirmer les neuf correspondances, les quotas et l'accès minimal et temporaire au Worker de test et à ses ressources neuves. Les secrets de la recette et du registre seront distincts et ne seront pas mis dans le dépôt ou transmis dans le chat. Aucune autorisation nouvelle n'est nécessaire pour les tests locaux. Aucun déploiement commercial ou de production n'est prévu.
+Le plan compact détaillé est disponible dans [RECETTE-DISTANTE-PLAN.md](RECETTE-DISTANTE-PLAN.md). Sur les dix emplacements D1 gratuits, six sont déjà occupés. La dernière recette nécessite seulement deux D1 et cinq KV neufs, sans toucher aux six ressources de la première recette ni aux autres ressources existantes. Le Worker reste dédié, authentifié, exclusivement fictif et non déployé à ce stade. Le manifeste exige un inventaire de référence et exclut tous ses IDs.
 
 ## Validation
 
-- Suite Node : 45 tests à ce stade, comprenant migration, recours, profils multi-pays, alerts pays/carburants, import italien, reprise et quota, protection du manifeste distant.
+- Suite Node : 46 tests à ce stade, comprenant migration, recours, profils multi-pays, alerts pays/carburants, import italien, reprise et quota, protection du manifeste distant.
 - Dry-runs Wrangler : préproduction existante, recette intégrée, interface isolée, recette distante avec manifeste fictif, import italien désactivé.
 - CI : scénario Wrangler émulé KV/D1/DO, y compris publication italienne synthétique ; test Playwright sur smartphone portrait/paysage, tablette et PC, avec demandes de revue, revendication, nouveau mot de passe, solde partagé et alertes cloisonnées. Les navigateurs ne chargent aucune ressource externe pendant ce test.
 - Première exécution Playwright : le parcours Espagne/Italie et les crédits/alertes partagés réussissaient, mais la copie France ne démarrait pas. Le retrait du service worker supprimait seulement la première ligne d'une chaîne JavaScript multiligne. Le générateur retire maintenant le bloc entier et vérifie la syntaxe de chaque script en ligne. Les synchronisations anciennes au chargement sont également bloquées jusqu'à l'application explicite du profil sécurisé.
 - Les manipulations de preuve sont simulées. Les résultats ne doivent pas être interprétés comme une validation de l'import de comptes réels.
 
-Avant une autre phase : attendre la réussite de la CI et, si nécessaire, regrouper la recette distante isolée avec la vérification des quotas et du format officiel des prix. Les tests Stripe de la prochaine phase restent séparés, exclusivement en mode test. Le lancement réel, les données historiques et tout service commercial restent bloqués.
+Avant une autre phase : attendre la réussite de la CI puis suivre la procédure groupée du plan compact. Les tests Stripe de la prochaine phase restent séparés, exclusivement en mode test. Le lancement réel, les données historiques et tout service commercial restent bloqués.

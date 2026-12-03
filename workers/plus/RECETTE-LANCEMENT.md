@@ -1,5 +1,9 @@
 # Recette avant lancement
 
+## Plan compact de dernière recette — 3 décembre 2026
+
+[Inventaire, CSV officiels italiens, estimation d'écritures D1 et procédure groupée](RECETTE-DISTANTE-PLAN.md). Deux D1 et cinq KV neufs suffisent ; aucune création ni recette distante à ce stade.
+
 ## Phase 2 de migration — 3 décembre 2026
 
 Le candidat dispose d'une interface de récupération en trois langues, d'un parcours privé de revue et de recours, de profils et alertes cloisonnés par pays, d'un import italien quotidien préparé et d'une configuration de recette distante séparée. Les résultats et limites se trouvent dans [MIGRATION-RECETTE2.md](MIGRATION-RECETTE2.md). Aucun raccordement public, aucun import réel, aucune activation commerciale.

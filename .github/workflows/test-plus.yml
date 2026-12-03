@@ -58,7 +58,25 @@ jobs:
             --persist-to "${{ runner.temp }}/proxy-rehearsal" > /tmp/proxy-rehearsal.log 2>&1 &
           trap 'kill "$!" 2>/dev/null || true' EXIT
           curl --no-progress-meter --fail --retry 20 --retry-delay 1 --retry-connrefused -X POST http://localhost:8793/ > /tmp/proxy-rehearsal.json || { cat /tmp/proxy-rehearsal.log; exit 1; }
-          node --input-type=module -e "import assert from 'node:assert/strict'; import fs from 'node:fs'; assert.deepEqual(JSON.parse(fs.readFileSync('/tmp/proxy-rehearsal.json')), {isolated:true,partialQuarantined:true,accountMigrated:true,alertVerifiedPaused:true,erasedRestored:false,sessionsRevoked:true,d1Reconciled:true,creditsPreserved:true,italyPublished:true,italyGuarded:true});"
+          node --input-type=module -e "import assert from 'node:assert/strict'; import fs from 'node:fs'; const {italyFixtureBatchWrites,...checks}=JSON.parse(fs.readFileSync('/tmp/proxy-rehearsal.json')); assert.deepEqual(checks,{isolated:true,partialQuarantined:true,accountMigrated:true,alertVerifiedPaused:true,erasedRestored:false,sessionsRevoked:true,d1Reconciled:true,creditsPreserved:true,italyPublished:true,italyGuarded:true,italyStatsIsolated:true}); assert.ok(Number.isSafeInteger(italyFixtureBatchWrites) && italyFixtureBatchWrites>=33 && italyFixtureBatchWrites<=107); console.log(JSON.stringify({italyFixtureBatchWrites}));"
+      - name: Exécuter la recette distante compacte sur ressources émulées
+        run: |
+          TOKEN=$(node -p "'b'.repeat(64)")
+          HASH=$(node -e "console.log(require('node:crypto').createHash('sha256').update('b'.repeat(64)).digest('hex'))")
+          npx --yes wrangler@4 dev --local --config workers/plus/test/wrangler.remote.generated.jsonc --port 8795 \
+            --persist-to "${{ runner.temp }}/compact-rehearsal" \
+            --var "MIGRATION_REHEARSAL_SHA256:$HASH" --var "MIGRATION_REGISTRY_SECRET:$(node -p "'a'.repeat(64)")" \
+            --var "PLUS_ADMIN_TOKEN:local-only-fixture-admin-never-deployed" > /tmp/compact-rehearsal.log 2>&1 &
+          trap 'kill "$!" 2>/dev/null || true' EXIT
+          HOST=carburant-migration-recette2.fixture-test.workers.dev
+          URL=http://127.0.0.1:8795/internal/migration-rehearsal
+          test "$(curl --no-progress-meter --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null -w '%{http_code}' -X POST -H "Host: $HOST" "$URL")" = 404
+          test "$(curl --no-progress-meter -o /dev/null -w '%{http_code}' -H "Host: $HOST" -H "Authorization: Bearer $TOKEN" "$URL")" = 404
+          test "$(curl --no-progress-meter -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" "$URL")" = 404
+          CODE=$(curl --no-progress-meter -o /tmp/compact-rehearsal.json -w '%{http_code}' -X POST -H "Host: $HOST" -H "Authorization: Bearer $TOKEN" "$URL")
+          if [ "$CODE" != 200 ]; then cat /tmp/compact-rehearsal.json; cat /tmp/compact-rehearsal.log; exit 1; fi
+          node --input-type=module -e "import assert from 'node:assert/strict'; import fs from 'node:fs'; const {italyFixtureBatchWrites,...checks}=JSON.parse(fs.readFileSync('/tmp/compact-rehearsal.json')); assert.deepEqual(checks,{isolated:true,partialQuarantined:true,accountMigrated:true,alertVerifiedPaused:true,erasedRestored:false,sessionsRevoked:true,d1Reconciled:true,creditsPreserved:true,italyPublished:true,italyGuarded:true,italyStatsIsolated:true}); assert.ok(Number.isSafeInteger(italyFixtureBatchWrites) && italyFixtureBatchWrites>=33 && italyFixtureBatchWrites<=107); console.log(JSON.stringify({italyFixtureBatchWrites}));"
+          test "$(curl --no-progress-meter -o /dev/null -w '%{http_code}' -X POST -H "Host: $HOST" -H "Authorization: Bearer $TOKEN" "$URL")" = 409
       - name: Reproduire la régression Stripe sur SQLite Cloudflare
         run: |
           npx --yes wrangler@4 dev --local --config workers/plus/test/wrangler.storage.jsonc --port 8790 \
