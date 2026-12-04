@@ -102,3 +102,21 @@ Décisions réellement restantes : autorisation de cette recette isolée ; condu
 - **Recette distante interrompue (HTTP 409, `partial quarantine`).** Le KV partiel contient deux profils fictifs au lieu d'un : une seconde restauration a pu passer un contrôle de vacuité reposant sur une liste KV périmée. La cohérence éventuelle de KV est documentée par [Cloudflare](https://developers.cloudflare.com/kv/concepts/how-kv-works/). L'adresse de test a été désactivée et les ressources peuplées sont conservées en quarantaine, sans relance ni effacement.
 - Correctif : réservation atomique et irréversible des deux identifiants physiques de destination dans le registre SQLite indépendant avant toute écriture KV ; ce registre n'est jamais restauré avec les données. Tests de liste périmée, concurrence, identité de destination partagée et persistance après reconstruction du registre. Vérification locale de la recette compacte : HTTP 200, contrôle de rejeu HTTP 409, migration/restauration/effacement/crédits/Italie synthétique réussis, 68 écritures mesurées par l'import italien local. Cette mesure n'est **pas** une mesure distante de l'import.
 - La validation distante de bout en bout demeure bloquée : une nouvelle exécution nécessite des cibles de test fraîches, sans réutiliser les ressources peuplées. Aucune migration réelle, aucun import italien national, aucune opération Stripe réelle. Le jeton temporaire doit être révoqué après l'intervention.
+
+
+## Relance du 4 décembre 2026 — validation distante complète
+
+Le correctif de réservation durable (commit `fa0dae947e257aff8cd380451760d770eba59999`) a été vérifié sur Cloudflare, dans le Worker indépendant `carburant-migration-recette3`. Un contrôle supplémentaire injecte volontairement une liste KV faussement vide et exige que la seconde restauration soit bloquée **avant toute nouvelle lecture de la liste ou écriture**. Le test utilise les ID physiques vérifiés des cibles réelles de recette, jamais les stockages historiques.
+
+### Isolation et ressources
+
+L'ancien Worker est demeuré fermé, sans cron. Les espaces recette2 users-source (3 clés), subs-source (2 clés), users-partial (2 clés) et D1 stats-source (1 table) sont conservés sans modification. Les destinations recette2 users-restore, subs-restore et stats-restore, confirmées vides par API et métriques, ont été réutilisées. Seulement trois KV et une D1 source neufs ont été créés (préfixe recette3). Inventaire : 9/10 D1, 15 KV, 7 Workers, 15 classes SQLite Durable Objects. Aucun effacement de stockage antérieur ni opération de production.
+
+### Preuves
+
+- HTTP 200, tous les contrôles réussis : isolation, quarantaine, migration des deux profils fictifs, alerte vérifiée en pause, retrait de l'identité effacée, sessions révoquées, réconciliation D1, 5 crédits préservés, 33 stations italiennes publiées, import protégé et tables statistiques isolées.
+- Refus sans secret, mauvaise méthode et mauvaise route : 404 ; rejeu authentifié : 409. Vérification indépendante des cinq listes KV : une clé attendue dans chacune, exactement une écriture partielle persistante, aucune ancienne session ni donnée effacée dans la restauration réussie. L'ancien et le nouveau Worker sont fermés, sans activation commerciale.
+- L'import italien a signalé 68 écritures de lots D1. Après propagation des statistiques, le tableau de bord a confirmé 8 lignes écrites dans la D1 source et 100 dans la D1 restauration (135 lignes lues au total sur 24 h), soit 108 lignes écrites, 0,108 % du quota D1 quotidien gratuit de 100 000 pour l'exercice. Les 68 ne sont pas à ajouter aux 100. Ce n'est pas une qualification distante de l'import national.
+- Les résultats concernent exclusivement les fixtures. La procédure de production reste soumise à revue humaine, à l'inventaire et à la sauvegarde réels autorisés, ainsi qu'à la validation des preuves historiques. Ne jamais réutiliser les cibles désormais remplies. Révoquer le jeton temporaire de compte après la recette.
+
+La recette distante intégrée est validée. Les derniers essais Stripe restent séparés et exclusivement en mode test.

@@ -110,3 +110,8 @@ Avant toute nouvelle répétition, contrôler le nom et l'identifiant de chaque 
 - [ ] Attendre AdSense. Les récompenses réelles restent conditionnées à une régie compatible, à la vérification côté serveur et aux exigences de consentement. L'approbation publicitaire seule ne valide pas cette intégration.
 - [ ] Vérifier les métriques de quotas, définir les seuils et la procédure de dégradation. Refaire la recette finale sur mobile et ordinateur. Pour une ouverture par pays, valider les routes et règles propres à chaque pays.
 - [ ] Faire approuver séparément la bascule et son heure par le responsable. Garder les stockages de test isolés. Conserver une version de repli, les critères d'arrêt et les responsables identifiés. Le transfert réel, la publication et les éventuelles activations commerciales exigent une décision explicite ultérieure.
+
+
+## Validation distante intégrée du 4 décembre 2026
+
+La répétition finale du candidat (données strictement fictives) a réussi sur Cloudflare, avec verrou durable contre la réutilisation de cibles KV partielles. Voir [preuves et mesures D1](RECETTE-DISTANTE-PLAN.md#relance-du-4-décembre-2026--validation-distante-complète). 9/10 bases D1 utilisées, une place restante, 108 lignes D1 écrites au total. Ce résultat ne constitue pas une migration de production : raccordement historique et dernières recettes Stripe en mode test restent à organiser. PR en brouillon.

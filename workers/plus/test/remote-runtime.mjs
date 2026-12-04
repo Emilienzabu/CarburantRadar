@@ -37,7 +37,7 @@ export class FixtureRunGate extends DurableObject {
   }
 }
 async function authorized(request,env){
-  if(env.REHEARSAL_FIXTURE_ONLY!=='1'||!/^carburant-migration-recette2\.[a-z0-9-]+\.workers\.dev$/.test(env.REHEARSAL_HOST||'')||
+  if(env.REHEARSAL_FIXTURE_ONLY!=='1'||!/^carburant-migration-recette[23]\.[a-z0-9-]+\.workers\.dev$/.test(env.REHEARSAL_HOST||'')||
      new URL(request.url).hostname!==env.REHEARSAL_HOST||!/^([0-9a-f]{64})$/.test(env.MIGRATION_REHEARSAL_SHA256||''))return false;
   const token=request.headers.get('Authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
   if(!token)return false;
