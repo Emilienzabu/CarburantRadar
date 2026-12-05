@@ -589,7 +589,7 @@ test('Stripe de test vérifie les prix, évite les doublons et réserve l’acc�
     if (path === '/v1/customers') return Response.json({
       id: options.body.get('metadata[carburantradar_account]') === account ? 'cus_Test' : 'cus_Second',
     });
-    if (path === '/v1/subscriptions') return Response.json({data: existing});
+    if (path === '/v1/subscriptions') return Response.json({data: existing, has_more: false});
     if (path === '/v1/checkout/sessions') return Response.json({url: 'https://checkout.stripe.com/test'});
     if (path === '/v1/billing_portal/sessions') return Response.json({url: 'https://billing.stripe.com/test'});
     if (path === '/v1/subscriptions/' + subscription.id) return Response.json(subscription);
@@ -691,7 +691,71 @@ test('Stripe de test vérifie les prix, évite les doublons et réserve l’acc�
   assert.deepEqual(store.status(annualAccount, start).plus, {active: true, lifetime: false, until: annualExpiry * 1000});
   assert.equal(store.status(annualAccount, start).credits, 5);
   assert.equal(store.status(account, start).plus.active, false);
+  const nonPlus = {id: 'si_Base', price: {id: 'price_Base'}};
+  // Une liste tronquée ne prouve pas le retrait du tarif.
+  subscription.items = {data: [nonPlus]};
+  assert.equal((await webhook('customer.subscription.updated', subscription, {id: 'evt_priceChange'})).status, 503);
+  assert.equal(store.hasStripeEvent('evt_priceChange'), false);
+  assert.equal(store.status(annualAccount, start).plus.until, annualExpiry * 1000);
+  subscription.metadata = {};
+  subscription.items = {data: [nonPlus], has_more: false};
+  assert.equal((await webhook('customer.subscription.updated', subscription, {id: 'evt_priceChange'})).status, 200);
+  assert.equal(store.status(annualAccount, start).plus.active, false);
+  assert.equal(store.hasOpenSubscription(annualAccount), true);
+  subscription.items = {data: [{price: {id: 'price_Year'}, current_period_end: annualExpiry}]};
+  assert.equal((await webhook('invoice.paid', invoice('sub_Annual'))).status, 200);
+  assert.equal(store.status(annualAccount, start).plus.active, true);
+  subscription.items = {data: [], has_more: false};
+  subscription.status = 'canceled';
+  assert.equal((await webhook('customer.subscription.deleted', subscription)).status, 200);
+  assert.equal((await webhook('invoice.paid', invoice('sub_Annual'))).status, 200);
+  assert.equal(store.status(annualAccount, start).plus.active, false);
+  assert.equal(store.hasOpenSubscription(annualAccount), false);
+  assert.equal(store.status(annualAccount, start).credits, 5);
+  assert.equal(store.billingDetails(annualAccount).plan, 'year');
+  assert.equal(store.billingDetails(annualAccount).periodEnd, annualExpiry * 1000);
+  const {code} = await store.issue({months: 6, maxUses: 1}, start);
+  const gift = (await store.redeem(annualAccount, code, start)).plus;
+  assert.equal((await webhook('invoice.paid', invoice('sub_Annual'))).status, 200);
+  assert.deepEqual(store.status(annualAccount, start).plus, gift);
   assert.ok(calls.every(({headers}) => headers['Stripe-Version'] === '2025-04-30.basil'));
+});
+
+test('Checkout retrouve un abonnement et son tarif Plus sur une page suivante', async t => {
+  const store = ledger();
+  const account = 'd'.repeat(64);
+  const end = Math.floor(start / 1000) + 3600;
+  const env = {PLUS_BILLING_TEST: '1', STRIPE_SECRET_KEY: 'sk_test_fixture', STRIPE_WEBHOOK_SECRET: 'whsec_fixture',
+    STRIPE_MONTHLY_PRICE: 'price_Month', STRIPE_YEARLY_PRICE: 'price_Year', STRIPE_RETURN_URL: 'https://test.example/france/'};
+  store.saveCustomer(account, 'cus_Pages');
+  const closed = {id: 'sub_Old', status: 'canceled', metadata: {carburantradar_account: account}};
+  const open = {id: 'sub_Open', livemode: false, customer: 'cus_Pages', status: 'active', metadata: closed.metadata,
+    latest_invoice: {status: 'paid'}, items: {data: [{id: 'si_Base', price: {id: 'price_Base'}}], has_more: true}};
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const {pathname, searchParams} = new URL(url);
+    calls.push([init.method, pathname, searchParams.get('starting_after')]);
+    if (pathname === '/v1/prices/price_Month') return Response.json({livemode: false, active: true, currency: 'eur',
+      unit_amount: 100, recurring: {interval: 'month', interval_count: 1}});
+    if (pathname === '/v1/subscriptions') {
+      assert.equal(searchParams.get('customer'), 'cus_Pages');
+      return Response.json(searchParams.has('starting_after') ? {data: [open], has_more: false} : {data: [closed], has_more: true});
+    }
+    if (pathname === '/v1/subscriptions/sub_Open') return Response.json(open);
+    if (pathname === '/v1/subscription_items') {
+      assert.equal(searchParams.get('subscription'), 'sub_Open');
+      return Response.json({data: [{id: 'si_Plus', price: {id: 'price_Month'}, current_period_end: end}], has_more: false});
+    }
+    if (pathname === '/v1/checkout/sessions') return Response.json({url: 'https://checkout.stripe.com/test'});
+    throw new Error('Route de test inattendue');
+  });
+  const response = await handleRequest(request('/checkout', {account, plan: 'month'}), store, adminToken, start, env);
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, 'plus_already_active');
+  assert.deepEqual(store.status(account, start).plus, {active: true, lifetime: false, until: end * 1000});
+  assert.ok(calls.some(([,path,cursor]) => path === '/v1/subscriptions' && cursor === closed.id));
+  assert.ok(calls.some(([,path,cursor]) => path === '/v1/subscription_items' && cursor === 'si_Base'));
+  assert.ok(calls.every(([method]) => method === 'GET'));
 });
 
 test('le statut réconcilie un paiement existant et une ancienne livraison non appliquée peut être rejouée', async t => {
@@ -713,7 +777,7 @@ test('le statut réconcilie un paiement existant et une ancienne livraison non a
   t.mock.method(globalThis, 'fetch', async (uri, {method}) => {
     assert.equal(method, 'GET');
     reads++;
-    return Response.json(new URL(uri).pathname === '/v1/subscriptions' ? {data: [record]} : record);
+    return Response.json(new URL(uri).pathname === '/v1/subscriptions' ? {data: [record], has_more: false} : record);
   });
   const status = () => handleRequest(request('/status', {account, refresh: true}), store, adminToken, start, settings);
   const [left, right] = await Promise.all([status(), status()]);
@@ -730,4 +794,81 @@ test('le statut réconcilie un paiement existant et une ancienne livraison non a
     cancelAtPeriodEnd: true}, 'evt_old', start);
   assert.equal(store.hasStripeEvent('evt_old'), true);
   assert.equal(store.billingDetails(account).cancelAtPeriodEnd, true);
+});
+
+test('Checkout terminé libère sa tentative précise, puis la suppression reste liée à la résiliation', async t => {
+  const store = ledger();
+  const account = '3'.repeat(64);
+  const env = {PLUS_BILLING_TEST: '1', STRIPE_SECRET_KEY: 'sk_test_local', STRIPE_WEBHOOK_SECRET: 'whsec_local',
+    STRIPE_MONTHLY_PRICE: 'price_M', STRIPE_YEARLY_PRICE: 'price_Y', STRIPE_RETURN_URL: 'https://example.test/france/'};
+  const subscriptions = [];
+  const checkouts = [];
+  const price = {id: 'price_M', active: true, livemode: false, currency: 'eur', unit_amount: 100,
+    recurring: {interval: 'month', interval_count: 1}};
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const path = new URL(url).pathname;
+    if (path === '/v1/prices/price_M') return Response.json(price);
+    if (path === '/v1/customers') return Response.json({id: 'cus_Local'});
+    if (path === '/v1/subscriptions') return Response.json({data: subscriptions, has_more: false});
+    if (path === '/v1/checkout/sessions') {
+      const session = {object: 'checkout.session', id: 'cs_test_' + (checkouts.length + 1), livemode: false,
+        mode: 'subscription', client_reference_id: options.body.get('client_reference_id'), customer: options.body.get('customer'),
+        metadata: {carburantradar_attempt: options.body.get('metadata[carburantradar_attempt]')}};
+      checkouts.push(session);
+      return Response.json({...session, url: 'https://checkout.stripe.com/test'});
+    }
+    const sub = subscriptions.find(s => path === '/v1/subscriptions/' + s.id);
+    if (sub) return Response.json(sub);
+    throw new Error('appel Stripe inattendu : ' + path);
+  });
+  const open = async () => {
+    const res = await handleRequest(request('/checkout', {account, plan: 'month'}), store, adminToken, start, env);
+    assert.equal(res.status, 200);
+    const session = checkouts.at(-1);
+    const sub = {id: 'sub_' + checkouts.length, customer: session.customer, livemode: false, status: 'active',
+      metadata: {carburantradar_account: account}, items: {data: [{price, current_period_end: start / 1000 + 3600}]},
+      latest_invoice: {status: 'paid'}};
+    subscriptions.push(sub);
+    return {...session, status: 'complete', subscription: sub.id};
+  };
+  const deliver = async (id, type, object) => {
+    const raw = JSON.stringify({id: 'evt_' + id, type, livemode: false, data: {object}});
+    const timestamp = Math.floor(start / 1000);
+    const hash = createHmac('sha256', env.STRIPE_WEBHOOK_SECRET).update(timestamp + '.' + raw).digest('hex');
+    const webhook = new Request('https://example.test/stripe/webhook', {method: 'POST', body: raw,
+      headers: {'Stripe-Signature': 't=' + timestamp + ',v1=' + hash}});
+    assert.equal((await handleRequest(webhook, store, adminToken, start, env)).status, 200);
+  };
+  const cancel = async () => {
+    const sub = subscriptions.at(-1);
+    sub.status = 'canceled';
+    await deliver(sub.id, 'customer.subscription.deleted', sub);
+  };
+  const completed = 'checkout.session.completed';
+  const legacyAt = start - 7200000;
+  const legacyKey = crypto.randomUUID();
+  store.sql.exec('INSERT INTO stripe_checkout VALUES (?, ?, ?, ?)', account, legacyKey, 'month', legacyAt + 3600000);
+  const legacy = await handleRequest(request('/checkout', {account, plan: 'month'}), store, adminToken, legacyAt, env);
+  assert.equal(legacy.status, 200);
+  assert.equal(checkouts[0].metadata.carburantradar_attempt, null);
+  assert.equal(store.hasPendingCheckout(account, legacyAt), true);
+  const first = await open();
+  assert.ok(first.metadata.carburantradar_attempt);
+  for (const [i, change] of [{metadata: {}}, {status: 'open'}, {customer: 'cus_Other'},
+    {client_reference_id: '4'.repeat(64)}, {id: 'cs_test_other'}].entries()) {
+    await deliver('mismatch' + i, completed, {...first, ...change});
+    assert.equal(store.hasPendingCheckout(account, start), true);
+  }
+  await deliver('first', completed, first);
+  assert.equal(store.hasPendingCheckout(account, start), false);
+  await assert.rejects(erasePreviewBilling(store, env, account, start), {code: 'stripe_subscription_pending'});
+  await cancel();
+  const second = await open();
+  await deliver('first', completed, first);
+  await deliver('oldCopy', completed, first);
+  assert.equal(store.hasPendingCheckout(account, start), true);
+  await deliver('second', completed, second);
+  await cancel();
+  await erasePreviewBilling(store, env, account, start);
+  assert.equal(store.isErased(account), true);
 });

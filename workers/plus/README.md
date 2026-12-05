@@ -70,7 +70,7 @@ Pour le retour de recette, relever le type d’événement, le code HTTP et le s
 
 ## Publicités récompensées
 
-Le panneau de simulation couvre l’accord volontaire, le refus, la fermeture, l’absence d’inventaire et la récompense d’un crédit simulé. Le quota reste de dix récompenses sur cinq heures glissantes. Le composant suit les quatre événements GPT et teste les doublons sans charger GPT. L’historique affiche les 20 dernières opérations enregistrées. Les récompenses précédentes conservent leur valeur dans l’historique.
+Un visionnage simulé terminé ajoute un crédit utilisable au solde du compte de préproduction. Un solde de 5 passe à 6 même si la confirmation arrive deux fois. Un refus, une fermeture anticipée ou une annonce indisponible laisse le solde intact. Les simulations et les récompenses vérifiées partagent un quota de dix attributions par compte sur cinq heures glissantes. Le composant suit les quatre événements GPT et teste les doublons sans charger GPT. L’historique affiche les 20 dernières opérations enregistrées. Les récompenses précédentes conservent leur valeur dans l’historique.
 
 Google documente des rappels HTTP GET de validation serveur pour l’inventaire récompensé Web. Après l’ouverture d’Ad Manager, relever le chemin complet du bloc récompensé Web, vérifier que les réglages de validation serveur sont disponibles pour ce bloc et récupérer la documentation du format des rappels, de leur preuve d’authenticité et du mécanisme de référence utilisateur. Le détail de ces paramètres reste à vérifier avec Google. [Annonces récompensées Web](https://support.google.com/admanager/answer/9116812?hl=fr) · [Exemple GPT](https://developers.google.com/publisher-tag/samples/display-rewarded-ad)
 

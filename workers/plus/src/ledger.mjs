@@ -68,6 +68,11 @@ export class PlusLedger {
         plan TEXT NOT NULL,
         expires INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS stripe_checkout_session (
+        account TEXT PRIMARY KEY NOT NULL,
+        attempt TEXT NOT NULL,
+        session_id TEXT NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS stripe_subscription (
         id TEXT PRIMARY KEY NOT NULL,
         account TEXT NOT NULL,
@@ -201,7 +206,7 @@ export class PlusLedger {
       this.sql.exec('DELETE FROM stripe_billing_details WHERE id IN (SELECT id FROM stripe_subscription WHERE account = ?)', account);
       // Keep global event fingerprints so old confirmations cannot reward a new account.
       this.sql.exec("UPDATE ad_reward SET account = '' WHERE account = ?", account);
-      for (const table of ['member', 'gift_use', 'stripe_customer', 'stripe_checkout', 'stripe_subscription',
+      for (const table of ['member', 'gift_use', 'stripe_customer', 'stripe_checkout', 'stripe_checkout_session', 'stripe_subscription',
         'stripe_billing_check', 'credit_entry', 'credit_access', 'preview_ad', 'request_limit',
         'trip_result', 'extra_alert', 'extra_alert_delivery']) {
         this.sql.exec('DELETE FROM ' + table + ' WHERE account = ?', account);
@@ -413,6 +418,11 @@ export class PlusLedger {
     return this.row('SELECT customer FROM stripe_customer WHERE account = ?', account)?.customer;
   }
 
+  subscriptionRecord(id) {
+    return this.row(`SELECT s.account, d.plan, d.period_end FROM stripe_subscription s
+      LEFT JOIN stripe_billing_details d ON d.id = s.id WHERE s.id = ?`, id);
+  }
+
   hasOpenSubscription(account) {
     return !!this.row(`SELECT 1 FROM stripe_subscription
       WHERE account = ? AND status IN ('active', 'past_due', 'unpaid', 'trialing', 'paused') LIMIT 1`, account);
@@ -469,9 +479,32 @@ export class PlusLedger {
     }
     // Stripe requires at least thirty minutes of validity when the session is created.
     const expires = now + 60 * 60 * 1000;
-    const key = crypto.randomUUID();
+    // Older unexpired attempts must retry with the exact Stripe parameters used at creation.
+    const key = 'v2-' + crypto.randomUUID();
     this.sql.exec('INSERT OR REPLACE INTO stripe_checkout VALUES (?, ?, ?, ?)', account, key, plan, expires);
     return {key, expires};
+  }
+
+  rememberCheckoutSession(account, key, sessionId) {
+    if (!/^cs_test_[a-zA-Z0-9]+$/.test(sessionId || '')) return;
+    this.sql.exec(`INSERT OR REPLACE INTO stripe_checkout_session (account, attempt, session_id)
+      SELECT account, attempt, ? FROM stripe_checkout WHERE account = ? AND attempt = ?`, sessionId, account, key);
+  }
+
+  completeCheckoutSession(session) {
+    const account = session.client_reference_id;
+    const key = session.metadata?.carburantradar_attempt;
+    if (session.object !== 'checkout.session' || session.status !== 'complete' || session.livemode !== false ||
+        typeof account !== 'string' || typeof key !== 'string' || typeof session.id !== 'string' ||
+        typeof session.customer !== 'string' || typeof session.subscription !== 'string') return;
+    this.transaction(() => {
+      const completed = this.row(`DELETE FROM stripe_checkout WHERE account = ? AND attempt = ?
+        AND EXISTS (SELECT 1 FROM stripe_checkout_session WHERE account = ? AND attempt = ? AND session_id = ?)
+        AND EXISTS (SELECT 1 FROM stripe_customer WHERE account = ? AND customer = ?)
+        AND EXISTS (SELECT 1 FROM stripe_subscription WHERE account = ? AND id = ?)
+        RETURNING account`, account, key, account, key, session.id, account, session.customer, account, session.subscription);
+      if (completed) this.sql.exec('DELETE FROM stripe_checkout_session WHERE account = ? AND attempt = ?', account, key);
+    });
   }
 
   async syncSubscription(id, update) {

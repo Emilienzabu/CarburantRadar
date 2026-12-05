@@ -115,3 +115,13 @@ Avant toute nouvelle répétition, contrôler le nom et l'identifiant de chaque 
 ## Validation distante intégrée du 4 décembre 2026
 
 La répétition finale du candidat (données strictement fictives) a réussi sur Cloudflare, avec verrou durable contre la réutilisation de cibles KV partielles. Voir [preuves et mesures D1](RECETTE-DISTANTE-PLAN.md#relance-du-4-décembre-2026--validation-distante-complète). 9/10 bases D1 utilisées, une place restante, 108 lignes D1 écrites au total. Ce résultat ne constitue pas une migration de production : raccordement historique et dernières recettes Stripe en mode test restent à organiser. PR en brouillon.
+
+## Complément du 5 décembre 2026 — droits Stripe et fin de Checkout
+
+Le test serveur utilise des événements signés avec une clé fictive et des réponses Stripe simulées. Il couvre le retrait d’un tarif Plus pendant la période payée, sa réintroduction, une résiliation dont le tarif a disparu et la livraison tardive d’une ancienne facture. Le code offert et le solde du compte conservent leur valeur. Une réponse de liste incomplète peut être réessayée.
+
+Avant un nouveau Checkout, le serveur recherche l’abonnement sur les pages suivantes de l’historique Stripe. Si le premier groupe de lignes d’un abonnement ne contient pas le tarif Plus, le serveur consulte la suite avant de conclure à son retrait. Un curseur incohérent ou la limite de huit pages supplémentaires suspend l’opération.
+
+Pour les nouveaux Checkout de test, la confirmation signée libère la tentative locale lorsque la session, la tentative, le client et l’abonnement correspondent au compte. Le compte peut être supprimé après résiliation effective, même si Checkout vient de se terminer. Une ancienne tentative créée avant ce changement conserve son délai de sécurité d’une heure.
+
+La prochaine vérification dans Stripe Workbench utilise un compte fictif de préproduction et une nouvelle session. Relever le type d’événement, le code HTTP et l’état Plus avant et après résiliation immédiate, puis renvoyer une ancienne facture. Vérifier également le renouvellement et le refus avec une horloge Stripe de test.

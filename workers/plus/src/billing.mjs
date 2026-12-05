@@ -55,10 +55,9 @@ async function createCheckout(ledger, env, account, plan, now, created) {
   const stripeCustomer = ledger.customer(account) || (await stripe('POST', '/customers', env,
     {'metadata[carburantradar_account]': account}, 'plus-customer-' + account)).id;
   const customer = ledger.saveCustomer(account, stripeCustomer);
-  const existing = await customerSubscriptions(customer, env);
-  const open = existing.find(item => item.metadata?.carburantradar_account === account && !closedStatuses.has(item.status));
-  if (open) {
-    if (subscriptionId.test(open.id || '')) await readAndSaveSubscription(ledger, env, open.id, now);
+  const existing = await findCustomerSubscription(customer, env, account, ledger);
+  if (existing && !closedStatuses.has(existing.status)) {
+    await readAndSaveSubscription(ledger, env, existing.id, now);
     throw new LedgerError(ledger.status(account, now, created).plus.active ? 'plus_already_active' : 'stripe_subscription_pending', 409);
   }
   const attempt = ledger.checkoutAttempt(account, plan, now);
@@ -66,6 +65,7 @@ async function createCheckout(ledger, env, account, plan, now, created) {
     mode: 'subscription',
     customer,
     client_reference_id: account,
+    ...(attempt.key.startsWith('v2-') ? {'metadata[carburantradar_attempt]': attempt.key} : {}),
     'line_items[0][price]': prices[plan],
     'line_items[0][quantity]': '1',
     'payment_method_types[0]': 'card',
@@ -74,6 +74,7 @@ async function createCheckout(ledger, env, account, plan, now, created) {
     cancel_url: env.STRIPE_RETURN_URL + '?plus=annule',
     expires_at: String(Math.floor(attempt.expires / 1000)),
   }, 'plus-checkout-' + attempt.key);
+  if (attempt.key.startsWith('v2-')) ledger.rememberCheckoutSession(account, attempt.key, session.id);
   return {url: session.url};
 }
 
@@ -106,24 +107,65 @@ export async function billingPortal(ledger, env, account) {
   return {url: session.url};
 }
 
-async function customerSubscriptions(customer, env) {
-  const {data} = await stripe('GET', '/subscriptions?customer=' + customer + '&status=all&limit=100', env);
-  if (!Array.isArray(data)) throw new LedgerError('billing_unavailable', 503);
-  return data;
+// Les deux listes Stripe utilisent le même curseur. L'absence de tarif ou
+// d'abonnement n'est établie qu'après lecture de la dernière page.
+async function* stripePages(first, path, env) {
+  let page = first;
+  const cursors = new Set();
+  for (;;) {
+    if (!Array.isArray(page?.data)) throw new LedgerError('billing_unavailable', 503);
+    yield page.data;
+    if (page.has_more === false) return;
+    const cursor = page.data.at(-1)?.id;
+    if (page.has_more !== true || typeof cursor !== 'string' || !cursor ||
+        cursors.has(cursor) || cursors.size >= 8) throw new LedgerError('billing_unavailable', 503);
+    cursors.add(cursor);
+    page = await stripe('GET', path + '&starting_after=' + encodeURIComponent(cursor), env);
+  }
+}
+
+async function findCustomerSubscription(customer, env, account, ledger) {
+  const path = '/subscriptions?customer=' + encodeURIComponent(customer) + '&status=all&limit=100';
+  let latest = null;
+  for await (const entries of stripePages(await stripe('GET', path, env), path, env)) {
+    for (const entry of entries) {
+      if (!subscriptionId.test(entry.id || '')) throw new LedgerError('billing_unavailable', 503);
+      if (entry.metadata?.carburantradar_account !== account && ledger.subscriptionRecord(entry.id)?.account !== account) continue;
+      if (!closedStatuses.has(entry.status)) return entry;
+      latest ??= entry;
+    }
+  }
+  return latest;
+}
+
+async function plusItem(subscription, env) {
+  const prices = Object.values(configuredPrices(env));
+  const path = '/subscription_items?subscription=' + encodeURIComponent(subscription.id) + '&limit=100';
+  for await (const entries of stripePages(subscription.items, path, env)) {
+    const item = entries.find(entry => prices.includes(entry.price?.id));
+    if (item) return item;
+  }
+  return null;
 }
 
 async function readAndSaveSubscription(ledger, env, id, now, event) {
   return ledger.syncSubscription(id, async () => {
     if (event && ledger.hasStripeEvent(event)) return;
     const subscription = await stripe('GET', '/subscriptions/' + id + '?expand%5B%5D=latest_invoice', env);
-    const account = subscription.metadata?.carburantradar_account;
+    if (subscription.id !== id) throw new LedgerError('billing_unavailable', 503);
+    const saved = ledger.subscriptionRecord(id);
+    const account = saved?.account || subscription.metadata?.carburantradar_account;
     if (subscription.livemode !== false || !/^[a-f0-9]{64}$/.test(account || '') ||
         ledger.customer(account) !== subscription.customer) return;
     const prices = configuredPrices(env);
-    const items = subscription.items?.data;
-    if (!Array.isArray(items)) throw new LedgerError('billing_unavailable', 503);
-    const item = items.find(entry => Object.values(prices).includes(entry.price?.id));
-    if (!item) return;
+    const terminal = ['canceled', 'incomplete_expired'].includes(subscription.status);
+    const item = terminal && saved ? null : await plusItem(subscription, env);
+    if (!item) {
+      if (saved) ledger.saveStripeSubscription(id, account, {until: 0, status: subscription.status,
+        plan: terminal ? saved.plan : null, periodEnd: terminal ? saved.period_end : null,
+        cancelAtPeriodEnd: subscription.cancel_at_period_end === true}, event, now);
+      return;
+    }
     const plan = item.price.id === prices.month ? 'month' : 'year';
     const periodEnd = Number.isSafeInteger(item.current_period_end) ? item.current_period_end * 1000 : null;
     const paid = subscription.latest_invoice?.status === 'paid';
@@ -146,11 +188,7 @@ export async function reconcileBilling(ledger, env, account, now, force) {
         saved.cancelAtPeriodEnd || saved.paidUntil > now)) return;
   }
   await ledger.refreshBilling(account, now, async () => {
-    const subscriptions = await customerSubscriptions(customer, env);
-    const linked = subscriptions.filter(item => item.metadata?.carburantradar_account === account &&
-      subscriptionId.test(item.id || ''));
-    const open = linked.find(item => !closedStatuses.has(item.status));
-    const latest = open || linked[0];
+    const latest = await findCustomerSubscription(customer, env, account, ledger);
     if (latest) await readAndSaveSubscription(ledger, env, latest.id, now);
   });
 }
@@ -190,5 +228,8 @@ export async function stripeWebhook(request, ledger, env, now) {
   }
   // Relire la version actuelle pour que l'ordre de livraison des événements n'ait pas d'effet.
   await readAndSaveSubscription(ledger, env, id, now, event.id);
+  if (event.type === 'checkout.session.completed' && object.mode === 'subscription') {
+    ledger.completeCheckoutSession(object);
+  }
   return {received: true};
 }
