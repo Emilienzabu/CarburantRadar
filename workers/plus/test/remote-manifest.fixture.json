@@ -1,0 +1,19 @@
+{
+  "host":"carburant-migration-recette2.fixture-test.workers.dev",
+  "baseline":{
+    "plan":"free",
+    "d1":["00000000-0000-0000-0000-000000000071","00000000-0000-0000-0000-000000000072","00000000-0000-0000-0000-000000000073","00000000-0000-0000-0000-000000000074","00000000-0000-0000-0000-000000000075","00000000-0000-0000-0000-000000000076"],
+    "kv":["00000000000000000000000000000071","00000000000000000000000000000072","00000000000000000000000000000073","00000000000000000000000000000074","00000000000000000000000000000075","00000000000000000000000000000076","00000000000000000000000000000077"]
+  },
+  "kv":{
+    "LEGACY_USERS":{"name":"carburant-migration-recette2-users-source","id":"00000000000000000000000000000061"},
+    "LEGACY_SUBS":{"name":"carburant-migration-recette2-subs-source","id":"00000000000000000000000000000062"},
+    "RESTORE_USERS":{"name":"carburant-migration-recette2-users-restore","id":"00000000000000000000000000000063"},
+    "RESTORE_SUBS":{"name":"carburant-migration-recette2-subs-restore","id":"00000000000000000000000000000064"},
+    "PARTIAL_USERS":{"name":"carburant-migration-recette2-users-partial","id":"00000000000000000000000000000065"}
+  },
+  "d1":{
+    "DB_STATS":{"name":"carburant-migration-recette2-stats-source","id":"00000000-0000-0000-0000-000000000061"},
+    "RESTORE_STATS":{"name":"carburant-migration-recette2-stats-restore","id":"00000000-0000-0000-0000-000000000062"}
+  }
+}

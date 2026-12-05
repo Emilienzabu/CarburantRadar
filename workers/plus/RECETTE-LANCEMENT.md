@@ -1,0 +1,127 @@
+# Recette avant lancement
+
+## Plan compact de dernière recette — 3 décembre 2026
+
+[Inventaire, CSV officiels italiens, estimation d'écritures D1 et procédure groupée](RECETTE-DISTANTE-PLAN.md). Deux D1 et cinq KV neufs suffisent ; aucune création ni recette distante à ce stade.
+
+## Phase 2 de migration — 3 décembre 2026
+
+Le candidat dispose d'une interface de récupération en trois langues, d'un parcours privé de revue et de recours, de profils et alertes cloisonnés par pays, d'un import italien quotidien préparé et d'une configuration de recette distante séparée. Les résultats et limites se trouvent dans [MIGRATION-RECETTE2.md](MIGRATION-RECETTE2.md). Aucun raccordement public, aucun import réel, aucune activation commerciale.
+
+## Mise à jour — 3 décembre 2026
+
+La PR contient désormais un candidat de bascule intégré du proxy historique, un inventaire durable fermé par défaut, une revendication à deux preuves, le contrôle de propriété des alertes et un registre indépendant d'effacement. Les tests incluent une interruption volontaire, une reprise et un retour arrière sur des données fictives. Voir [MIGRATION-REPETITION.md](MIGRATION-REPETITION.md) pour le périmètre, les résultats, les quotas gratuits et les conditions de raccordement restantes. Aucun déploiement ni accès aux ressources distantes de migration n'est effectué dans cette intervention.
+
+## État de la recette — 2 décembre 2026
+
+La PR #51 reste en brouillon. La préproduction est séparée des comptes et des données réels. Le lancement commercial, les publicités récompensées réelles et les nouvelles notifications réelles ne sont pas autorisés à ce stade.
+
+| Domaine | État | Preuve ou limite |
+|---|---|---|
+| Comptes et Brevo | Validé en préproduction | Inscription, activation, 5 crédits initiaux, réinitialisation, connexion et suppression testées par l'utilisateur. Connexion Gmail et enregistrement du nouveau mot de passe également confirmés dans les journaux du serveur. |
+| Crédits et Plus | Validé en tests et sur les parcours manuels déjà exécutés | Crédit quotidien glissant, absence de double débit, Radar 10 minutes, analyse, trajet, codes et simulation. La publicité réelle reste hors recette. |
+| Stripe | Validé partiellement | Paiements mensuel et annuel de test, activation, portail et résiliation à échéance testés manuellement. Résiliation immédiate, renouvellement, échecs et événements hors ordre couverts par les tests serveur. Livraisons réelles en mode test de résiliation immédiate et cycle accéléré de renouvellement à contrôler dans Stripe. |
+| Migration et restauration | Répétition distante réussie | Quatre KV et deux D1 isolés contiennent uniquement des données fictives. Préservation des profils, échéances et métadonnées, exclusion des comptes, sessions et alertes effacés confirmée. Aucun compte historique réel importé. |
+| France, Espagne et Italie | Validé pour les parcours existants testés | Suite Playwright et contrôles du bundle avec prix simulés. La préproduction Plus actuelle sert la France. Une recette intégrée du futur proxy et des fonctionnalités destinées à chaque pays reste nécessaire avant leur activation respective. |
+| Contrôles de livraison | Validé | 33 tests serveur, dry-run Wrangler et CI Plus du 2 décembre réussis. [CI Plus](https://github.com/Emilienzabu/CarburantRadar/actions/runs/46974623050) |
+
+### Authentification des e-mails de sécurité
+
+Test manuel du message de confirmation de suppression, avec suivi des clics et des ouvertures présent dans les deux cas.
+
+| Indicateur | Gmail | Dynadot (essais précédents) |
+|---|---|---|
+| SPF | PASS | PASS |
+| DKIM | PASS | FAIL — Computed bodyhash is different from the expected one |
+| DMARC | PASS | Non indiqué |
+| Domaine de signature | carburantradar.fr | carburantradar.fr |
+| Sélecteur | brevo1 | brevo1 |
+| Serveur d'envoi | gx.d.sender-sib.com | gx.d.sender-sib.com |
+| IP d'envoi | 77.32.148.24 | 77.32.148.24 |
+| Politique DMARC | p=none | p=none (DNS public vérifié précédemment) |
+
+Brevo (ticket 5704352) a confirmé la bonne configuration du domaine et de la clé publique brevo1, la signature après réécriture des liens et l'indisponibilité de la désactivation du suivi sur cette offre. Le résultat Gmail écarte l'idée selon laquelle le suivi ferait systématiquement échouer DKIM. Il renforce l'hypothèse d'une différence dans la réception Dynadot ou sa vérification, sans établir où ni pourquoi le corps diverge. Transmettre au support Dynadot les résultats et les identifiants techniques, sans lien de sécurité actif. Aucun changement DNS ni désactivation du suivi nécessaire pour cette étape. Ne pas interpréter p=none comme une politique de rejet. [Vérification DKIM](https://www.rfc-editor.org/rfc/rfc6376.html)
+
+### Diagnostic de connexion Gmail
+
+Le compte préexistant était actif et contenait une empreinte de mot de passe du format attendu. Le serveur a confirmé `password_persisted` à 22 h 47 puis `session_issued` à 23 h 03, heure de Paris, après ouverture directe de la page de connexion. Aucune trace de connexion correspondante n'a été retrouvée pour la tentative infructueuse précédente. La cause exacte de cette tentative reste inconnue. Le diagnostic ciblé a expiré le 2 décembre à 23 h 05, heure de Paris, et ne peut plus émettre de nouvelles traces. Son instrumentation est retirée de la PR pour les prochains déploiements. Le contrôle de persistance du mot de passe est conservé.
+
+## Constat sur le proxy historique
+
+Le bundle Cloudflare fourni utilise `USERS` pour les profils et les sessions, `SUBS` pour les alertes, `DB_STATS` pour l'activité et `DB_ITALIE` pour les prix italiens. L'adaptateur de répétition conserve les trois routes de prix du bundle et dirige les routes de compte vers le stockage sécurisé. Il laisse les anciennes écritures et le déclencheur planifié hors de la répétition. Le bundle fourni reste hors du dépôt.
+
+| Point | État et décision |
+|---|---|
+| Inscriptions et sessions historiques | L'adresse n'était pas vérifiée, la vérification d'unicité reposait sur KV et les sessions duraient 180 jours. Basculer les routes de compte ensemble. Vérifier la maîtrise de la boîte et de l'ancien compte avant import, préserver la date de création, réinitialiser le mot de passe et révoquer tous les anciens jetons. Traiter les collisions manuellement. |
+| Compte et Plus | L'identité et la date de création viennent du serveur. L'identifiant Plus, les soldes et les droits ne viennent pas du client. Vérifier le transfert du compte témoin avec historique, puis rejouer les essais de crédit quotidien, récompense et débit simultané. |
+| Alertes | Les alertes KV historiques ne portent pas l'identité du compte. Préserver la possibilité de les réassocier après preuve, par exemple via un identifiant d'alerte détenu et vérifié. Écarter les rattachements ambigus. Vérifier l'authentification des futures routes d'écriture et limiter les destinations push aux fournisseurs attendus. |
+| Statistiques et administration | Le code historique accepte un e-mail fourni par le client et peut enregistrer une ville. Retirer cette collecte ou dériver l'identité d'une session vérifiée avant tout rapprochement. Revoir la nécessité des accès d'administration nominatifs. |
+| Journaux | Les refus Brevo utilisent des catégories fixes et le statut HTTP. Contrôler aussi les journaux Cloudflare, Brevo et Stripe pour limiter les adresses, lieux, identifiants de session et liens de récupération. Ne publier que les résultats agrégés de recette. |
+
+## Sauvegarde, effacement et restauration
+
+La recette locale utilise `test/wrangler.migration.jsonc` et crée quatre espaces KV et deux bases D1 émulés. Les identifiants factices ne désignent aucune ressource distante. Ce fichier est réservé à `wrangler dev --local`.
+
+La recette Cloudflare a été exécutée avec succès le 1er décembre sur les ressources ci-dessous. Elles ont été créées vides puis peuplées uniquement de données fictives. Les garder séparées du Worker public et de ses liaisons. La seconde base D1 permet de vérifier un import isolé sans restaurer la base source en place.
+
+| Type | Nom | Rôle |
+|---|---|---|
+| KV | `carburant-preprod-migration-users-source` | Profils et sessions fictifs |
+| KV | `carburant-preprod-migration-subs-source` | Alertes fictives |
+| KV | `carburant-preprod-migration-users-restore` | Restauration des profils |
+| KV | `carburant-preprod-migration-subs-restore` | Restauration des alertes |
+| D1 | `carburant-preprod-migration-stats-source` | Statistiques fictives |
+| D1 | `carburant-preprod-migration-stats-restore` | Cible de restauration des statistiques |
+
+Avant toute nouvelle répétition, contrôler le nom et l'identifiant de chaque ressource dans Cloudflare et utiliser des cibles vides distinctes. Les six ressources de la première répétition contiennent désormais les fixtures. Ne réutiliser aucun identifiant de `carburant_users`, `carburant_subs`, `carburant-stats` ou `carburant-italie`. Le Worker de test local ne doit pas être publié.
+
+1. Utiliser uniquement des espaces KV et D1 isolés avec des données fictives pour la première recette Cloudflare. Bloquer les écritures concurrentes pendant la capture. Prélever un inventaire et comparer les nombres de comptes, sessions et alertes sans afficher leurs clés.
+2. Créer une clé aléatoire de 32 octets et la garder dans un coffre distinct de l'archive. `sealKvBackup` chiffre avec AES-256-GCM et conserve les valeurs, métadonnées et échéances. Retenir sept jours pour la recette, puis supprimer l'archive et la clé selon le calendrier approuvé. La limite cryptographique de lecture ne supprime pas le fichier.
+3. Tenir un registre des effacements séparé des stockages restaurés. Avant d'ouvrir la cible, rejouer les demandes sur D1 et sur le stockage des comptes et de Plus. La restauration KV ignore les profils et alertes marqués effacés ainsi que les sessions historiques. Elle exige deux espaces vides, neufs, dont les identifiants Cloudflare ont été vérifiés indépendamment. Le registre indépendant réserve atomiquement chacun de ces identifiants avant écriture ; une réservation n'est jamais libérée, y compris en cas d'interruption. Conserver le registre et ses réservations hors du rollback. En cas d'échec partiel, conserver les cibles isolées et recommencer uniquement sur de nouveaux espaces distincts.
+4. Vérifier que les comptes supprimés, leurs sessions et les alertes attribuées ne reviennent pas. Vérifier qu'un compte témoin conserve ses préférences, ses crédits et ses droits. Garder les alertes ambiguës hors du service jusqu'à résolution. Documenter séparément les pièces à conserver et la purge des traces de Brevo.
+5. Pour revenir en arrière, couper le trafic vers la version en échec. Conserver les écritures acceptées depuis la bascule pour les réconcilier avant de rouvrir le service. Restaurer dans des ressources isolées, rejouer les effacements, vérifier les compteurs puis remettre en service la dernière version validée avec les sessions anciennes révoquées. La restauration D1 en place écrase la base ciblée. Ne jamais l'exécuter sur la base de production pendant une répétition.
+
+[KV Cloudflare](https://developers.cloudflare.com/kv/api/list-keys/) · [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) · [Restauration SQLite Cloudflare](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)
+
+## Quotas gratuits et vérifications
+
+- Workers. 100 000 requêtes par jour, 10 ms de CPU et 50 sous-requêtes par invocation. Le parcours de connexion, le volume de géocodage et les tâches planifiées demandent des mesures séparées. [Limites Workers](https://developers.cloudflare.com/workers/platform/limits/)
+- KV. 100 000 clés lues et 1 000 écritures, suppressions et opérations de liste par jour pour chaque catégorie d'opération. Un lot de 83 clés demande environ 83 lectures et deux listes à la taille actuelle. Garder les inventaires complets hors des requêtes utilisateurs. [Tarifs KV](https://developers.cloudflare.com/kv/platform/pricing/)
+- D1. 5 millions de lignes lues et 100 000 écrites par jour, 5 Go au total. Surveiller en priorité l'import italien et les scans des statistiques, puis mesurer avant d'ajouter un index. [Tarifs D1](https://developers.cloudflare.com/d1/platform/pricing/)
+- Durable Objects. 100 000 requêtes et 13 000 Go-secondes par jour, avec plafonds SQLite distincts. Un appel Plus peut traverser plusieurs objets et les écritures d'index sont comptées. Mesurer les appels et lignes écrites par opération, puis fixer un seuil d'alerte. Observability reste au réglage actuel vu la consommation déclarée. [Tarifs Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/)
+
+## Brouillon des mentions et conditions de lancement
+
+- Mentions légales. Ajouter l'identité et les coordonnées publiques de l'éditeur, le directeur de la publication lorsque requis, les informations d'immatriculation et de TVA applicables, et l'identité et les coordonnées exactes des hébergeurs. Renseigner les champs après validation des informations. [Mentions obligatoires](https://entreprendre.service-public.gouv.fr/vosdroits/F37351)
+- Confidentialité. Décrire le traitement des comptes, sessions, favoris, préférences, véhicules, noms personnalisés, localisation et alertes, crédits, facturation et e-mails. Pour chaque finalité, indiquer la base légale validée, les destinataires, les éventuels transferts, la durée ou ses critères, les droits et leur point de contact. Expliquer l'effacement, les sauvegardes temporaires et la conservation des pièces comptables. Prévoir un résumé au formulaire d'inscription et un lien accessible depuis l'application. [Information des personnes](https://www.cnil.fr/fr/conformite-rgpd-information-des-personnes-et-transparence)
+- Abonnements. Confirmer l'entité qui facture, les prix et les taxes, les conditions, le renouvellement, le droit de rétractation applicable, le parcours de résiliation, la médiation et la conservation des documents. Vérifier les règles applicables si l'offre est ouverte à l'Espagne et à l'Italie. [Commerce en ligne](https://entreprendre.service-public.gouv.fr/vosdroits/F23455) · [Conservation des documents](https://entreprendre.service-public.gouv.fr/vosdroits/F10029)
+- Publicités. Attendre la décision AdSense. Identifier les tags, le recueil du consentement lorsque requis et les règles de la régie avant activation. Vérifier la confirmation serveur avant toute récompense réelle.
+
+## Feu vert de lancement
+
+- [x] Recette automatisée, dry-run, test de compte Gmail et vérification de restauration fictive sur Cloudflare.
+- [x] DKIM, SPF et DMARC validés sur Gmail pour la confirmation de suppression.
+- [ ] Poursuivre l'investigation Dynadot. Suivre les autres boîtes et les refus de livraison. Ce défaut de réception reste à documenter avant ouverture publique.
+- [ ] Finaliser le raccordement au proxy historique en préproduction. Construire une répétition intégrée de bascule avec comptes vérifiés et alertes attribuées. Vérifier les données de profil et l'identifiant Plus, puis l'effacement et la reprise des écritures après restauration. Prévoir l'inscription et la vérification par adresse réelle en environnement commercial seulement après validation.
+- [ ] Finaliser les protections et routes héritées (authentification des alertes, statistiques, administration, limites et données personnelles). Valider CSP, CORS, isolation et coût avec les trois versions du site. Refaire le parcours normal de connexion Gmail sans lien direct pour exclure une régression de navigation.
+- [ ] Exécuter le test Stripe en mode test de résiliation immédiate, vérifier les livraisons signées dans Workbench et tester le renouvellement avec une horloge Stripe. Vérifier l'absence de coupure pendant la finalisation, le retrait après expiration ou refus de paiement, et le portail.
+- [ ] Faire valider les mentions légales, la confidentialité, les conditions d'abonnement, l'entité responsable et la conformité par la personne adulte responsable de l'activité. Confirmer les durées de conservation et le traitement des données des prestataires.
+- [ ] Vérifier les conditions de distribution et de paiement de l'APK Google Play avant de proposer Plus dans l'application Android. [Règles de paiement Google Play](https://support.google.com/googleplay/android-developer/answer/9858738?hl=fr)
+- [ ] Attendre AdSense. Les récompenses réelles restent conditionnées à une régie compatible, à la vérification côté serveur et aux exigences de consentement. L'approbation publicitaire seule ne valide pas cette intégration.
+- [ ] Vérifier les métriques de quotas, définir les seuils et la procédure de dégradation. Refaire la recette finale sur mobile et ordinateur. Pour une ouverture par pays, valider les routes et règles propres à chaque pays.
+- [ ] Faire approuver séparément la bascule et son heure par le responsable. Garder les stockages de test isolés. Conserver une version de repli, les critères d'arrêt et les responsables identifiés. Le transfert réel, la publication et les éventuelles activations commerciales exigent une décision explicite ultérieure.
+
+
+## Validation distante intégrée du 4 décembre 2026
+
+La répétition finale du candidat (données strictement fictives) a réussi sur Cloudflare, avec verrou durable contre la réutilisation de cibles KV partielles. Voir [preuves et mesures D1](RECETTE-DISTANTE-PLAN.md#relance-du-4-décembre-2026--validation-distante-complète). 9/10 bases D1 utilisées, une place restante, 108 lignes D1 écrites au total. Ce résultat ne constitue pas une migration de production : raccordement historique et dernières recettes Stripe en mode test restent à organiser. PR en brouillon.
+
+## Complément du 5 décembre 2026 — droits Stripe et fin de Checkout
+
+Le test serveur utilise des événements signés avec une clé fictive et des réponses Stripe simulées. Il couvre le retrait d’un tarif Plus pendant la période payée, sa réintroduction, une résiliation dont le tarif a disparu et la livraison tardive d’une ancienne facture. Le code offert et le solde du compte conservent leur valeur. Une réponse de liste incomplète peut être réessayée.
+
+Avant un nouveau Checkout, le serveur recherche l’abonnement sur les pages suivantes de l’historique Stripe. Si le premier groupe de lignes d’un abonnement ne contient pas le tarif Plus, le serveur consulte la suite avant de conclure à son retrait. Un curseur incohérent ou la limite de huit pages supplémentaires suspend l’opération.
+
+Pour les nouveaux Checkout de test, la confirmation signée libère la tentative locale lorsque la session, la tentative, le client et l’abonnement correspondent au compte. Le compte peut être supprimé après résiliation effective, même si Checkout vient de se terminer. Une ancienne tentative créée avant ce changement conserve son délai de sécurité d’une heure.
+
+La prochaine vérification dans Stripe Workbench utilise un compte fictif de préproduction et une nouvelle session. Relever le type d’événement, le code HTTP et l’état Plus avant et après résiliation immédiate, puis renvoyer une ancienne facture. Vérifier également le renouvellement et le refus avec une horloge Stripe de test.

@@ -1,0 +1,32 @@
+{
+  "name": "carburant-migration-ui-local-only",
+  "main": "migration-ui-runtime.mjs",
+  "compatibility_date": "2026-11-26",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {"directory":"../.migration-assets","binding":"ASSETS","run_worker_first":true},
+  "vars": {
+    "MIGRATION_REGISTRY_SECRET":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "PLUS_ADMIN_TOKEN":"local-only-fixture-admin-never-deployed",
+    "PROXY_ALLOWED_ORIGIN":"http://localhost:8794",
+    "PLUS_ALERTS_PREVIEW":"1",
+    "PLUS_RADAR_PREVIEW":"1"
+  },
+  "kv_namespaces": [
+    {"binding":"LEGACY_USERS","id":"00000000000000000000000000000031"},
+    {"binding":"LEGACY_SUBS","id":"00000000000000000000000000000032"}
+  ],
+  "d1_databases": [
+    {"binding":"DB_STATS","database_name":"migration-ui-stats-local","database_id":"00000000-0000-0000-0000-000000000031"},
+    {"binding":"DB_ITALIE","database_name":"migration-ui-italy-local","database_id":"00000000-0000-0000-0000-000000000032"}
+  ],
+  "durable_objects":{
+    "bindings":[
+      {"name":"MIGRATION_REGISTRY","class_name":"FixtureRegistry"},
+      {"name":"SECURE_ACCOUNTS","class_name":"FixtureAccounts"},
+      {"name":"PLUS_STATE","class_name":"PlusState"},
+      {"name":"FIXTURE_MAIL","class_name":"FixtureMail"}
+    ]
+  },
+  "migrations":[{"tag":"fixture-v1","new_sqlite_classes":["FixtureRegistry","FixtureAccounts","PlusState","FixtureMail"]}]
+}

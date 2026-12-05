@@ -1,0 +1,9 @@
+.cr-migration-links{display:grid;gap:8px;margin:12px 0}
+.cr-migration-link{color:var(--accent);font-size:12px;line-height:1.35;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+.cr-migration-link:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+[hidden]{display:none!important}
+.cr-money-page [data-migration-alert-form]{display:grid;gap:10px}
+.cr-money-page [data-migration-alert-list]{list-style:none;padding:0;margin:0}
+.cr-money-page [data-migration-alert-form] input[type=range]{width:100%;accent-color:var(--money-accent)}
+.cr-money-page [data-migration-alert-form] output{color:var(--money-accent);font-weight:700}
+.cr-money-page [data-migration-login]{margin-top:12px}
