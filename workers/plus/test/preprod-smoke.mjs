@@ -49,3 +49,10 @@ assert.equal((await post('/plus/stripe/webhook')).status, 400);
 assert.equal((await post('/logout', {token})).status, 200);
 assert.equal((await post('/plus/status', {}, token)).status, 401);
 console.log('Préproduction locale vérifiée : PWA, comptes de test, Plus, webhook et simulation fermée.');
+
+// Static assets normally redirect .html to the clean URL. Older installed
+// service workers can reject that redirect during an account navigation.
+const accountAlias = await fetch(origin + '/france/compte.html', {redirect: 'manual'});
+assert.equal(accountAlias.status, 200);
+assert.equal(accountAlias.headers.get('location'), null);
+assert.match(await accountAlias.text(), /compte-preprod\.js/);

@@ -198,7 +198,9 @@ export async function servePreview(request, env) {
     return forwardPlus(request, bindings, headers, authenticate, () => false, true);
   }
   if (['/france/compte', '/france/compte.html', '/france/compte-preprod.js', '/france/compte-preprod.css', '/france/compte-errors.js'].includes(pathname)) {
-    const asset = await env.ASSETS.fetch(request);
+    // Serve the alias directly so older service workers do not swallow the asset redirect.
+    if (pathname === '/france/compte.html') url.pathname = '/france/compte';
+    const asset = await env.ASSETS.fetch(pathname === '/france/compte.html' ? new Request(url, request) : request);
     const isolated = new Headers(asset.headers);
     for (const [key, value] of Object.entries(headers)) isolated.set(key, value);
     isolated.set('Referrer-Policy', 'no-referrer');

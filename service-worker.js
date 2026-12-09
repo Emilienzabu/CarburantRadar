@@ -30,6 +30,8 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // Account forms must use a fresh navigation and never fall back to an offline app page.
+  if (/^\/(?:france|espagne|italie)\/compte(?:\.html)?\/?$/.test(url.pathname)) return;
   const navigation = request.mode === 'navigate' ||
     (request.headers.get('accept') || '').includes('text/html');
   if (navigation) {

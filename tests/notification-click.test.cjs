@@ -13,6 +13,7 @@ function setup(windows = []) {
   const result = {};
   const clients = { matchAll: async () => windows, openWindow: async url => { result.opened = url; } };
   const self = {
+    location: new URL(scope),
     registration: {
       scope,
       showNotification: async (title, options) => { result.notice = { title, options }; },
@@ -28,6 +29,12 @@ function setup(windows = []) {
   }
   return {
     result,
+    navigateAccount(path) {
+      handlers.fetch({
+        request: new Request(new URL(path, scope), {headers: {accept: 'text/html'}}),
+        respondWith() { assert.fail('Navigation du compte interceptée par le cache'); },
+      });
+    },
     push: payload => invoke("push", { data: { json: () => payload } }),
     click: payload => invoke("notificationclick", { notification: {
       data: payload,
@@ -92,4 +99,12 @@ test("les alertes historiques restent lisibles avec un identifiant seul", async 
   const { click, result } = setup();
   await click({ stationId: data.stationId });
   assert.equal(result.opened, scope + "france/?notif=1#station=" + data.stationId);
+});
+
+test("les formulaires de compte restent hors du cache du service worker", () => {
+  const { navigateAccount } = setup();
+  for (const country of ["france", "espagne", "italie"]) {
+    navigateAccount(`/${country}/compte#suppression`);
+    navigateAccount(`/${country}/compte.html?mode=recuperation`);
+  }
 });
