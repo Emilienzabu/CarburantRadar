@@ -1,6 +1,17 @@
+import sys
+import traceback
 from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
+def report_test_failure(exc_type, error, trace):
+    traceback.print_exception(exc_type, error, trace)
+    frame = traceback.extract_tb(trace)[-1]
+    # Keep the failing assertion visible in GitHub's check annotations.
+    detail = str(error).splitlines()[0] if str(error) else frame.line
+    print(f"::error file=tests/account_production.py,line={frame.lineno}::{detail}", file=sys.stderr)
+
+
+sys.excepthook = report_test_failure
 root = Path("workers/plus/.account-production-assets")
 host = "https://carburantradar.fr"
 proxy = "https://carburant-proxy.emilienzabukovec09.workers.dev"
@@ -42,7 +53,7 @@ def mock(route):
 with sync_playwright() as pw:
     with pw.chromium.launch() as browser:
         for device in [pw.devices["Pixel 7"], {"viewport": {"width": 1440, "height": 900}}]:
-            page = browser.new_page(**device)
+            page = browser.new_page(**device, service_workers="block")
             page.route("**/*", mock)
             page.add_init_script("""
                 localStorage.setItem('cr_onboarding_vu', 'true');
@@ -54,17 +65,17 @@ with sync_playwright() as pw:
                 before = len(requests)
                 page.goto(f"{host}/france/compte.html#{mode}={token}")
                 expect(page.locator("#form")).to_be_visible()
-                assert "#" not in page.url
+                expect(page).to_have_url(f"{host}/france/compte.html")
                 assert len(requests) == before
                 if mode == "verify":
                     page.locator("#email").fill(email)
                 if mode != "delete":
                     page.locator("#password").fill("synthetic-browser-password")
-                page.locator("#submit").click()
+                with page.expect_response(lambda response: response.url == proxy + path and response.request.method == "POST") as submitted:
+                    page.locator("#submit").click()
                 expect(page.locator("#form")).to_be_hidden()
-                assert requests[-1][0] == path
-                assert requests[-1][1]["country"] == "france"
-                assert requests[-1][1]["code"] == token
+                assert submitted.value.request.post_data_json["country"] == "france"
+                assert submitted.value.request.post_data_json["code"] == token
                 if mode == "delete":
                     expect(page.locator("#status")).to_have_text("Compte supprimé.")
             before = len(requests)
@@ -82,9 +93,12 @@ with sync_playwright() as pw:
                 assert page.evaluate(f"localStorage.getItem('cr_migration_profile_{country}_cr_preferred_fuel')") == "SP98"
                 page.locator("#compteEmail").fill(email)
                 page.locator("#compteMdp").fill("synthetic-browser-password")
-                page.locator("#btnActionCompte").click()
+                with page.expect_response(lambda response: response.url == proxy + "/login" and response.request.method == "POST") as signed_in:
+                    page.locator("#btnActionCompte").click()
                 expect(page.locator("#compteEmailAffiche")).to_have_text(email)
-                assert requests[-1] == ("/login", {"email": email, "password": "synthetic-browser-password", "country": country})
+                assert signed_in.value.request.post_data_json == {
+                    "email": email, "password": "synthetic-browser-password", "country": country,
+                }
                 page.evaluate("localStorage.removeItem('cr_account_token'); localStorage.removeItem('cr_account_email')")
             page.close()
 print("Trois confirmations explicites et lien invalide vérifiés sur mobile et ordinateur. Inscriptions ES et IT vérifiées.")
