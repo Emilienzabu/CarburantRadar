@@ -79,5 +79,8 @@ export async function erasePlus(plus, secret, email, created) {
     method: 'POST', headers: {Authorization: 'Bearer ' + secret},
     body: JSON.stringify({account: await accountIdentity(email, created)}),
   });
-  if (!result.ok) throw Object.assign(new Error('Plus erasure failed'), {status: result.status});
+  if (!result.ok) {
+    const details = await result.json().catch(() => null);
+    throw Object.assign(new Error('Plus erasure failed'), {status: result.status, code: details?.error});
+  }
 }

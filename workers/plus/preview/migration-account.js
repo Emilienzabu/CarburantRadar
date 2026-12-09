@@ -1,11 +1,12 @@
 (() => {
   const t = window.crMigrationText, country = window.crMigrationCountry;
+  const proxy = document.documentElement.dataset.accountProxy || location.origin;
   const get = id => document.getElementById(id), home = '/' + country + '/';
   document.documentElement.lang = t.lang;
   document.querySelectorAll('[data-word]').forEach(node => {node.textContent = t[node.dataset.word];});
   get('home-link').href = get('back-link').href = home;
   get('login-link').href = home + '?compte=connexion';
-  get('review-link').href = home + 'compte?mode=review'; get('appeal-link').href = home + 'compte?mode=appeal';
+  get('review-link').href = home + 'compte.html?mode=review'; get('appeal-link').href = home + 'compte.html?mode=appeal';
   const [fragment, code] = location.hash.slice(1).split('=');
   const query = new URL(location.href).searchParams.get('mode');
   const mode = fragment || query || 'historique';
@@ -42,7 +43,9 @@
     const headers={'Content-Type':'application/json'};
     if (needsSession) headers.Authorization='Bearer '+(localStorage.getItem('cr_account_token')||'');
     try {
-      const response=await fetch(endpoints[mode], {method:'POST',headers,body:JSON.stringify(body),cache:'no-store'});
+      const response=await fetch(new URL(endpoints[mode], proxy), {
+        method:'POST',headers,body:JSON.stringify(body),cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
+      });
       const result=await response.json();
       if(!response.ok){get('status').textContent=t[result.error] || (response.status===429?t.rate_limited:t.unavailable);return;}
       get('form').hidden=true;get('intro').hidden=true;

@@ -65,8 +65,8 @@ function validPriceInput(url) {
 }
 
 // This Worker is a cutover candidate, tested separately; it never calls the
-// historical account, administration or notification routes. No scheduled
-// handler, payment, real reward or notification is enabled here.
+// historical account, administration or notification routes. Billing is
+// opt-in; fixture Workers always keep it disabled.
 export async function migrationProxyFetch(request, env, ctx) {
   const url = new URL(request.url);
   const {pathname} = url;
@@ -96,10 +96,15 @@ export async function migrationProxyFetch(request, env, ctx) {
     const isAdmin = async () => keyMatches(request.headers.get('X-Admin-Key'), env.ADMIN_SECRET);
 
     if (pathname.startsWith('/plus/')) {
-      // Never expose payment/reward/simulation endpoints on a rehearsal Worker.
-      if (['/plus/checkout', '/plus/portal', '/plus/stripe/webhook', '/plus/issue'].includes(pathname) ||
-          pathname.startsWith('/plus/simulation/')) return reply({error: 'not_found'}, 404);
+      const billingEnabled = env.PLUS_BILLING_LIVE === '1' && env.REHEARSAL_FIXTURE_ONLY !== '1';
+      if (pathname === '/plus/issue' || pathname.startsWith('/plus/simulation/') ||
+          (!billingEnabled && ['/plus/checkout', '/plus/portal', '/plus/stripe/webhook'].includes(pathname))) {
+        return reply({error: 'not_found'}, 404);
+      }
       if (request.method !== 'POST') return reply({error: 'method_not_allowed'}, 405);
+      if (pathname === '/plus/stripe/webhook') {
+        return await forwardPlus(request, env, headers, identity, () => false);
+      }
       const body = await boundedJson(request, 12000);
       if (!body) return reply({error: 'invalid_request'}, 400);
       const safe = new Request(request.url, {method: 'POST', headers: {'Content-Type': 'application/json',

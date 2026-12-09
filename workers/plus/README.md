@@ -1,6 +1,6 @@
 # CarburantRadar Plus
 
-Ce service gère les crédits, les codes offerts et les abonnements Stripe de test. Le compte et la session restent vérifiés par `carburant-proxy`.
+Ce service gère les crédits, les codes offerts et les abonnements Stripe. Le compte et la session restent vérifiés par `carburant-proxy`.
 
 - Le solde démarre à cinq crédits sur chaque compte. La première récupération d’un crédit gratuit est possible immédiatement. Chaque récupération suivante est disponible 24 heures après la précédente. Les crédits réclamés s’accumulent.
 - Les codes offrent six mois, douze mois ou un accès à vie. Une durée offerte prolonge un accès temporaire en cours. Les codes peuvent avoir une échéance et un quota global. Chaque compte peut utiliser un code une seule fois.
@@ -108,7 +108,25 @@ Les utilitaires ne sont exposés par aucune route publique et ne sont pas rattac
 - Faire valider le titulaire du compte Stripe et AdSense et les informations du vendeur par le représentant légal. Préparer les CGU, CGV et mentions de confidentialité avec les traitements liés au compte, aux crédits, aux paiements et aux annonces. Faire vérifier le prix total, le renouvellement, le droit de rétractation applicable et le parcours de résiliation en ligne. [Règles françaises du commerce en ligne](https://entreprendre.service-public.gouv.fr/vosdroits/F23455)
 - Vérifier les règles de paiement Google Play applicables à l’APK avant d’ouvrir l’abonnement dans la version distribuée sur le Store. [Règles Google Play sur les paiements](https://support.google.com/googleplay/android-developer/answer/9858738?hl=fr)
 - Mettre en place et tester une CMP certifiée et les choix de consentement applicables en France et dans les autres régions visées avant toute demande publicitaire. Tester le refus et le retrait du consentement. [Exigences Google pour les CMP](https://support.google.com/admanager/answer/13554116?hl=fr) · [Cookies et traceurs, CNIL](https://cnil.fr/fr/cookies-et-autres-traceurs/regles/cookies/FAQ)
-- Après validation explicite, prévoir des tarifs, des secrets, une destination Stripe et des espaces de stockage dédiés à la production. Le code actuel n’accepte que Stripe de test. L’ouverture des paiements réels nécessitera une modification et une nouvelle revue. Activer les publicités séparément après vérification du rappel serveur chez Google et du parcours de consentement.
+### Liaison privée pour les e-mails de compte
+
+Le Worker décrit par `wrangler.verification-mail.jsonc` reçoit les demandes du proxy sécurisé via la liaison `VERIFICATION_MAIL`. Sa configuration coupe le sous-domaine public, les aperçus et les journaux de requêtes. Le Worker refuse les envois tant que `ACCOUNT_MAIL_LIVE=1` et le secret `BREVO_API_KEY` ne sont pas configurés. La liste de boîtes autorisées en préproduction reste appliquée par le Worker de test.
+
+La commande `node workers/plus/prepare-migration-preview.mjs --production` assemble les pages d’accueil et les formulaires France, Espagne et Italie dans `workers/plus/.account-production-assets/`. Chaque formulaire peut appeler uniquement le proxy de production dans sa politique CSP. Les soumissions refusent les redirections et n'envoient pas de référent. La recette locale conserve ses appels à la même origine.
+
+Au moment de la bascule, superposer les fichiers générés à la publication existante et raccorder le Worker du proxy sécurisé avant d’activer le nouveau menu Compte. Vérifier `https://carburantradar.fr/france/compte.html` avant d'activer la liaison d'e-mails. Les liens de vérification, récupération et suppression utilisent un fragment. Les reçus ne contiennent aucun lien de sécurité. Vérifier la réception des trois messages sur des boîtes de recette autorisées avant l'ouverture.
+
+### Configuration du candidat de production
+
+Le [fichier exemple du proxy](examples/wrangler.proxy-candidate.example.jsonc) documente les liaisons et classes nécessaires. Il contient des identifiants fictifs et maintient le mode recette. Vérifier les liaisons KV/D1, Plus et e-mails dans une configuration privée dédiée. Configurer séparément les secrets `MIGRATION_REGISTRY_SECRET` et `PLUS_ADMIN_TOKEN`. La recette ne doit utiliser que des copies synthétiques et un service e-mail de test.
+
+
+La configuration du dépôt laisse la facturation réelle désactivée. Pour la recette de production, utiliser un Worker Plus privé avec un stockage distinct de la préproduction. Relier le proxy au Worker privé avec la liaison `PLUS`. Les identifiants clients, les événements et les abonnements Stripe de test restent dans leur stockage de test.
+
+- Activer `PLUS_BILLING_LIVE=1` sur le proxy et sur le Worker Plus privé. Laisser `PLUS_BILLING_TEST` désactivé sur le Worker privé. Quand les deux modes sont demandés, la facturation reste indisponible.
+- Configurer les deux tarifs EUR de production (100 centimes par mois et 1 000 centimes par an), la clé Stripe de production, le secret de la destination et le retour HTTPS vers la page France de production. Configurer les clés exclusivement dans les secrets Cloudflare.
+- Configurer la destination Stripe de production sur `/plus/stripe/webhook`, avec les mêmes types d’événements que la recette de test, puis valider le portail et les livraisons signées. Le proxy transmet les octets signés à l’identique. Le service vérifie que les tarifs, les abonnements relus et les événements correspondent au mode configuré.
+- Garder les publicités désactivées au lancement. Les pages de pays conservent la balise de vérification AdSense. L’activation des annonces et des récompenses suit la validation du consentement et du mécanisme de confirmation serveur.
 
 ## Radar, trajets et alertes de préproduction
 

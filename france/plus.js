@@ -193,7 +193,7 @@
     billing.querySelector('.cr-plus-note').remove();
     billing.querySelector('[data-plus-plan=month]').textContent = 'Choisir l’offre mensuelle';
     billing.querySelector('[data-plus-plan=year]').textContent = 'Choisir l’offre annuelle';
-    billing.insertAdjacentHTML('beforeend', '<p class="cr-money-notice">Offres Stripe de test. Renouvellement automatique. Résiliable à tout moment, avec accès jusqu’à la fin de la période payée.</p>');
+    billing.insertAdjacentHTML('beforeend', '<p class="cr-money-notice"><span data-plus-test-notice>Offres Stripe de test. </span>Renouvellement automatique. Résiliable à tout moment, avec accès jusqu’à la fin de la période payée.</p>');
     plusPage.querySelector('.cr-money-inner').append(dialog);
     dialog.prepend(billing);
     const creditLogin = login.cloneNode(true);
@@ -292,7 +292,7 @@
       plus_lifetime_already_active: 'Tu as déjà le Plus à vie.',
       plus_already_active: 'Ton accès Plus est déjà actif.',
       stripe_subscription_pending: 'Stripe a déjà un abonnement pour ce compte. Vérification en cours.',
-      checkout_other_plan_pending: 'Un autre paiement de test est déjà en cours. Tu peux reprendre la même offre.',
+      checkout_other_plan_pending: 'Un autre paiement est déjà en cours. Tu peux reprendre la même offre.',
       credits_insufficient: 'Ton solde de crédits est insuffisant.',
       confirmation_required: 'Ton accès a changé. Relance l’action pour vérifier les crédits nécessaires.',
       reward_limit: 'La limite des publicités est atteinte.',
@@ -308,10 +308,15 @@
     };
     let busy = false;
     let checked = '';
+    let testBilling = false;
 
     function showState(data) {
       const {credits, plus} = data;
       const subscriptionInfo = data.billing?.subscription;
+      testBilling = data.billing?.test === true;
+      const billingAvailable = typeof data.billing?.test === 'boolean';
+      billing.querySelector('[data-plus-test-notice]').hidden = !testBilling;
+      portal.textContent = testBilling ? 'Gérer mon abonnement de test' : 'Gérer mon abonnement';
       status.textContent = plus.lifetime ? 'Ton accès Plus est actif à vie.'
         : plus.active ? 'Ton accès Plus est actif jusqu’au ' + date(plus.until) + '.'
         : !waiting.hidden ? 'Confirmation Stripe en cours'
@@ -322,7 +327,7 @@
         const price = subscriptionInfo.plan === 'year' ? '10 €/an' : '1 €/mois';
         const paid = subscriptionInfo.paidUntil > Date.now();
         const next = subscriptionInfo.cancelAtPeriodEnd ? 'Fin de l’abonnement le ' : 'Prochain renouvellement le ';
-        subscription.textContent = plan + ' · ' + price + ' · Test' +
+        subscription.textContent = plan + ' · ' + price + (testBilling ? ' · Test' : '') +
           (subscriptionInfo.status === 'active' && paid && subscriptionInfo.periodEnd ? ' · ' + next + date(subscriptionInfo.periodEnd)
             : ' · Paiement en attente');
       }
@@ -335,8 +340,8 @@
           ' · ' + (creditReasons[entry.reason] || 'Crédits') + ' · ' + date(entry.time);
         return row;
       }));
-      billing.hidden = data.billing?.test !== true || plus.active || !data.billing?.canCheckout || !waiting.hidden;
-      portal.hidden = data.billing?.test !== true || !data.billing.hasCustomer;
+      billing.hidden = !billingAvailable || plus.active || !data.billing?.canCheckout || !waiting.hidden;
+      portal.hidden = !billingAvailable || !data.billing.hasCustomer;
       analysisState = data.analysis ? {token: getToken(), expires: data.analysis.expires,
         plusUntil: plus.until, lifetime: plus.lifetime} : null;
       alertSection.hidden = !Array.isArray(data.alerts);
@@ -680,8 +685,8 @@
         if (latest && (!payment || confirmed(latest))) showState(latest);
         if (latest && payment && !confirmed(latest) && !latest.plus.active) status.textContent = 'Confirmation Stripe en attente';
         if (!latest && login.hidden) status.textContent = 'Statut indisponible.';
-        if (returned === 'annule') message.textContent = 'Paiement de test annulé.';
-        if (payment) message.textContent = confirmed(latest) ? 'Abonnement de test confirmé.'
+        if (returned === 'annule') message.textContent = testBilling ? 'Paiement de test annulé.' : 'Paiement annulé.';
+        if (payment) message.textContent = confirmed(latest) ? (testBilling ? 'Abonnement de test confirmé.' : 'Abonnement confirmé.')
           : 'Stripe n’a pas encore confirmé le paiement. Le statut sera actualisé à ton retour sur cette page.';
       })();
       statusRefresh = task;

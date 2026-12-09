@@ -4,7 +4,8 @@ import {test} from 'node:test';
 import {createHmac} from 'node:crypto';
 import {PlusLedger} from '../src/ledger.mjs';
 import {handleRequest} from '../src/http.mjs';
-import {erasePreviewBilling} from '../src/billing.mjs';
+import {migrationProxyFetch} from '../src/migration-proxy.mjs';
+import {eraseBillingAccount} from '../src/billing.mjs';
 import {forwardPlus} from '../src/proxy.mjs';
 import {deliverExtraAlerts} from '../src/scheduled-alerts.mjs';
 import {nearby} from '../src/advanced.mjs';
@@ -391,12 +392,12 @@ test('la suppression protège un paiement en cours et vérifie directement les a
     assert.equal(new URL(url).hostname, 'api.stripe.com');
     return Response.json({data: status ? [{status}] : [], has_more: false});
   });
-  await assert.rejects(erasePreviewBilling(store, env, account, start), {code: 'stripe_checkout_open'});
+  await assert.rejects(eraseBillingAccount(store, env, account, start), {code: 'stripe_checkout_open'});
   const later = start + 3600000;
-  await assert.rejects(erasePreviewBilling(store, env, account, later), {code: 'stripe_subscription_pending'});
+  await assert.rejects(eraseBillingAccount(store, env, account, later), {code: 'stripe_subscription_pending'});
   assert.equal(store.status(account, later).credits, 6);
   status = null;
-  await erasePreviewBilling(store, env, account, later);
+  await eraseBillingAccount(store, env, account, later);
   assert.equal(store.customer(account), undefined);
   assert.deepEqual(store.history(account), []);
 });
@@ -567,24 +568,29 @@ test('le traitement planifié envoie une fois par jour et transmet la station ci
   assert.equal((await handleRequest(request('/scheduled/alerts', {}), store, adminToken, now, alertPreview)).status, 403);
 });
 
-test('Stripe de test vérifie les prix, évite les doublons et réserve l’accès aux paiements confirmés', async t => {
+async function checkStripeBilling(t, liveMode) {
   const store = ledger();
   const account = 'a'.repeat(64);
   const annualAccount = 'b'.repeat(64);
   const settings = {PLUS_BILLING_TEST: '1', STRIPE_SECRET_KEY: 'sk_test_fixture', STRIPE_WEBHOOK_SECRET: 'whsec_fixture',
     STRIPE_MONTHLY_PRICE: 'price_Month', STRIPE_YEARLY_PRICE: 'price_Year',
     STRIPE_RETURN_URL: 'https://preprod.example.test/france/'};
+  if (liveMode) {
+    delete settings.PLUS_BILLING_TEST;
+    settings.PLUS_BILLING_LIVE = '1';
+    settings.STRIPE_SECRET_KEY = 'sk_live_fixture';
+  }
   const calls = [];
   let existing = [];
-  let subscription = {id: 'sub_Test', livemode: false, customer: 'cus_Test', status: 'active',
+  let subscription = {id: 'sub_Test', livemode: liveMode, customer: 'cus_Test', status: 'active',
     metadata: {carburantradar_account: account}, latest_invoice: {status: 'paid'},
     items: {data: [{price: {id: 'price_Month'}, current_period_end: Math.floor(start / 1000) + 3600}]}};
   t.mock.method(globalThis, 'fetch', async (uri, options) => {
     const path = new URL(uri).pathname;
     calls.push({path, ...options});
-    if (path === '/v1/prices/price_Month') return Response.json({livemode: false, active: true, currency: 'eur',
+    if (path === '/v1/prices/price_Month') return Response.json({livemode: liveMode, active: true, currency: 'eur',
       unit_amount: 100, recurring: {interval: 'month', interval_count: 1}});
-    if (path === '/v1/prices/price_Year') return Response.json({livemode: false, active: true, currency: 'eur',
+    if (path === '/v1/prices/price_Year') return Response.json({livemode: liveMode, active: true, currency: 'eur',
       unit_amount: 1000, recurring: {interval: 'year', interval_count: 1}});
     if (path === '/v1/customers') return Response.json({
       id: options.body.get('metadata[carburantradar_account]') === account ? 'cus_Test' : 'cus_Second',
@@ -597,8 +603,8 @@ test('Stripe de test vérifie les prix, évite les doublons et réserve l’acc�
   });
   const call = (path, payload = {}, env = settings) =>
     handleRequest(request(path, {account, ...payload}), store, adminToken, start, env);
-  assert.equal((await call('/checkout', {plan: 'month'}, {...settings, PLUS_BILLING_TEST: '0'})).status, 503);
-  assert.equal((await call('/checkout', {plan: 'month'}, {...settings, STRIPE_SECRET_KEY: 'sk_live_fixture'})).status, 503);
+  assert.equal((await call('/checkout', {plan: 'month'}, {...settings, PLUS_BILLING_TEST: '0', PLUS_BILLING_LIVE: '0'})).status, 503);
+  assert.equal((await call('/checkout', {plan: 'month'}, {...settings, STRIPE_SECRET_KEY: liveMode ? 'sk_test_fixture' : 'sk_live_fixture'})).status, 503);
   assert.equal((await call('/checkout', {plan: 'month'})).status, 200);
   assert.equal((await call('/checkout', {plan: 'month'})).status, 200);
   assert.equal((await call('/checkout', {plan: 'year'})).status, 409);
@@ -610,11 +616,12 @@ test('Stripe de test vérifie les prix, évite les doublons et réserve l’acc�
   existing = [{id: 'sub_Test', metadata: {carburantradar_account: account}, status: 'active'}];
   assert.equal((await call('/checkout', {plan: 'month'})).status, 409);
   assert.equal(store.status(account, start).plus.active, true);
-  const monthlyDetails = (await (await call('/status')).json()).billing.subscription;
-  assert.equal(monthlyDetails.plan, 'month');
+  const {billing} = await (await call('/status')).json();
+  assert.equal(billing.test, !liveMode);
+  assert.equal(billing.subscription.plan, 'month');
   existing = [];
   let eventSequence = 0;
-  const event = (type, object, {live = false, skew = 0, tampered = false, id = 'evt_' + ++eventSequence} = {}) => {
+  const event = (type, object, {live = liveMode, skew = 0, tampered = false, id = 'evt_' + ++eventSequence} = {}) => {
     const raw = JSON.stringify({id, api_version: '2026-11-18.endive', livemode: live, type, data: {object}}, null, 2);
     const timestamp = Math.floor(start / 1000) + skew;
     const hmac = createHmac('sha256', settings.STRIPE_WEBHOOK_SECRET).update(timestamp + '.' + raw).digest('hex');
@@ -622,12 +629,22 @@ test('Stripe de test vérifie les prix, évite les doublons et réserve l’acc�
       headers: {'Stripe-Signature': 't=' + timestamp + ',v1=' + hmac}, body: tampered ? raw + ' ' : raw});
   };
   const bindings = {PLUS: {fetch: (url, init) => handleRequest(new Request(url, init), store, adminToken, start, settings)}};
-  const webhook = (type, object, options) =>
-    forwardPlus(event(type, object, options), bindings, {});
+  const productionProxy = {...bindings, SECURE_ACCOUNTS: {}, MIGRATION_REGISTRY: {}, PLUS_BILLING_LIVE: '1'};
+  const webhook = (type, object, options) => {
+    const signed = event(type, object, options);
+    return liveMode ? migrationProxyFetch(signed, productionProxy) : forwardPlus(signed, bindings, {});
+  };
+  if (liveMode) {
+    const signed = event('customer.subscription.created', subscription);
+    const fixtureProxy = {...productionProxy, REHEARSAL_FIXTURE_ONLY: '1'};
+    assert.equal((await migrationProxyFetch(signed, fixtureProxy)).status, 404);
+    const oversized = new Request(signed.url, {method: 'POST', headers: signed.headers, body: 'x'.repeat(1024 * 1024 + 1)});
+    assert.equal((await migrationProxyFetch(oversized, productionProxy)).status, 413);
+  }
   const invoice = id => ({object: 'invoice', parent: {
     type: 'subscription_details', subscription_details: {subscription: id},
   }});
-  for (const options of [{live: true}, {skew: 301}, {tampered: true}]) {
+  for (const options of [{live: !liveMode}, {skew: 301}, {tampered: true}]) {
     assert.equal((await webhook('customer.subscription.created', subscription, options)).status, 400);
   }
   subscription.latest_invoice.status = 'open';
@@ -684,7 +701,7 @@ test('Stripe de test vérifie les prix, évite les doublons et réserve l’acc�
   assert.equal(calls.at(-1).body.get('line_items[0][price]'), 'price_Year');
   assert.equal(store.status(annualAccount, start).plus.active, false);
   const annualExpiry = Math.floor(start / 1000) + 365 * 86400;
-  subscription = {id: 'sub_Annual', livemode: false, customer: 'cus_Second', status: 'active',
+  subscription = {id: 'sub_Annual', livemode: liveMode, customer: 'cus_Second', status: 'active',
     metadata: {carburantradar_account: annualAccount}, latest_invoice: {status: 'paid'},
     items: {data: [{price: {id: 'price_Year'}, current_period_end: annualExpiry}]}};
   assert.equal((await webhook('invoice.paid', invoice('sub_Annual'))).status, 200);
@@ -719,7 +736,10 @@ test('Stripe de test vérifie les prix, évite les doublons et réserve l’acc�
   assert.equal((await webhook('invoice.paid', invoice('sub_Annual'))).status, 200);
   assert.deepEqual(store.status(annualAccount, start).plus, gift);
   assert.ok(calls.every(({headers}) => headers['Stripe-Version'] === '2025-04-30.basil'));
-});
+}
+
+test('Stripe de test vérifie le cycle des abonnements', t => checkStripeBilling(t, false));
+test('Stripe de production vérifie le cycle des abonnements avec une API simulée', t => checkStripeBilling(t, true));
 
 test('Checkout retrouve un abonnement et son tarif Plus sur une page suivante', async t => {
   const store = ledger();
@@ -861,7 +881,7 @@ test('Checkout terminé libère sa tentative précise, puis la suppression reste
   }
   await deliver('first', completed, first);
   assert.equal(store.hasPendingCheckout(account, start), false);
-  await assert.rejects(erasePreviewBilling(store, env, account, start), {code: 'stripe_subscription_pending'});
+  await assert.rejects(eraseBillingAccount(store, env, account, start), {code: 'stripe_subscription_pending'});
   await cancel();
   const second = await open();
   await deliver('first', completed, first);
@@ -869,6 +889,6 @@ test('Checkout terminé libère sa tentative précise, puis la suppression reste
   assert.equal(store.hasPendingCheckout(account, start), true);
   await deliver('second', completed, second);
   await cancel();
-  await erasePreviewBilling(store, env, account, start);
+  await eraseBillingAccount(store, env, account, start);
   assert.equal(store.isErased(account), true);
 });

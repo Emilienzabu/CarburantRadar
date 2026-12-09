@@ -329,6 +329,8 @@ with sync_playwright() as pw:
     for name, device in devices.items():
         screen = browser.new_context(**device, service_workers="block", locale="fr-FR")
         page = screen.new_page()
+        test_billing = name != "pc"
+        portal_label = "Gérer mon abonnement de test" if test_billing else "Gérer mon abonnement"
         attempts = [0]
         return_from_stripe = [False]
 
@@ -341,12 +343,13 @@ with sync_playwright() as pw:
                 active = return_from_stripe[0] and attempts[0] >= 2
                 expiry = 4102444800000 if active else None
                 route.fulfill(json={
-                    "credits": 5, "nextClaimAt": None, "history": [], "rewards": {"mode": "simulation", "limit": 10, "remaining": 10},
+                    "credits": 5, "nextClaimAt": None, "history": [],
+                    **({"rewards": {"mode": "simulation", "limit": 10, "remaining": 10}} if test_billing else {}),
                     "analysis": {"expires": None}, "trip": True, "alertsPreview": True,
                     "alerts": [{"id": "alert-fixture", "name": "10 Rue de Paris, Vincennes", "carburant": "E10",
                                 "rayon": 20, "seuil": 4, "active": True, "lat": 48.84, "lon": 2.43}],
                     "plus": {"active": active, "lifetime": False, "until": expiry},
-                    "billing": {"test": True, "hasCustomer": active, "canCheckout": not active,
+                    "billing": {"test": test_billing, "hasCustomer": active, "canCheckout": not active,
                                 "subscription": {"plan": "month", "status": "active", "paidUntil": expiry,
                                                  "periodEnd": expiry, "cancelAtPeriodEnd": True} if active else None},
                 }, headers={"access-control-allow-origin": "*"})
@@ -390,7 +393,10 @@ with sync_playwright() as pw:
         page.get_by_role("button", name="Crédits disponibles : 5").click()
         current_credits = page.locator("#page-credits")
         expect(current_credits.get_by_role("heading", name="Mes crédits")).to_be_visible()
-        expect(current_credits.locator("[data-ad-remaining]")).to_have_text("10/10")
+        if test_billing:
+            expect(current_credits.locator("[data-ad-remaining]")).to_have_text("10/10")
+        else:
+            expect(current_credits.locator("[data-ad-remaining]")).to_be_hidden()
         if "PLUS_SCREENSHOTS_DIR" in environ:
             screenshots = Path(environ["PLUS_SCREENSHOTS_DIR"])
             screenshots.mkdir(parents=True, exist_ok=True)
@@ -409,10 +415,11 @@ with sync_playwright() as pw:
         return_from_stripe[0] = True
         page.goto(ORIGIN + "/france/?plus=retour")
         expect(plus.get_by_text("Vérification de ton abonnement…")).to_be_visible()
-        expect(plus.get_by_text("Abonnement de test confirmé.")).to_be_visible(timeout=12000)
+        confirmation_text = "Abonnement de test confirmé." if test_billing else "Abonnement confirmé."
+        expect(plus.get_by_text(confirmation_text)).to_be_visible(timeout=12000)
         expect(plus.get_by_text("Offre mensuelle · 1 €/mois", exact=False)).to_be_visible()
         expect(plus.get_by_role("button", name="Choisir l’offre mensuelle")).to_be_hidden()
-        expect(plus.get_by_role("button", name="Gérer mon abonnement de test")).to_be_visible()
+        expect(plus.get_by_role("button", name=portal_label, exact=True)).to_be_visible()
         expect(plus.get_by_text("Vérification de ton abonnement…")).to_be_hidden()
         expect(plus.get_by_text("Fin de l’abonnement le", exact=False)).to_be_visible()
         page.get_by_role("button", name="Crédits disponibles : 5").click()
@@ -421,6 +428,6 @@ with sync_playwright() as pw:
         if "PLUS_SCREENSHOTS_DIR" in environ:
             page.screenshot(path=screenshots / f"credits-plus-actif-{name}.png", animations="disabled", full_page=True)
         current_credits.get_by_role("button", name="Gérer mon abonnement").click()
-        expect(plus.get_by_role("button", name="Gérer mon abonnement de test")).to_be_visible()
+        expect(plus.get_by_role("button", name=portal_label, exact=True)).to_be_visible()
         screen.close()
     browser.close()

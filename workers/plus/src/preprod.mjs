@@ -5,14 +5,14 @@ import {accountIdentity, forwardPlus} from './proxy.mjs';
 import {Accounts} from './accounts.mjs';
 import {accountGateway, accountRequest} from './account-gateway.mjs';
 import {allowedTestRecipient, sendBrevo} from './brevo.mjs';
-import {erasePreviewBilling} from './billing.mjs';
+import {eraseBillingAccount} from './billing.mjs';
 import {runMigrationFixtures} from '../test/migration-runtime.mjs';
 
 export class PlusState extends BasePlusState {
   get preview() { return true; }
 
   async erasePreviewAccount(account) {
-    try { await erasePreviewBilling(this.ledger, this.env, account, Date.now()); return {ok: true}; }
+    try { await eraseBillingAccount(this.ledger, this.env, account, Date.now()); return {ok: true}; }
     catch (error) { if (error.status === 409) return {error: error.code}; throw error; }
   }
 }

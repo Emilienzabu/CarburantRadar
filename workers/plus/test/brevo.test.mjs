@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {sendBrevo, messageFor, safeBrevoError} from '../src/brevo.mjs';
+import verificationMail from '../src/verification-mail.mjs';
 import {readFile} from 'node:fs/promises';
 import {allowedTestRecipient} from '../src/brevo.mjs';
 
@@ -59,4 +60,36 @@ test('les trois liens restent dans le fragment de la préproduction et les reçu
     return new Response(null, {status: 302, headers: {Location: 'https://example.test/'}});
   }));
   assert.equal(requests, 1);
+});
+
+test('la liaison privée Brevo valide le mode et les messages avant tout envoi', async t => {
+  const email = 'owner@example.invalid';
+  const code = 'a'.repeat(48);
+  const env = {ACCOUNT_MAIL_LIVE: '1', BREVO_API_KEY: 'synthetic-only'};
+  const messages = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://api.brevo.com/v3/smtp/email');
+    assert.equal(options.redirect, 'manual');
+    messages.push(JSON.parse(options.body));
+    return new Response('{}', {status: 201});
+  });
+  const call = (data, config = env, url = 'https://mail.internal/send') => verificationMail.fetch(
+    new Request(url, {method: 'POST', body: JSON.stringify({email, code, ...data})}), config);
+  assert.equal((await call({kind: 'verify'}, env, 'https://carburantradar.fr/send')).status, 404);
+  assert.equal((await call({kind: 'verify'}, {...env, ACCOUNT_MAIL_LIVE: '0'})).status, 503);
+  assert.equal((await call({kind: 'verify', email: 'invalid'})).status, 503);
+  assert.equal((await call({kind: 'verify', code: 'invalid'})).status, 503);
+  assert.equal((await call({kind: 'toString'})).status, 503);
+  assert.equal(messages.length, 0);
+  for (const kind of ['verify', 'reset', 'delete']) {
+    assert.equal((await call({kind})).status, 204);
+    const mail = messages.at(-1);
+    assert.deepEqual(mail.to, [{email}]);
+    assert.match(mail.htmlContent, new RegExp('https://carburantradar\\.fr/france/compte\\.html#' + kind + '=' + code));
+    assert.doesNotMatch(mail.htmlContent, /préproduction|workers\.dev/i);
+    assert.deepEqual(mail.tags, ['carburantradar-account']);
+  }
+  assert.equal((await call({kind: 'deleted'})).status, 204);
+  const receipt = messages.at(-1);
+  assert.doesNotMatch(receipt.htmlContent, /href=|a{48}|préproduction/i);
 });

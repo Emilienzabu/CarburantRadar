@@ -21,7 +21,21 @@ export async function forwardPlus(request, env, headers, authenticate, isAdmin, 
     const signature = request.headers.get('Stripe-Signature');
     if (!signature) return fail('stripe_signature_invalid', 400);
     forwardedHeaders['Stripe-Signature'] = signature;
-    payload = await request.arrayBuffer();
+    const maxWebhookBytes = 1024 * 1024;
+    if (!request.body) return fail('stripe_signature_invalid', 400);
+    let bytes = 0;
+    const boundedBody = request.body.pipeThrough(new TransformStream({
+      transform(chunk, controller) {
+        bytes += chunk.byteLength;
+        if (bytes > maxWebhookBytes) throw new RangeError('Stripe webhook too large');
+        controller.enqueue(chunk);
+      },
+    }));
+    try {
+      payload = await new Response(boundedBody).arrayBuffer();
+    } catch {
+      return fail('stripe_body_invalid', bytes > maxWebhookBytes ? 413 : 400);
+    }
   } else if (action === '/issue') {
     if (!isAdmin(request, env)) return fail('admin_required', 403);
     if (!env.PLUS_ADMIN_TOKEN) return fail('plus_unavailable', 503);

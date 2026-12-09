@@ -93,5 +93,17 @@
   };
   const country = location.pathname.split('/')[1];
   window.crMigrationCountry = Object.hasOwn(locales, country) ? country : 'france';
-  window.crMigrationText = locales[window.crMigrationCountry];
+  const text = locales[window.crMigrationCountry];
+  if (document.documentElement.dataset.accountProxy) {
+    const live = {
+      france: ['Supprimer mon compte', 'Compte supprimé.', 'Indique ton adresse pour recevoir un lien de vérification.', 'Confirme la suppression définitive de ton compte.'],
+      espagne: ['Eliminar mi cuenta', 'Cuenta eliminada.', 'Introduce tu correo para recibir un enlace de verificación.', 'Confirma la eliminación definitiva de tu cuenta.'],
+      italie: ['Elimina il mio account', 'Account eliminato.', 'Inserisci la tua e-mail per ricevere un link di verifica.', 'Conferma l’eliminazione definitiva del tuo account.'],
+    };
+    const [erase, deleted, signupIntro, deleteIntro] = live[window.crMigrationCountry];
+    Object.assign(text, {erase, deleted});
+    text.flows.inscription[1] = signupIntro;
+    text.flows.delete[1] = deleteIntro;
+  }
+  window.crMigrationText = text;
 })();

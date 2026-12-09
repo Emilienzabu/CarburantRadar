@@ -107,7 +107,7 @@ Avant toute nouvelle répétition, contrôler le nom et l'identifiant de chaque 
 - [ ] Exécuter le test Stripe en mode test de résiliation immédiate, vérifier les livraisons signées dans Workbench et tester le renouvellement avec une horloge Stripe. Vérifier l'absence de coupure pendant la finalisation, le retrait après expiration ou refus de paiement, et le portail.
 - [ ] Faire valider les mentions légales, la confidentialité, les conditions d'abonnement, l'entité responsable et la conformité par la personne adulte responsable de l'activité. Confirmer les durées de conservation et le traitement des données des prestataires.
 - [ ] Vérifier les conditions de distribution et de paiement de l'APK Google Play avant de proposer Plus dans l'application Android. [Règles de paiement Google Play](https://support.google.com/googleplay/android-developer/answer/9858738?hl=fr)
-- [ ] Attendre AdSense. Les récompenses réelles restent conditionnées à une régie compatible, à la vérification côté serveur et aux exigences de consentement. L'approbation publicitaire seule ne valide pas cette intégration.
+- [ ] Vérifier que le site peut être lancé avec les annonces et les récompenses publicitaires désactivées. L’approbation AdSense peut arriver après le lancement. Avant d’activer des récompenses réelles, valider la régie, la confirmation serveur et le parcours de consentement.
 - [ ] Vérifier les métriques de quotas, définir les seuils et la procédure de dégradation. Refaire la recette finale sur mobile et ordinateur. Pour une ouverture par pays, valider les routes et règles propres à chaque pays.
 - [ ] Faire approuver séparément la bascule et son heure par le responsable. Garder les stockages de test isolés. Conserver une version de repli, les critères d'arrêt et les responsables identifiés. Le transfert réel, la publication et les éventuelles activations commerciales exigent une décision explicite ultérieure.
 
@@ -125,3 +125,16 @@ Avant un nouveau Checkout, le serveur recherche l’abonnement sur les pages sui
 Pour les nouveaux Checkout de test, la confirmation signée libère la tentative locale lorsque la session, la tentative, le client et l’abonnement correspondent au compte. Le compte peut être supprimé après résiliation effective, même si Checkout vient de se terminer. Une ancienne tentative créée avant ce changement conserve son délai de sécurité d’une heure.
 
 La prochaine vérification dans Stripe Workbench utilise un compte fictif de préproduction et une nouvelle session. Relever le type d’événement, le code HTTP et l’état Plus avant et après résiliation immédiate, puis renvoyer une ancienne facture. Vérifier également le renouvellement et le refus avec une horloge Stripe de test.
+
+
+## Décision de lancement du 9 décembre 2026
+
+Le lancement public vise la version complète de Plus, avec les abonnements opérationnels. Les vérifications Stripe en mode test sont déclarées terminées par le responsable du projet. Les livraisons correspondantes restent à rapprocher du commit testé si une preuve est nécessaire.
+
+Avant l’ouverture, finaliser le raccordement des comptes et alertes au proxy, préparer Stripe en production et faire valider les conditions d’abonnement. Vérifier la configuration finale sur mobile et ordinateur, y compris avec les annonces désactivées. L’approbation AdSense est la seule validation qui peut intervenir après le lancement.
+
+### Vérification Cloudflare du candidat Stripe
+
+Le 9 décembre 2026, un Worker temporaire protégé sur `workers.dev` a exécuté le proxy et le gestionnaire Plus du candidat. Un webhook fictif conforme au mode production a reçu HTTP 200. Un événement de l’autre mode et un corps modifié après signature ont reçu HTTP 400. L’accès sans autorisation et la mauvaise méthode ont reçu HTTP 404. Le test SQLite a confirmé la persistance de l’abonnement mensuel fictif lorsque Cloudflare compte trois écritures pour une insertion.
+
+Cette vérification utilise une clé Stripe fictive et ne contacte pas Stripe. Elle complète la recette de migration distante du 4 décembre. Le Worker temporaire utilise un objet durable isolé. Aucune base D1 ni liaison de production n’a été ajoutée au test. L’adresse publique de recette et les aperçus ont été désactivés après vérification.

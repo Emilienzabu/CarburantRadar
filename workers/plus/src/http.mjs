@@ -1,5 +1,5 @@
 import { LedgerError } from './ledger.mjs';
-import { beginCheckout, billingPortal, billingReady, reconcileBilling, stripeWebhook } from './billing.mjs';
+import { beginCheckout, billingPortal, billingMode, eraseBillingAccount, reconcileBilling, stripeWebhook } from './billing.mjs';
 import { detailedAnalysis, detailedTrip } from './advanced.mjs';
 import {radarParameters, searchRadar} from './radar.mjs';
 
@@ -42,8 +42,9 @@ function accountStatus(ledger, env, account, now, created, simulation) {
     status.alerts = ledger.alerts(account, now, created, preview);
     if (preview) status.alertsPreview = true;
   }
-  if (billingReady(env)) {
-    status.billing = {test: true, hasCustomer: !!ledger.customer(account),
+  const mode = billingMode(env);
+  if (mode) {
+    status.billing = {test: mode === 'test', hasCustomer: !!ledger.customer(account),
       canCheckout: !ledger.hasOpenSubscription(account), subscription: ledger.billingDetails(account)};
   }
   return status;
@@ -101,7 +102,7 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
         ledger.removeLegacyAlert(account, data.id);
         return reply({removed: true});
       case '/erase':
-        ledger.erase(account);
+        await eraseBillingAccount(ledger, billingEnv, account, now);
         return reply({erased: true});
       case '/status': {
         try { await reconcileBilling(ledger, billingEnv, account, now, data.refresh === true); }

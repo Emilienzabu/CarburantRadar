@@ -1,5 +1,6 @@
 const sender = {email: 'contact@carburantradar.fr', name: 'CarburantRadar'};
 const previewOrigin = 'https://carburant-plus-preprod.emilienzabukovec09.workers.dev';
+const productionOrigin = 'https://carburantradar.fr';
 const messages = {
   verify: ['Confirme ton adresse e-mail', 'Tu as demandé à créer un compte CarburantRadar. Confirme ton adresse pour choisir ton mot de passe et terminer ton inscription.', 'Confirmer mon adresse'],
   reset: ['Réinitialise ton mot de passe', 'Tu as demandé un nouveau mot de passe pour ton compte CarburantRadar.', 'Choisir un nouveau mot de passe'],
@@ -13,10 +14,18 @@ export function allowedTestRecipient(env, email) {
   return new Set((env.BREVO_TEST_RECIPIENTS || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean)).has(email);
 }
 
-export function messageFor(email, kind, code) {
-  const [subject, description, action] = messages[kind];
+const productionMessages = {
+  delete: ['Confirme la suppression de ton compte', 'Tu as demandé la suppression de ton compte CarburantRadar. Ouvre la page pour examiner et confirmer ta demande.', 'Examiner la suppression'],
+  deleted: ['Ton compte a été supprimé', 'La suppression de ton compte CarburantRadar est terminée. Les éventuelles factures restent disponibles auprès du service de facturation.'],
+};
+
+export function messageFor(email, kind, code, production = false) {
+  if (!Object.hasOwn(messages, kind)) throw new Error('Invalid mail kind');
+  const [subject, description, action] = (production && productionMessages[kind]) || messages[kind];
+  const origin = production ? productionOrigin : previewOrigin;
   if (action && !/^[a-f0-9]{48}$/.test(code || '')) throw new Error('Invalid mail link');
-  const link = action ? previewOrigin + '/france/compte#' + kind + '=' + code : '';
+  const path = production ? '/france/compte.html' : '/france/compte';
+  const link = action ? origin + path + '#' + kind + '=' + code : '';
   const footer = 'Si tu n’as pas fait cette demande, tu peux ignorer ce message ou écrire à ' + sender.email + '.';
   const expiry = 'Ce lien est valable 15 minutes et s’utilise une seule fois.';
   const textContent = [subject, description, ...(action ? [action + ' : ' + link, expiry] : []), footer].join('\n\n');
@@ -26,23 +35,35 @@ export function messageFor(email, kind, code) {
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fff;border-radius:14px">
     <tr><td style="padding:24px;background:#18181b;color:#fff;font-size:19px;font-weight:bold">
-    <img src="${previewOrigin}/icons/icon-96.png" width="40" height="40" alt="" style="vertical-align:middle;margin-right:10px">CarburantRadar</td></tr>
+    <img src="${origin}/icons/icon-96.png" width="40" height="40" alt="" style="vertical-align:middle;margin-right:10px">CarburantRadar</td></tr>
     <tr><td style="padding:24px;font-size:16px;line-height:1.55">
     <h1 style="font-size:24px;line-height:1.25;margin:0 0 16px">${subject}</h1><p>${description}</p>
     ${action ? `<p><a href="${link}" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#f5a623;color:#18181b;text-decoration:none;font-weight:bold">${action}</a></p><p>${expiry}</p>` : ''}
-    <p style="font-size:13px;color:#52525b">${footer}</p><p style="font-size:12px;color:#52525b">Préproduction CarburantRadar</p>
+    <p style="font-size:13px;color:#52525b">${footer}</p>${production ? '' : '<p style="font-size:12px;color:#52525b">Préproduction CarburantRadar</p>'}
     </td></tr></table></td></tr></table></body></html>`;
-  return {sender, to: [{email}], subject, textContent, htmlContent, tags: ['carburantradar-preprod']};
+  return {sender, to: [{email}], subject, textContent, htmlContent, tags: [production ? 'carburantradar-account' : 'carburantradar-preprod']};
 }
 
 export async function sendBrevo(env, email, kind, code, fetcher = fetch) {
   if (!env.BREVO_API_KEY || !allowedTestRecipient(env, email)) throw new Error('Mail unavailable');
+  return deliverMessage(env, messageFor(email, kind, code), fetcher);
+}
+
+export async function sendProductionBrevo(env, email, kind, code, fetcher = fetch) {
+  if (env.ACCOUNT_MAIL_LIVE !== '1' || !env.BREVO_API_KEY ||
+      typeof email !== 'string' || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error('Mail unavailable');
+  }
+  return deliverMessage(env, messageFor(email, kind, code, true), fetcher);
+}
+
+async function deliverMessage(env, message, fetcher) {
   let response;
   try {
     response = await fetcher('https://api.brevo.com/v3/smtp/email', {
       method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(6000),
       headers: {'api-key': env.BREVO_API_KEY, 'Content-Type': 'application/json'},
-      body: JSON.stringify(messageFor(email, kind, code)),
+      body: JSON.stringify(message),
     });
   } catch (error) {
     console.warn('brevo_delivery', {stage: error?.name === 'TimeoutError' ? 'timeout' : 'transport'});

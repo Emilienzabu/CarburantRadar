@@ -16,6 +16,7 @@ on:
       - 'tests/plus_trajet_reel.py'
       - 'tests/ui_controls.py'
       - 'tests/migration_mobile.py'
+      - 'tests/account_production.py'
       - '.github/workflows/test-plus.yml'
 
 permissions:
@@ -32,7 +33,10 @@ jobs:
           node-version: '24'
       - run: node --test workers/plus/test/*.test.mjs
       - run: node workers/plus/prepare-preprod.mjs
+      - run: node workers/plus/prepare-migration-preview.mjs --production
       - run: npx --yes wrangler@4 deploy --dry-run --config workers/plus/wrangler.preprod.jsonc
+      - run: npx --yes wrangler@4 deploy --dry-run --config workers/plus/wrangler.verification-mail.jsonc
+      - run: npx --yes wrangler@4 deploy --dry-run --config workers/plus/examples/wrangler.proxy-candidate.example.jsonc
       - name: Vérifier les configurations de recette distante et d’import italien sans déployer
         run: |
           node workers/plus/prepare-remote-rehearsal.mjs workers/plus/test/remote-manifest.fixture.json
@@ -91,6 +95,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install playwright
       - run: python -m playwright install --with-deps chromium
+      - run: python tests/account_production.py
       - run: python tests/plus_mobile.py
         env:
           PLUS_SCREENSHOTS_DIR: ${{ runner.temp }}/plus-screenshots

@@ -133,7 +133,7 @@
   async function request(action,body={}){
     const token=getToken(), order=++sequence;
     if(!token){render(null);return null;}
-    const res=await fetch('/plus/'+action,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+    const res=await fetch(new URL('/plus/'+action,document.documentElement.dataset.accountProxy||location.origin),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
       body:JSON.stringify(body),cache:'no-store'});
     const data=await res.json();
     if(token!==getToken()||order!==sequence)return null;

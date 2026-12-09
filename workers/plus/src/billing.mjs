@@ -13,15 +13,24 @@ function configuredPrices(env) {
   return {month: env.STRIPE_MONTHLY_PRICE, year: env.STRIPE_YEARLY_PRICE};
 }
 
-export function billingReady(env) {
+export function billingMode(env) {
+  const test = env.PLUS_BILLING_TEST === '1';
+  const live = env.PLUS_BILLING_LIVE === '1';
+  if (test === live) return null;
+  const prefix = live ? 'sk_live_' : 'sk_test_';
+  if (!env.STRIPE_SECRET_KEY?.startsWith(prefix)) return null;
   const returnUrl = URL.canParse(env.STRIPE_RETURN_URL) ? new URL(env.STRIPE_RETURN_URL) : null;
-  return env.PLUS_BILLING_TEST === '1' && /^sk_test_/.test(env.STRIPE_SECRET_KEY || '') &&
-    /^whsec_/.test(env.STRIPE_WEBHOOK_SECRET || '') &&
+  if (/^whsec_/.test(env.STRIPE_WEBHOOK_SECRET || '') &&
     /^price_[a-zA-Z0-9]+$/.test(env.STRIPE_MONTHLY_PRICE || '') &&
     /^price_[a-zA-Z0-9]+$/.test(env.STRIPE_YEARLY_PRICE || '') &&
     env.STRIPE_MONTHLY_PRICE !== env.STRIPE_YEARLY_PRICE &&
     returnUrl?.protocol === 'https:' && !returnUrl.username && !returnUrl.password &&
-    !returnUrl.search && !returnUrl.hash;
+    !returnUrl.search && !returnUrl.hash) return live ? 'live' : 'test';
+  return null;
+}
+
+export function billingReady(env) {
+  return billingMode(env) !== null;
 }
 
 async function stripe(method, path, env, fields, key) {
@@ -47,7 +56,7 @@ async function createCheckout(ledger, env, account, plan, now, created) {
     throw new LedgerError('plus_already_active', 409);
   }
   const price = await stripe('GET', '/prices/' + prices[plan], env);
-  if (price.livemode !== false || price.currency !== 'eur' || price.unit_amount !== (plan === 'month' ? 100 : 1000) ||
+  if (price.livemode !== (billingMode(env) === 'live') || price.currency !== 'eur' || price.unit_amount !== (plan === 'month' ? 100 : 1000) ||
       price.recurring?.interval !== plan || price.recurring.interval_count !== 1 || !price.active) {
     throw new LedgerError('billing_unavailable', 503);
   }
@@ -78,7 +87,7 @@ async function createCheckout(ledger, env, account, plan, now, created) {
   return {url: session.url};
 }
 
-export async function erasePreviewBilling(ledger, env, account, now) {
+export async function eraseBillingAccount(ledger, env, account, now) {
   return ledger.withCheckoutLock(account, async () => {
     if (ledger.hasPendingCheckout(account, now)) throw new LedgerError('stripe_checkout_open', 409);
     const customer = ledger.customer(account);
@@ -155,7 +164,7 @@ async function readAndSaveSubscription(ledger, env, id, now, event) {
     if (subscription.id !== id) throw new LedgerError('billing_unavailable', 503);
     const saved = ledger.subscriptionRecord(id);
     const account = saved?.account || subscription.metadata?.carburantradar_account;
-    if (subscription.livemode !== false || !/^[a-f0-9]{64}$/.test(account || '') ||
+    if (subscription.livemode !== (billingMode(env) === 'live') || !/^[a-f0-9]{64}$/.test(account || '') ||
         ledger.customer(account) !== subscription.customer) return;
     const prices = configuredPrices(env);
     const terminal = ['canceled', 'incomplete_expired'].includes(subscription.status);
@@ -217,7 +226,7 @@ export async function stripeWebhook(request, ledger, env, now) {
   if (!billingReady(env)) throw new LedgerError('billing_unavailable', 503);
   const raw = new Uint8Array(await request.arrayBuffer());
   const event = await verifyStripeEvent(raw, request.headers.get('Stripe-Signature'), env.STRIPE_WEBHOOK_SECRET, now);
-  if (!event || event.livemode !== false) throw new LedgerError('stripe_signature_invalid');
+  if (!event || event.livemode !== (billingMode(env) === 'live')) throw new LedgerError('stripe_signature_invalid');
   const object = event.data?.object;
   const id = subscriptionEvents.has(event.type) ? object?.id
     : invoiceEvents.has(event.type) ? (object?.parent?.subscription_details?.subscription || object?.subscription)

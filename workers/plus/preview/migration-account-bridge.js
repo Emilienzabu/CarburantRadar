@@ -1,6 +1,7 @@
 (() => {
   const country=window.crMigrationCountry, t=window.crMigrationText, home='/'+country+'/';
   if(!country||typeof window.updateCompteUI!=='function')return;
+  const proxy = document.documentElement.dataset.accountProxy || location.origin;
   let ready=false, historicalPending=false, countryNeedsDecision=false, appliedToken=null, syncing=false, pendingSync=false;
   const profileKeys=['cr_favs','cr_names','cr_reps','cr_fu','cr_ra','cr_vehicles','cr_vehicle_default','cr_preferred_fuel','cr_alert_key','cr_alert_info','cr_dest_favs','cr_consumption','cr_fill_pct','cr_tank_size'];
   const cacheKey=(c,key)=>'cr_migration_profile_'+c+'_'+key;
@@ -8,7 +9,7 @@
     for(const c of ['france','espagne','italie'])for(const key of profileKeys)localStorage.removeItem(cacheKey(c,key));
   }
   function link(label,mode,id){
-    const a=document.createElement('a');a.textContent=label;a.href=home+'compte?mode='+mode;a.className='cr-migration-link';if(id)a.id=id;return a;
+    const a=document.createElement('a');a.textContent=label;a.href=home+'compte.html?mode='+mode;a.className='cr-migration-link';if(id)a.id=id;return a;
   }
   const form=document.getElementById('compteFormulaire'), connected=document.getElementById('compteConnecte');
   if(!form||!connected)return;
@@ -27,10 +28,10 @@
   };
   const oldMode=window.basculerModeCompte;
   window.basculerModeCompte=function(mode){
-    if(mode==='creer'){location.assign(home+'compte?mode=inscription');return;}
+    if(mode==='creer'){location.assign(home+'compte.html?mode=inscription');return;}
     oldMode(mode);
   };
-  window.creerCompte=()=>location.assign(home+'compte?mode=inscription');
+  window.creerCompte=()=>location.assign(home+'compte.html?mode=inscription');
   window.crMigrationProfile=function(payload){
     const token=getToken();if(!token||!payload?.ok)return;
     ready=false;if(appliedToken&&appliedToken!==token)clearProfileCache();
@@ -66,8 +67,8 @@
     const button=document.getElementById('btnActionCompte');if(button.disabled)return;
     button.disabled=true;button.textContent=t.loading;
     try{
-      const response=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({email:email.trim().toLowerCase(),password,country}),cache:'no-store'});
+      const response=await fetch(new URL('/login',proxy),{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({email:email.trim().toLowerCase(),password,country}),cache:'no-store',redirect:'error'});
       const result=await response.json();
       if(!response.ok||!result.ok){afficherErreurCompte(t[result.error]||t.invalid_credentials);return;}
       ready=false;
@@ -86,8 +87,8 @@
       const data=collecterDonneesLocales();
       // A new country that has not explicitly adopted an ambiguous legacy
       // profile must not cause an automatic empty overwrite of that archive.
-      const response=await fetch('/account',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
-        body:JSON.stringify({country,data}),cache:'no-store'});
+      const response=await fetch(new URL('/account',proxy),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+        body:JSON.stringify({country,data}),cache:'no-store',redirect:'error'});
       if(response.status===401&&token===getToken())window.crMigrationExpire();
     }catch{}
     finally{syncing=false;if(pendingSync){pendingSync=false;void window.synchroniserVersServeur();}}
