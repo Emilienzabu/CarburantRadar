@@ -1,36 +1,36 @@
 # SEO_REPORT — pages générées
 
-Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 08/12/2026 17:39 UTC. Rapport déterministe (aucun horodatage de génération).
+Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 09/12/2026 19:49 UTC. Rapport déterministe (aucun horodatage de génération).
 
 ## Volumétrie
 
 | Indicateur | Valeur |
 |---|---|
-| Pages France générées par le nouveau système | 475 |
+| Pages France générées par le nouveau système | 478 |
 | Pages villes (France) | 186 dont 185 indexables et 1 en noindex |
 | — dont communes ajoutées automatiquement (hors villes.json) | 83 |
 | Pages départements | 83 |
 | Pages régions | 13 |
-| Pages ville + carburant | 192 |
-| — dont Gazole | 70 |
+| Pages ville + carburant | 195 |
+| — dont Gazole | 69 |
 | — dont SP95 | 2 |
-| — dont SP98 | 48 |
+| — dont SP98 | 51 |
 | — dont E10 | 59 |
-| — dont E85 | 13 |
+| — dont E85 | 14 |
 | — dont GPL | 0 |
 | Pages hub (liste des villes France) | 1 |
 | Pages Espagne / Italie (pipeline inchangé) | 1271 villes, 159 hubs |
 | URLs dans le sitemap | 1716 |
-| Stations analysées (jeu de données) | 9836 |
-| Jours d'historique enregistrés | 30 (du 2026-11-07 au 2026-12-08) |
+| Stations analysées (jeu de données) | 9834 |
+| Jours d'historique enregistrés | 30 (du 2026-11-08 au 2026-12-09) |
 
 ## Espagne (pages enrichies)
 
-- **Source indisponible : 509 pages indexables de la veille réutilisées** : RuntimeError: RuntimeError: Téléchargement impossible (<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1011)>) ; provinces en échec : ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '50', '51', '52'] ; cache indisponible (https://carburantradar.fr/donnees/espagne-precios.json.gz : HTTP Error 404: Not Found)
+- **Source indisponible : 509 pages indexables de la veille réutilisées** : RuntimeError: RuntimeError: Téléchargement impossible (HTTP Error 503: Service Unavailable) ; provinces en échec : ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '50', '51', '52'] ; cache indisponible (https://carburantradar.fr/donnees/espagne-precios.json.gz : HTTP Error 404: Not Found)
 
 ## Italie (pages enrichies)
 
-- Source : CSV du MIMIT ; 21392 stations exploitables ; données du 07/12/2026 08:03 UTC.
+- Source : CSV du MIMIT ; 21395 stations exploitables ; données du 08/12/2026 08:04 UTC.
 - Pages villes : 812 dont 812 indexables (709 ajoutées automatiquement) ; pages provinces : 107.
 
 ## IndexNow (Bing, Yandex, Naver, Seznam)
@@ -47,10 +47,10 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 | Balise | Valeurs distinctes / pages |
 |---|---|
-| Titles | 475 / 475 |
-| Meta descriptions | 475 / 475 |
-| H1 | 475 / 475 |
-| Canonicals | 475 / 475 |
+| Titles | 478 / 478 |
+| Meta descriptions | 478 / 478 |
+| H1 | 478 / 478 |
+| Canonicals | 478 / 478 |
 
 ## Qualité du contenu
 
@@ -63,7 +63,7 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 ## Maillage interne (pages France générées)
 
-- Liens internes distincts au total : 4845 ; moyenne par page : 10.2
+- Liens internes distincts au total : 4886 ; moyenne par page : 10.2
 - Pages orphelines indexables : 0 ; pages noindex non liées : 2
 
 ## Pages les plus / moins riches (villes)
@@ -80,14 +80,14 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 |---|---|---|---|
 | La Rochelle | 44 | 4 | 4 |
 | Troyes | 45 | 5 | 4 |
+| Orléans | 45 | 5 | 4 |
 | Angoulême | 45 | 5 | 4 |
 | Ajaccio | 45 | 15 | 2 |
-| Thonon-les-Bains | 46 | 6 | 4 |
 
 ## Doublons de contenu (zone principale, séquences de 6 mots)
 
-- Pages villes : contenu unique moyen 51 % (min 39 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
-- Pages ville + carburant : contenu unique moyen 34 % (min 22 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
+- Pages villes : contenu unique moyen 51 % (min 41 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
+- Pages ville + carburant : contenu unique moyen 34 % (min 23 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
 - Pages départements / régions : contenu unique moyen 45 % (min 34 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
 
 ## Validation
