@@ -100,12 +100,14 @@ function harness(scopedProfiles = false) {
   italy.db.prepare('INSERT INTO stations_it VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run('it-fixture', 'gestore', 'brand', 'address', 'Roma', 'RM', 41.9, 12.5, 1.7, 1.6, .7, null, created);
   const env = {
     PROXY_ALLOWED_ORIGIN: fixtureOrigin, LEGACY_USERS: legacyUsers, LEGACY_SUBS: legacySubs,
-    DB_STATS: d1(stats.db), DB_ITALIE: d1(italy.db), ADMIN_SECRET: adminSecret,
-    SECURE_ACCOUNTS: binding(() => ({fetch: (url, options) => accounts.fetch(new Request(url, options))})),
+    DB_STATS: d1(stats.db), DB_ITALIE: d1(italy.db), ADMIN_SECRET: adminSecret, PLUS_ADMIN_TOKEN: adminSecret,
+    SECURE_ACCOUNTS: binding(() => ({fetch: (url, options) => accounts.fetch(new Request(url, options)),
+      adminAccounts: cursor => accounts.adminAccounts(cursor)})),
     MIGRATION_REGISTRY: binding(() => ({
       hasAccount: email => registry.hasAccount(email), hasAccountIdentity: id => registry.hasAccountIdentity(id),
       signupAllowed: email => registry.signupAllowed(email),
       requestReview: (...args) => registry.requestReview(...args),
+      adminLegacyAccounts: cursor => registry.adminLegacyAccounts(cursor),
       limit: (...args) => registry.limit(...args), dailyUid: (...args) => registry.dailyUid(...args),
       claim: (email, token) => registry.claim(email, token, (...args) => accounts.importVerifiedLegacyAccount(...args)),
       managePush: (...args) => registry.managePush(...args),
@@ -208,11 +210,32 @@ test('bascule complète: preuve indépendante + boîte, conservation des profils
   assert.equal(stats.length, 1);
   assert.equal(stats[0].email, null); assert.equal(stats[0].ville, null);
   assert.equal((await h.call('/admin/stats')).status, 403);
-  assert.equal((await h.call('/admin/users', undefined, {admin: adminSecret})).status, 410);
+  assert.equal((await h.call('/admin/users', {source:'legacy', cursor:''})).status, 403);
+  const {accounts: historicalAccounts} = await (await h.call('/admin/users', {source:'legacy', cursor:''}, {admin: adminSecret})).json();
+  const historicalA = historicalAccounts.find(account => account.email === accountA);
+  assert.deepEqual(historicalA, {email:accountA, created, countries:['france'], historicalCity:'private', historicalCountry:'france'});
+  const {accounts: currentAccounts} = await (await h.call('/admin/users', {source:'current', cursor:''}, {admin: adminSecret})).json();
+  assert.ok(currentAccounts.some(account => account.email === accountA));
   assert.equal((await h.call('/admin/day-users', undefined, {admin: adminSecret})).status, 410);
-  assert.equal((await h.call('/admin/stats', undefined, {admin: adminSecret})).status, 200);
+  const statsResponse = await h.call('/admin/stats', undefined, {admin: adminSecret});
+  assert.equal(statsResponse.status, 200);
+  const result = await statsResponse.json();
+  assert.equal(result.visits, 3);
+  assert.equal(result.historicalDevices, 2);
+  assert.equal(result.last30.at(-1).countries.italie, 1);
   assert.equal((await h.call('/track', {}, {origin: 'https://attacker.example.invalid'})).status, 403);
   assert.equal((await h.call('/account/migration/claim', {email: accountA, claim: 'a'.repeat(64)}, {origin: 'https://attacker.example.invalid'})).status, 403);
+});
+
+test('les codes offerts exigent la clé admin et fonctionnent sans ouvrir Stripe', async () => {
+  const h = harness();
+  const options = {months: 6, maxUses: 1, deadline: null};
+  assert.equal((await h.call('/plus/issue', options)).status, 403);
+  assert.equal((await h.call('/plus/issue', options, {admin: 'x'.repeat(48)})).status, 403);
+  const issue = await h.call('/plus/issue', options, {admin: adminSecret});
+  assert.equal(issue.status, 201);
+  assert.equal(typeof (await issue.json()).code, 'string');
+  assert.equal((await h.call('/plus/checkout', {plan:'month'})).status, 404);
 });
 
 test('un compte et son solde sont partagés entre FR ES IT sans écraser les profils ou les alertes des autres pays', async()=>{

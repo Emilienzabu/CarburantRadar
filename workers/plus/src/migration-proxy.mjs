@@ -2,11 +2,13 @@ import {accountGateway, accountRequest} from './account-gateway.mjs';
 import {forwardPlus, accountIdentity} from './proxy.mjs';
 import {nearby} from './advanced.mjs';
 import {handleEspagne, handleItalie} from './legacy-prices.mjs';
+import {countryValid} from './country-profile.mjs';
 
 const encoder = new TextEncoder();
 const oldAccountRoutes = new Set(['/register', '/verify-email']);
 const oldAlertRoutes = new Set(['/subscribe', '/unsubscribe', '/update-names']);
 const sensitive = new Set(['/track', '/admin/stats', '/admin/day-users', '/admin/users', '/account/migration/claim', '/account/migration/review', ...oldAlertRoutes]);
+const analyticsCutoverDay = '2026-12-10';
 const countryNames = new Set(['france', 'espagne', 'italie']);
 const publicPricePaths = new Set(['/', '/es', '/it']);
 const frenchCache = new Map();
@@ -105,11 +107,19 @@ export async function migrationProxyFetch(request, env, ctx) {
 
     if (pathname.startsWith('/plus/')) {
       const billingEnabled = env.PLUS_BILLING_LIVE === '1' && env.REHEARSAL_FIXTURE_ONLY !== '1';
-      if (pathname === '/plus/issue' || pathname.startsWith('/plus/simulation/') ||
+      if (pathname.startsWith('/plus/simulation/') ||
           (!billingEnabled && ['/plus/checkout', '/plus/portal', '/plus/stripe/webhook'].includes(pathname))) {
         return reply({error: 'not_found'}, 404);
       }
       if (request.method !== 'POST') return reply({error: 'method_not_allowed'}, 405);
+      if (pathname === '/plus/issue') {
+        if (!network || !await registry(env).limit('admin-issue-network', ip, 12)) return reply({error: 'rate_limited'}, 429);
+        if (!await isAdmin()) return reply({error: 'admin_required'}, 403);
+        const body = await boundedJson(request, 2000);
+        if (!body) return reply({error: 'invalid_request'}, 400);
+        const safe = new Request(request.url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+        return await forwardPlus(safe, env, headers, identity, () => true);
+      }
       if (pathname === '/plus/stripe/webhook') {
         return await forwardPlus(request, env, headers, identity, () => false);
       }
@@ -187,23 +197,53 @@ export async function migrationProxyFetch(request, env, ctx) {
       return reply({ok: true});
     }
     if (pathname.startsWith('/admin/')) {
-      if (request.method !== 'GET') return reply({error: 'method_not_allowed'}, 405);
+      if (request.method !== (pathname === '/admin/users' ? 'POST' : 'GET')) return reply({error: 'method_not_allowed'}, 405);
       if (!network || !await registry(env).limit('admin-network', ip, 12)) return reply({error: 'rate_limited'}, 429);
       if (!await isAdmin()) return reply({error: 'admin_required'}, 403);
-      // Former routes disclosed e-mail and location. Do not forward them.
-      if (pathname === '/admin/users' || pathname === '/admin/day-users') return reply({error: 'personal_export_disabled'}, 410);
+      if (pathname === '/admin/day-users') return reply({error: 'personal_export_disabled'}, 410);
+      if (pathname === '/admin/users') {
+        const query = await boundedJson(request, 2000);
+        if (!query || typeof query.cursor !== 'string' || query.cursor.length > 1024 ||
+            !['current', 'legacy'].includes(query.source)) return reply({error: 'invalid_request'}, 400);
+        const {source, cursor} = query;
+        const page = source === 'legacy' ? await registry(env).adminLegacyAccounts(cursor) :
+          await env.SECURE_ACCOUNTS.getByName('accounts').adminAccounts(cursor);
+        if (!page.accounts.length) return reply(page);
+        const parameters = page.accounts.map((_, index) => '?' + (index + 1)).join(',');
+        const recent = await env.DB_STATS.prepare(`SELECT email, pays, ville FROM (
+          SELECT email, pays, ville, ROW_NUMBER() OVER (PARTITION BY email ORDER BY jour DESC, uid) AS ranked
+          FROM usage_days WHERE email IN (${parameters}) AND (ville IS NOT NULL OR pays IS NOT NULL)
+        ) WHERE ranked = 1`).bind(...page.accounts.map(account => account.email)).all();
+        const places = new Map(recent.results.map(row => [row.email, row]));
+        return reply({...page, accounts: page.accounts.map(account => {
+          const place = places.get(account.email);
+          return {...account, historicalCity: place?.ville || null,
+            historicalCountry: countryValid(place?.pays) ? place.pays : null};
+        })});
+      }
       if (pathname !== '/admin/stats') return reply({error: 'not_found'}, 404);
       const today = new Date().toISOString().slice(0, 10);
       const date = new Date(today + 'T00:00:00Z');
       date.setUTCDate(date.getUTCDate() - 29);
       const start = date.toISOString().slice(0, 10);
-      const result = await env.DB_STATS.prepare('SELECT jour, COUNT(*) AS n FROM usage_days WHERE jour BETWEEN ?1 AND ?2 GROUP BY jour ORDER BY jour').bind(start, today).all();
-      const byDay = new Map(result.results.map(row => [row.jour, row.n]));
+      // The new identifier rotates daily. The historical unique-device count
+      // uses only whole days from before the production cutover.
+      const [result, totals] = await Promise.all([
+        env.DB_STATS.prepare('SELECT jour, pays, COUNT(*) AS n FROM usage_days WHERE jour BETWEEN ?1 AND ?2 GROUP BY jour, pays').bind(start, today).all(),
+        env.DB_STATS.prepare('SELECT COUNT(*) AS visits, COUNT(DISTINCT CASE WHEN jour < ?1 THEN uid END) AS historicalDevices FROM usage_days').bind(analyticsCutoverDay).first(),
+      ]);
+      const byDay = new Map();
+      for (const row of result.results) {
+        const countries = byDay.get(row.jour) ?? {france: 0, espagne: 0, italie: 0, unknown: 0};
+        countries[countryNames.has(row.pays) ? row.pays : 'unknown'] += row.n;
+        byDay.set(row.jour, countries);
+      }
       const last30 = Array.from({length: 30}, (_, i) => {
         const day = new Date(date.getTime() + i * 86400000).toISOString().slice(0, 10);
-        return {date: day, count: byDay.get(day) || 0};
+        const countries = byDay.get(day) ?? {france: 0, espagne: 0, italie: 0, unknown: 0};
+        return {date: day, count: Object.values(countries).reduce((sum, count) => sum + count, 0), countries};
       });
-      return reply({ok: true, today: byDay.get(today) || 0, last7: last30.slice(-7), last30});
+      return reply({ok: true, today: last30.at(-1).count, ...totals, last7: last30.slice(-7), last30});
     }
     return reply({error: sensitive.has(pathname) ? 'unavailable' : 'not_found'}, 404);
   } catch {

@@ -10,6 +10,7 @@
 :root{--bg:#0a0a0f;--surface:#16161f;--border:#252535;--text:#e8e8f0;--muted:#6b6b8a;--accent:#f5a623}
 body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:20px}
 .wrap{max-width:800px;margin:0 auto}
+a{color:var(--accent)}
 h1{font-size:20px;margin-bottom:20px}
 .login-box{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;max-width:400px}
 input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:15px;margin-bottom:10px}
@@ -46,10 +47,13 @@ th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--border)}
   </form>
 
   <div id="dashboard">
+    <p class="card"><a href="./plus.html">Créer un code offert CarburantRadar Plus</a></p>
     <div class="stats-row">
       <div class="stat-card"><div class="n" id="statToday">–</div><div class="l">Appareils aujourd’hui</div></div>
       <div class="stat-card"><div class="n" id="stat7">–</div><div class="l">Activité cumulée sur 7 jours</div></div>
       <div class="stat-card"><div class="n" id="stat30">–</div><div class="l">Activité cumulée sur 30 jours</div></div>
+      <div class="stat-card"><div class="n" id="statVisits">–</div><div class="l">Activité cumulée depuis le début</div></div>
+      <div class="stat-card"><div class="n" id="statHistorical">–</div><div class="l">Appareils distincts avant le 10 décembre 2026</div></div>
     </div>
 
     <div class="tabs">
@@ -62,11 +66,26 @@ th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--border)}
       <details id="dailyStats" open>
         <summary>Appareils actifs par jour</summary>
         <table>
-          <thead><tr><th scope="col">Date (UTC)</th><th scope="col">Appareils</th></tr></thead>
+          <thead><tr><th scope="col">Date (UTC)</th><th scope="col">Appareils</th><th scope="col">Pays</th></tr></thead>
           <tbody id="dailyRows"></tbody>
         </table>
       </details>
     </div>
+
+    <details class="card" id="accountDirectory">
+      <summary>Comptes</summary>
+      <p>Les anciennes indications de ville ne sont pas vérifiées.</p>
+      <label for="accountSource">Afficher</label>
+      <select id="accountSource"><option value="current">Comptes confirmés</option><option value="legacy">Comptes historiques</option></select>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th scope="col">E-mail</th><th scope="col">Création</th><th scope="col">Pays</th><th scope="col">Dernière ville historique</th></tr></thead>
+          <tbody id="accountRows"></tbody>
+        </table>
+      </div>
+      <p id="accountStatus" role="status"></p>
+      <button id="nextAccounts" type="button" hidden>Page suivante</button>
+    </details>
   </div>
 </div>
 
@@ -78,6 +97,11 @@ const dayFormat = new Intl.DateTimeFormat('fr-FR', {day:'2-digit', month:'2-digi
 const numberFormat = new Intl.NumberFormat('fr-FR');
 let stats;
 let chart;
+let adminKey;
+let nextCursor;
+let accountsRequest;
+const countryLabels = {france:'France', espagne:'Espagne', italie:'Italie', unknown:'Indéterminé'};
+const fullDate = new Intl.DateTimeFormat('fr-FR', {dateStyle:'medium', timeZone:'UTC'});
 
 const isCount = value => Number.isSafeInteger(value) && value >= 0;
 const isSeries = (points, length) => Array.isArray(points) && points.length === length &&
@@ -97,6 +121,8 @@ function showRange(days) {
     const row = document.createElement('tr');
     row.insertCell().textContent = labels[index];
     row.insertCell().textContent = numberFormat.format(point.count);
+    row.insertCell().textContent = Object.entries(point.countries || {}).filter(([, count]) => count)
+      .map(([country, count]) => countryLabels[country] + ' ' + numberFormat.format(count)).join(' · ') || '–';
     return row;
   }));
 
@@ -108,7 +134,14 @@ function showRange(days) {
     chart = new Chart(canvas, {
       type:'line',
       data:{labels,datasets:[{data:values,borderColor:'#f5a623',tension:0.3}]},
-      options:{scales:{y:{beginAtZero:true,ticks:{precision:0}}},plugins:{legend:{display:false}}}
+      options:{
+        scales:{y:{beginAtZero:true,ticks:{precision:0}}},plugins:{legend:{display:false}},
+        onClick:(_event, points) => {
+          if (!points.length) return;
+          byId('dailyStats').open = true;
+          byId('dailyRows').rows[points[0].index]?.scrollIntoView({block:'nearest'});
+        }
+      }
     });
     byId('dailyStats').open = false;
   } catch {
@@ -120,6 +153,48 @@ function showRange(days) {
 for (const button of document.querySelectorAll('[data-range]')) {
   button.addEventListener('click', () => showRange(Number(button.dataset.range)));
 }
+
+async function showAccounts(cursor = '') {
+  accountsRequest?.abort();
+  const request = new AbortController();
+  accountsRequest = request;
+  const rows = byId('accountRows');
+  const status = byId('accountStatus');
+  const next = byId('nextAccounts');
+  rows.replaceChildren();
+  status.textContent = 'Chargement…';
+  next.hidden = true;
+  const source = byId('accountSource').value;
+  try {
+    const response = await fetch(proxy + '/admin/users', {
+      method:'POST', headers:{'X-Admin-Key':adminKey,'Content-Type':'application/json'}, cache:'no-store',
+      body:JSON.stringify({source, cursor}),
+      signal:AbortSignal.any([request.signal, AbortSignal.timeout(10000)])
+    });
+    if (!response.ok) throw new Error('Comptes indisponibles');
+    const page = await response.json();
+    if (request.signal.aborted) return;
+    for (const account of page.accounts) {
+      const row = rows.insertRow();
+      row.insertCell().textContent = account.email;
+      row.insertCell().textContent = fullDate.format(new Date(account.created));
+      row.insertCell().textContent = account.countries.map(country => countryLabels[country]).join(', ') ||
+        countryLabels[account.historicalCountry] || '–';
+      row.insertCell().textContent = account.historicalCity || '–';
+    }
+    nextCursor = page.cursor;
+    next.hidden = !nextCursor;
+    status.textContent = page.accounts.length ? '' : 'Aucun compte sur cette page.';
+  } catch {
+    if (!request.signal.aborted) status.textContent = 'Impossible de charger les comptes.';
+  }
+}
+
+byId('accountDirectory').addEventListener('toggle', event => {
+  if (event.currentTarget.open) showAccounts();
+});
+byId('accountSource').addEventListener('change', () => showAccounts());
+byId('nextAccounts').addEventListener('click', () => showAccounts(nextCursor));
 
 byId('loginBox').addEventListener('submit', async event => {
   event.preventDefault();
@@ -147,9 +222,12 @@ byId('loginBox').addEventListener('submit', async event => {
       throw new Error('Statistiques incomplètes');
     }
     stats = data;
+    adminKey = key;
     byId('statToday').textContent = numberFormat.format(data.today);
     byId('stat7').textContent = numberFormat.format(data.last7.reduce((sum, day) => sum + day.count, 0));
     byId('stat30').textContent = numberFormat.format(data.last30.reduce((sum, day) => sum + day.count, 0));
+    if (isCount(data.visits)) byId('statVisits').textContent = numberFormat.format(data.visits);
+    if (isCount(data.historicalDevices)) byId('statHistorical').textContent = numberFormat.format(data.historicalDevices);
     byId('dashboard').style.display = 'block';
     showRange(7);
     byId('loginBox').hidden = true;

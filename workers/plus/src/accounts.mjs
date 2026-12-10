@@ -57,6 +57,15 @@ export class Accounts {
 
   row(query, ...args) { return this.sql.exec(query, ...args).toArray()[0]; }
 
+  adminAccounts(cursor) {
+    const records = this.sql.exec(`SELECT email, created, data FROM account
+      WHERE email > ? AND password IS NOT NULL AND deleting = 0 ORDER BY email LIMIT 21`, cursor).toArray();
+    const accounts = records.slice(0, 20).map(({email, created, data}) => ({
+      email, created, countries: Object.keys(JSON.parse(data || '{}').countries || {}).filter(countryValid),
+    }));
+    return {accounts, cursor: records.length > 20 ? accounts.at(-1).email : null};
+  }
+
   importVerifiedLegacyAccount(email, record, fingerprint = null) {
     const {created, data} = legacyProfile(record, email);
     // The operator must verify both historical account and mailbox ownership
