@@ -36,8 +36,7 @@
   }catch(e){}
 })();
 </script>
-<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8107840445070854" crossorigin="anonymous"></script>
-<meta name="google-adsense-account" content="ca-pub-8107840445070854">
+<meta name="google-adsense-account" content="ca-pub-1760251926936516">
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-VNKWD96SLL"></script>
 <script>
@@ -116,6 +115,7 @@ header{background:var(--bg-surface);border-bottom:1px solid var(--border);paddin
 .page.active{display:block}
 #page-map{display:none;padding:0}
 #page-map.active{display:block}
+#page-map.cr-swipe-preview{display:block}
 #map{height:calc(100vh - 190px);width:100%;position:relative;z-index:1}
 button{width:100%;padding:15px;background:var(--accent);color:#000;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;margin-bottom:12px}
 .fuels,.radii{display:flex;gap:4px;background:var(--bg-surface);border:1px solid var(--border);border-radius:10px;padding:4px;margin-bottom:10px;overflow-x:auto}
@@ -334,6 +334,10 @@ button:active{transform:scale(.97)}
   "operatingSystem": "Any (Progressive Web App)"
 }
 </script>
+<link rel="stylesheet" href="../france/ui.css">
+<script src="../france/ui.js" defer></script>
+<link rel="stylesheet" href="../france/swipe.css">
+<script src="../france/swipe.js" data-swipe-tabs="map radar trajet" defer></script>
 </head>
 <body>
 <div id="splash">
@@ -351,7 +355,7 @@ button:active{transform:scale(.97)}
   <button class="nav-btn" id="nav-map" onclick="showPage('map')"><span data-icon="map" data-icon-taille="20px"></span>Mapa</button>
   <button class="nav-btn active" id="nav-radar" onclick="showPage('radar')"><span><img src="../icons/icon-96.png" alt="" width="20" height="20" style="border-radius:5px;vertical-align:-0.3em" onerror="this.parentElement.setAttribute('data-icon','fuel');this.remove();hydraterIcones();"></span>Radar</button>
   <button class="nav-btn" id="nav-trajet" onclick="showPage('trajet')"><span data-icon="compass" data-icon-taille="20px"></span>Ruta</button>
-  <button class="nav-btn" id="nav-analyse" style="opacity:.4" onclick="alert('El modo Análisis todavía no está disponible en España.')"><span data-icon="chart" data-icon-taille="20px"></span>Análisis</button>
+  <button class="nav-btn" id="nav-analyse" style="opacity:.4" onclick="crUi.notify({type:'info',title:'Análisis',message:'El modo Análisis todavía no está disponible en España.'})"><span data-icon="chart" data-icon-taille="20px"></span>Análisis</button>
 </div>
 
 <div class="page" id="page-map"><div id="map"></div></div>
@@ -411,8 +415,8 @@ button:active{transform:scale(.97)}
       <div id="suggestions" style="display:none;position:absolute;left:0;right:0;top:100%;background:var(--input-bg);border-radius:0 0 8px 8px;z-index:100;max-height:200px;overflow-y:auto;border:1px solid var(--input-border);border-top:none"></div>
     </div>
     <div id="trajetReperes" style="display:none;gap:6px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px"></div>
-    <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px">Combustible</div>
-    <select id="trajetCarb" class="modal-input" style="margin-bottom:16px">
+    <div id="trajetCarbLabel" style="font-size:12px;color:var(--text-muted);margin-bottom:6px">Combustible</div>
+    <select id="trajetCarb" class="modal-input" style="margin-bottom:16px" data-cr-select="choices" aria-labelledby="trajetCarbLabel">
       <option value="GasoleoA">Diesel</option>
       <option value="GasoleoPremium">Diesel+</option>
       <option value="Gasolina95">SP95</option>
@@ -616,7 +620,7 @@ button:active{transform:scale(.97)}
         <input class="modal-input" id="compteMdpConfirm" type="password" placeholder="Confirmar contraseña" autocomplete="new-password" style="padding-right:42px">
         <button type="button" onclick="basculerVisibiliteMdp('compteMdpConfirm',this)" style="position:absolute;right:2px;top:2px;width:38px;height:38px;background:none;color:var(--text-muted);border:none;margin:0;padding:0"><span data-icon="eye" data-icon-taille="18px"></span></button>
       </div>
-      <div id="compteErreur" style="display:none;font-size:12px;color:var(--danger);margin-bottom:10px"></div>
+      <div id="compteErreur" class="cr-ui-inline-error" role="alert" style="display:none;font-size:12px;margin-bottom:10px"></div>
       <button class="add-btn" style="background:var(--accent);color:var(--accent-text);margin-bottom:6px" onclick="validerFormulaireCompte()" id="btnActionCompte">Iniciar sesión</button>
       <div id="compteAvertRecup" style="font-size:10px;color:var(--footer-muted);display:none">Sin email de recuperación: guarda bien tu contraseña, no se puede restablecer.</div>
     </div>
@@ -641,7 +645,7 @@ button:active{transform:scale(.97)}
   <div class="acc-body" id="alertAcc">
     <div class="alert-box">
       <div class="alert-row"><div class="alert-label">Activar alertas</div>
-        <label class="toggle"><input type="checkbox" id="alertToggle" onchange="toggleAlert(this.checked)"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+        <label class="toggle"><input type="checkbox" id="alertToggle" aria-label="Alertas de bajada de precios" onchange="toggleAlert(this.checked)"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
       </div>
       <div class="alert-sub">Notificación a las 7:10 si una estación de tu zona baja del umbral configurado respecto a la media local, o alcanza su mejor diferencia en varios días.</div>
       <div class="alert-status" id="alertStatus">Alertas desactivadas</div>
@@ -671,7 +675,7 @@ button:active{transform:scale(.97)}
       <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin-top:10px;">
         <span id="navLabelMaps" style="font-size:13px;font-weight:600;color:var(--text-muted);transition:color .2s;">Google Maps</span>
         <label class="toggle">
-          <input type="checkbox" id="navToggle" onchange="toggleNavPreference(this.checked)">
+          <input type="checkbox" id="navToggle" aria-label="Usar Waze para las rutas" onchange="toggleNavPreference(this.checked)">
           <div class="toggle-track"></div>
           <div class="toggle-thumb"></div>
         </label>
@@ -684,7 +688,7 @@ button:active{transform:scale(.97)}
       <div class="side-item-name">Tema de la aplicación</div>
       <div class="side-item-sub">Claro u oscuro</div>
       <label class="toggle" style="margin-top:8px;">
-        <input type="checkbox" id="themeToggle" onchange="toggleTheme(this.checked)">
+        <input type="checkbox" id="themeToggle" aria-label="Activar el tema claro" onchange="toggleTheme(this.checked)">
         <div class="toggle-track"></div>
         <div class="toggle-thumb"></div>
       </label>
@@ -746,18 +750,18 @@ button:active{transform:scale(.97)}
 <div class="modal" id="alertModal">
   <div class="modal-box">
     <div class="modal-title"><span data-icon="bell" data-icon-taille="16px"></span> Configurar alertas</div>
-    <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Combustible a vigilar</div>
-    <select id="alertCarb" class="modal-input" >
+    <div id="alertCarbLabel" style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Combustible a vigilar</div>
+    <select id="alertCarb" class="modal-input" data-cr-select="choices" aria-labelledby="alertCarbLabel">
       <option value="GasoleoA">Diesel</option><option value="GasoleoPremium">Diesel+</option><option value="Gasolina95">SP95</option><option value="Gasolina98">SP98</option><option value="GLP">GLP</option>
     </select>
-    <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Ubicación de referencia</div>
-    <select id="alertLoc" class="modal-input" ></select>
-    <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Radio de la zona</div>
-    <select id="alertRayon" class="modal-input" >
+    <div id="alertLocLabel" style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Ubicación de referencia</div>
+    <select id="alertLoc" class="modal-input" data-cr-select aria-labelledby="alertLocLabel"></select>
+    <div id="alertRayonLabel" style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Radio de la zona</div>
+    <select id="alertRayon" class="modal-input" data-cr-select="choices" data-columns="2" aria-labelledby="alertRayonLabel">
       <option value="5">5 km</option><option value="10">10 km</option><option value="20">20 km</option><option value="50">50 km</option>
     </select>
-    <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Umbral de diferencia vs media de la zona</div>
-    <select id="alertSeuil" class="modal-input" >
+    <div id="alertSeuilLabel" style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Umbral de diferencia vs media de la zona</div>
+    <select id="alertSeuil" class="modal-input" data-cr-select="choices" data-columns="2" aria-labelledby="alertSeuilLabel">
       <option value="2">-2% (frecuente)</option><option value="3" selected>-3% (recomendado)</option><option value="5">-5% (más raro)</option><option value="8">-8% (raro)</option>
     </select>
     <div class="modal-row"><button class="modal-cancel" onclick="closeAlertModal()">Cancelar</button><button class="modal-ok" onclick="confirmAlert()">Activar</button></div>
@@ -1110,17 +1114,25 @@ function fermerTuto(){
   document.getElementById('tutoModal').classList.remove('on');
 }
 
-function showPage(name){
+var crTabScroll=new Map();
+function showPage(name, options){
+  var previous=document.querySelector('.page.active');
+  var previousName=previous?.id.slice(5);
+  if(previousName&&document.getElementById('nav-'+previousName))crTabScroll.set(previousName,window.scrollY);
+  previous?.classList.remove('cr-swipe-arrived');
   document.querySelectorAll('.page').forEach(function(p){p.classList.remove('active');});
-  document.querySelectorAll('.nav-btn').forEach(function(b){b.classList.remove('active');});
-  document.getElementById('page-'+name).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(function(b){b.classList.remove('active');b.removeAttribute('aria-current');});
+  var page=document.getElementById('page-'+name);
+  if(options?.swipe)page.classList.add('cr-swipe-arrived');
+  page.classList.add('active');
   var navBtn=document.getElementById('nav-'+name);
-  if(navBtn)navBtn.classList.add('active'); // les pages d'info (à propos, mentions...) n'ont pas de bouton dans la nav du bas
+  if(navBtn){navBtn.classList.add('active');navBtn.setAttribute('aria-current','page');}
   if(name==='map') initMap();
   if(name==='trajet') initTrajetPage();
   if(name==='analyse') initAnalysePage();
   if(name==='mentions'||name==='contact') initPagesInfo();
-  window.scrollTo(0,0);
+  window.scrollTo({top:crTabScroll.get(name)||0,left:0,behavior:'instant'});
+  window.dispatchEvent(new CustomEvent('cr-page-shown',{detail:name}));
 }
 
 // Adresse de contact centralisée : modifie uniquement cette variable pour la mettre à jour partout
@@ -1135,12 +1147,20 @@ function initPagesInfo(){
   if(cBtn)cBtn.href='mailto:'+CONTACT_EMAIL;
 }
 
+var crMapLoading=false;
 function initMap(){
-  if(mapInit){if(la&&map)map.setView([la,lo],13);updateMapMarkers();return;}
+  if(mapInit){map.invalidateSize({pan:false});updateMapMarkers();return;}
   if(!window.L){
+    if(crMapLoading)return;
+    crMapLoading=true;
     var link=document.createElement('link');link.rel='stylesheet';link.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(link);
     var script=document.createElement('script');script.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-    script.onload=function(){initMapCore();};document.head.appendChild(script);return;
+    script.onload=function(){
+      crMapLoading=false;
+      if(!mapInit&&pageActuelle()==='map')initMapCore();
+    };
+    script.onerror=function(){crMapLoading=false;script.remove();link.remove();};
+    document.head.appendChild(script);return;
   }
   initMapCore();
 }
@@ -1515,8 +1535,8 @@ function initSettings() {
 
 // Modify existing showPage function to init settings when radar page loads
 var originalShowPage = showPage;
-showPage = function(name) {
-  originalShowPage(name);
+showPage = function(name, options) {
+  originalShowPage(name, options);
   if (name === 'radar') {
     initSettings();
   }
@@ -1548,23 +1568,24 @@ function updateAlertUI(){
 function toggleAlert(e){if(e)activateAlert();else deactivateAlert();}
 function activateAlert(){
   var reps=getReps(),sel=document.getElementById('alertLoc');sel.innerHTML='';
-  if(la!==null){var o=document.createElement('option');o.value='current';o.textContent='📍 Position actuelle';sel.appendChild(o);}
+  if(la!==null){var o=document.createElement('option');o.value='current';o.textContent='Ubicación actual';sel.appendChild(o);}
   reps.forEach(function(r,i){var o=document.createElement('option');o.value=i;o.textContent='📍 '+r.name;sel.appendChild(o);});
-  if(!sel.options.length){alert('Localise-toi ou ajoute un repère !');document.getElementById('alertToggle').checked=false;return;}
+  if(!sel.options.length){crUi.notify({type:'info',title:'Elige una ubicación',message:'Usa tu posición o añade un marcador.'});document.getElementById('alertToggle').checked=false;return;}
   document.getElementById('alertCarb').value=fu;
   var infoExistant=getLs('cr_alert_info');
   document.getElementById('alertRayon').value=(infoExistant&&infoExistant.rayon)||5;
   document.getElementById('alertSeuil').value=(infoExistant&&infoExistant.seuil)||3;
   document.getElementById('alertModal').classList.add('on');
+  crUi.enhanceSelects(document.getElementById('alertModal'));
 }
 function closeAlertModal(){document.getElementById('alertModal').classList.remove('on');document.getElementById('alertToggle').checked=false;}
 function confirmAlert(){
   var carb=document.getElementById('alertCarb').value,locVal=document.getElementById('alertLoc').value,lat2,lon2;
   var rayon=parseInt(document.getElementById('alertRayon').value),seuil=parseInt(document.getElementById('alertSeuil').value);
   if(locVal==='current'){lat2=la;lon2=lo;}else{var rep=getReps()[parseInt(locVal)];lat2=rep.lat;lon2=rep.lon;}
-  if(!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window)){alert('Notifications non supportées sur ce navigateur.');closeAlertModal();return;}
+  if(!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window)){crUi.notify({type:'error',title:'Notificaciones no disponibles',message:'Este navegador no permite activar alertas. Prueba desde otro navegador compatible.'});closeAlertModal();return;}
   Notification.requestPermission().then(function(perm){
-    if(perm!=='granted'){alert('Autorise les notifications.');closeAlertModal();return;}
+    if(perm!=='granted'){crUi.notify({type:'info',title:'Permiso de notificaciones',message:'Autoriza las notificaciones en los ajustes del navegador para recibir alertas.'});closeAlertModal();return;}
     navigator.serviceWorker.ready.then(function(reg){
       // Réutilise l'abonnement push existant s'il y en a déjà un, sinon en crée un nouveau
       return reg.pushManager.getSubscription().then(function(existant){
@@ -1575,9 +1596,9 @@ function confirmAlert(){
       fetch(PROXY+'/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lat:lat2,lon:lon2,carburant:carb,rayon:rayon,seuil:seuil,names:getNames(),sub:subscription.toJSON()})})
       .then(function(r){return r.json();}).then(function(d){
         if(d.ok){setLs('cr_alert_key',d.key);setLs('cr_alert_info',{carburant:carb,lat:lat2,lon:lon2,rayon:rayon,seuil:seuil});document.getElementById('alertModal').classList.remove('on');updateAlertUI();}
-        else{alert('Error al activar.');closeAlertModal();}
-      }).catch(function(){alert('Error al activar.');closeAlertModal();});
-    }).catch(function(){alert('Impossible de créer l\'abonnement aux notifications sur cet appareil.');closeAlertModal();});
+        else{crUi.notify({type:'error',title:'No se pudo activar la alerta',message:'Vuelve a intentarlo desde la configuración de alertas.'});closeAlertModal();}
+      }).catch(function(){crUi.notify({type:'error',title:'No se pudo activar la alerta',message:'Vuelve a intentarlo desde la configuración de alertas.'});closeAlertModal();});
+    }).catch(function(){crUi.notify({type:'error',title:'Notificaciones no disponibles en este dispositivo',message:'Vuelve a intentarlo en otro navegador compatible.'});closeAlertModal();});
   });
 }
 function deactivateAlert(){
@@ -1614,10 +1635,11 @@ function rechercherDepuisRepere(i){
   load();
 }
 var repereEnAttenteCoords=null;
-function openAddRepere(){if(la===null){alert('¡Localízate primero!');return;}repereEnAttenteCoords=null;document.getElementById('repName').value='';document.getElementById('repPos').textContent=la.toFixed(4)+', '+lo.toFixed(4);document.getElementById('repModal').classList.add('on');}
+function openAddRepere(){if(la===null){crUi.notify({type:'info',title:'Elige una ubicación',message:'Usa tu posición o añade un marcador.'});return;}repereEnAttenteCoords=null;document.getElementById('repName').value='';document.getElementById('repPos').textContent=la.toFixed(4)+', '+lo.toFixed(4);document.getElementById('repModal').classList.add('on');}
 function closeRepModal(){document.getElementById('repModal').classList.remove('on');repereEnAttenteCoords=null;}
 function saveRepere(){
-  var nom=document.getElementById('repName').value.trim();if(!nom){alert('¡Introduce un nombre!');return;}
+  var champNom=document.getElementById('repName'),nom=champNom.value.trim();
+  if(!nom){crUi.notify({type:'error',title:'Falta el nombre del marcador',message:'Dale un nombre al marcador para guardarlo.'});champNom.focus();return;}
   var coords=repereEnAttenteCoords||{lat:la,lon:lo};
   var reps=getReps();reps.push({name:nom,lat:coords.lat,lon:coords.lon});setReps(reps);
   repereEnAttenteCoords=null;closeRepModal();renderRepList();updateMapMarkers();renderTrajetReperes();synchroniserVersServeur();
@@ -1840,9 +1862,15 @@ document.addEventListener('click',function(e){
 
 // Mode Trajet
 var trajetDestCoords=null,trajetDestLat=null,trajetDestLon=null;
+var crTrajetInitialized=false;
 function initTrajetPage(){
-  var info=getLs('cr_alert_info');
-  document.getElementById('trajetCarb').value=(info&&info.carburant)?info.carburant:fu;
+  if(!crTrajetInitialized){
+    var info=getLs('cr_alert_info');
+    var carb=document.getElementById('trajetCarb');
+    carb.value=(info&&info.carburant)?info.carburant:fu;
+    crUi.refreshSelect(carb);
+    crTrajetInitialized=true;
+  }
   renderTrajetReperes();
 }
 function renderTrajetReperes(){
@@ -1875,17 +1903,17 @@ function enregistrerDestinationFavorite(){
   var nom=document.getElementById('trajetDest').value.trim()||'Destino';
   var favs=getDestFavs();favs.push({name:nom,lat:trajetDestLat,lon:trajetDestLon});setDestFavs(favs);
   renderDestFavList();renderTrajetReperes();synchroniserVersServeur();
-  alert('¡Destino añadido a tus favoritos!');
+  crUi.notify({type:'success',title:'Destino guardado',message:'Puedes volver a elegirlo desde tus destinos favoritos.'});
 }
 function lancerTrajet(){
   var dest=document.getElementById('trajetDest').value.trim();
-  if(!dest){alert('Entre une destination !');return;}
+  if(!dest){crUi.notify({type:'error',title:'Indica un destino',message:'Escribe una dirección o una ciudad para buscar la ruta.'});document.getElementById('trajetDest').focus();return;}
   var btn=document.getElementById('trajetBtn'),res=document.getElementById('trajetResult');
   if(la===null){
     btn.textContent='Localisation...';btn.disabled=true;
     res.innerHTML='<div class="empty"><div class="spinner"></div><div style="font-size:13px;color:var(--text)">Localizando...</div></div>';
     obtenirPosition(function(){lancerTrajetSuite(dest);},function(){
-      alert('No se pudo localizar tu posición. Comprueba que has autorizado la geolocalización.');
+      crUi.notify({type:'error',title:'Ubicación no disponible',message:'Comprueba que el navegador tenga permiso para acceder a tu ubicación.'});
       btn.textContent='Trouver la meilleure station';btn.disabled=false;res.innerHTML='';
     });
     return;
@@ -2688,10 +2716,10 @@ var pageAvantInfo='radar',retourVersMenu=false;
 function pageActuelle(){var p=document.querySelector('.page.active');return p?p.id.replace('page-',''):'radar';}
 (function(){
   var precedent=showPage;
-  showPage=function(name){
+  showPage=function(name,options){
     var cur=pageActuelle();
     if(PAGES_INFO.indexOf(name)>-1&&PAGES_INFO.indexOf(cur)===-1){pageAvantInfo=cur;retourVersMenu=false;}
-    precedent(name);
+    precedent(name,options);
   };
 })();
 function ouvrirInfoDepuisMenu(name){closeMenu();showPage(name);retourVersMenu=true;}

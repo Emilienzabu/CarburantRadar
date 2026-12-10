@@ -1,0 +1,5 @@
+html.cr-swipe-active{overflow-x:clip}
+.page.active.cr-swipe-moving,.page.active.cr-swipe-arrived{animation:none!important}
+.page.cr-swipe-moving{transform:translate3d(var(--cr-swipe-x,0px),0,0);will-change:transform}
+.page.cr-swipe-preview{display:block;position:fixed;inset:var(--cr-swipe-top) 0 auto;pointer-events:none;z-index:1}
+.page.cr-swipe-settle{transition:transform .22s cubic-bezier(.2,.7,.3,1)}

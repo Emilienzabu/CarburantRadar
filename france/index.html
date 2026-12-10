@@ -36,8 +36,7 @@
   }catch(e){}
 })();
 </script>
-<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8107840445070854" crossorigin="anonymous"></script>
-<meta name="google-adsense-account" content="ca-pub-8107840445070854">
+<meta name="google-adsense-account" content="ca-pub-1760251926936516">
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-VNKWD96SLL"></script>
 <script>
@@ -119,6 +118,22 @@ header{background:var(--bg-surface);border-bottom:1px solid var(--border);paddin
 #page-map.active{display:block}
 #map{height:calc(100vh - 190px);width:100%;position:relative;z-index:1}
 button{width:100%;padding:15px;background:var(--accent);color:#000;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;margin-bottom:12px}
+#locBtn{display:flex;align-items:center;justify-content:center;gap:10px}
+#locBtn[aria-describedby="crRadarNote"]{margin-bottom:0}
+.cr-radar-cost{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:8px;background:#0002;font-size:12px;white-space:nowrap}
+.cr-radar-note{margin:7px 0 12px;text-align:center;font-size:12px;color:var(--text-muted)}
+.cr-radar-note [role="timer"]{display:inline-flex;align-items:center;gap:5px;color:var(--accent);font-weight:700;font-variant-numeric:tabular-nums}
+.cr-radar-note [hidden],#locBtn [hidden]{display:none}
+.cr-radar-controls{display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--bg-surface);border:1px solid var(--border);border-radius:10px;margin-bottom:10px}
+.cr-radar-controls[hidden]{display:none}
+.cr-radar-controls button{width:auto;flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:4px;padding:8px 5px;margin:0;border-radius:7px;background:transparent;color:var(--text-muted);font-size:12px;line-height:1.3}
+.cr-radar-controls button[aria-pressed="true"]{color:var(--accent);background:var(--warning-bg)}
+.cr-radar-address{margin:0 0 10px;position:relative}
+.cr-radar-address input{width:100%;min-width:0;border:1px solid var(--border);border-radius:10px;background:var(--bg-surface);color:var(--text);padding:10px 12px;font:inherit;font-size:14px}
+.cr-radar-address input:focus-visible,.cr-radar-controls button:focus-visible,.cr-radar-suggestions button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.cr-radar-suggestions{position:absolute;z-index:5;inset:calc(100% + 4px) 0 auto;border:1px solid var(--border);border-radius:10px;padding:4px;background:var(--bg-surface);box-shadow:var(--shadow-card)}
+.cr-radar-suggestions button{display:block;margin:0;text-align:left;padding:8px;background:transparent;color:var(--text);font-size:13px}
+.cr-radar-suggestions button:hover,.cr-radar-suggestions button:focus-visible{background:var(--warning-bg)}
 .fuels,.radii{display:flex;gap:4px;background:var(--bg-surface);border:1px solid var(--border);border-radius:10px;padding:4px;margin-bottom:10px;overflow-x:auto}
 .fuels::-webkit-scrollbar,.radii::-webkit-scrollbar{display:none}
 .fb,.rb{padding:8px 12px;border-radius:8px;background:transparent;border:none;color:var(--text-muted);font-size:12px;cursor:pointer;white-space:nowrap}
@@ -331,6 +346,7 @@ button:active{transform:scale(.97)}
 .cr-trip-choice span:first-child{font-weight:700}.cr-trip-choice span:last-child{font-size:12px;color:var(--text-muted)}
 .cr-trip-choice.selected{border-color:var(--accent);background:var(--bg-sunken)}
 .cr-trip-choice:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#page-trajet input[name="trajetDepart"]{accent-color:var(--accent)}
 
 /* Ergonomie préversion 03 : carte et analyse */
 .cr-map-wrap{position:relative;width:100%;height:calc(100vh - 190px)}.cr-map-wrap #map{height:100%;width:100%}
@@ -433,6 +449,11 @@ body:has(#page-map.active){padding-bottom:0!important}
   transform:none!important;
 }
 </style>
+<link rel="stylesheet" href="ui.css">
+<script src="ui.js" defer></script>
+<link rel="stylesheet" href="swipe.css">
+<script src="swipe.js" defer></script>
+<link rel="stylesheet" href="plus.css">
 </head>
 <body>
 <div id="splash">
@@ -443,8 +464,9 @@ body:has(#page-map.active){padding-bottom:0!important}
 </div>
 <header>
   <div class="ico" style="background:none;padding:0"><img src="../icons/icon-96.png" alt="" width="36" height="36" style="border-radius:10px" onerror="this.parentElement.setAttribute('data-icon','fuel');this.remove();hydraterIcones();"></div>
-  <div><div class="h1">Carburant<span>Radar</span></div><div class="sub">PRIX DÉCLARÉS PAR LES STATIONS</div></div>
-  <button class="menu-btn" onclick="openMenu()"><span data-icon="menu" data-icon-taille="20px"></span></button>
+  <div class="cr-header-brand"><div class="h1">Carburant<span>Radar</span></div><div class="sub">PRIX DÉCLARÉS PAR LES STATIONS</div></div>
+  <button type="button" id="crHeaderCredits" class="cr-header-credits" aria-label="Ouvrir les crédits" aria-controls="page-credits" hidden><span data-icon="coins" data-icon-taille="17px" aria-hidden="true"></span><span id="crHeaderCreditCount" aria-live="polite" aria-atomic="true">—</span></button>
+  <button class="menu-btn" aria-label="Menu" onclick="openMenu()"><span data-icon="menu" data-icon-taille="20px"></span></button>
 </header>
 <div class="nav-bar">
   <button class="nav-btn" id="nav-map" onclick="showPage('map')"><span data-icon="map" data-icon-taille="20px"></span>Carte</button>
@@ -467,7 +489,19 @@ body:has(#page-map.active){padding-bottom:0!important}
   </section>
   <div style="padding:20px 20px 0">
     <h1 style="font-size:15px;font-weight:700;color:var(--text-muted);margin:0 0 12px;text-transform:none">Comparer les prix du carburant près de chez vous</h1>
-    <button id="locBtn" onclick="locate()" aria-label="Me localiser ou actualiser les stations">Me localiser</button>
+    <button type="button" id="locBtn" onclick="locate(true)"><span id="crRadarSearchText">Me localiser</span><span class="cr-radar-cost" id="crRadarCost" hidden><span data-icon="coins" data-icon-taille="15px" aria-hidden="true"></span>1 crédit</span></button>
+    <div class="cr-radar-note" id="crRadarNote" hidden>
+      <span id="crRadarSessionOffer">Recherches illimitées pendant 10 minutes</span>
+      <span id="crRadarSessionTimer" role="timer" aria-live="off" hidden><span data-icon="clock" data-icon-taille="14px" aria-hidden="true"></span> Radar actif · <span id="crRadarSessionTime">10:00</span></span>
+    </div>
+    <div class="cr-radar-controls" id="crRadarOrigin" role="group" aria-label="Lieu de recherche" hidden>
+      <button type="button" data-radar-source="gps" aria-pressed="true"><span data-icon="compass" data-icon-taille="15px" aria-hidden="true"></span>Ma position</button>
+      <button type="button" data-radar-source="address" aria-pressed="false" aria-controls="crRadarAddress"><span data-icon="pin" data-icon-taille="15px" aria-hidden="true"></span>Saisir une adresse</button>
+    </div>
+    <div class="cr-radar-address" id="crRadarAddress" hidden>
+      <input type="search" id="crRadarAddressInput" placeholder="Ville ou adresse" aria-label="Ville ou adresse de recherche" aria-controls="crRadarSuggestions" autocomplete="off">
+      <div class="cr-radar-suggestions" id="crRadarSuggestions" role="group" aria-label="Adresses proposées" hidden></div>
+    </div>
     <div id="crVehicleBar" class="cr-vbar"></div>
       <div class="fuels" id="fg">
       <button class="fb a" data-f="Gazole" onclick="sf(this)">Diesel</button>
@@ -516,14 +550,25 @@ body:has(#page-map.active){padding-bottom:0!important}
     <div style="font-size:16px;font-weight:800;margin-bottom:4px"><span data-icon="compass" data-icon-taille="18px"></span> Mode Trajet</div>
     <div style="font-size:12px;color:var(--text-muted);margin-bottom:16px">Trouve la meilleure station sur ta route</div>
     <div id="crVehicleBar2" class="cr-vbar"></div>
-    <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px">Destination</div>
+    <fieldset style="border:0;padding:0;margin:0 0 12px;min-width:0">
+      <legend style="font-size:12px;color:var(--text-muted);margin-bottom:4px">Point de départ</legend>
+      <div class="cr-ui-choices cr-ui-departures" data-columns="2">
+        <label class="cr-ui-choice"><input type="radio" name="trajetDepart" value="position" checked onchange="crTripDepartureChanged()"><span>Ma position</span></label>
+        <label class="cr-ui-choice"><input type="radio" name="trajetDepart" value="adresse" onchange="crTripDepartureChanged()"><span>Saisir une adresse</span></label>
+      </div>
+      <div id="trajetOrigineWrap" hidden>
+        <label for="trajetOrigine" style="display:block;font-size:12px;color:var(--text-muted);margin:4px 0 6px">Adresse ou ville de départ</label>
+        <input id="trajetOrigine" class="modal-input" placeholder="Ex. 10 rue de Paris, Vincennes" autocomplete="off" style="margin-bottom:0" oninput="crTripInvalidate()" onkeydown="if(event.key==='Enter'){event.preventDefault();if(!document.getElementById('trajetBtn').disabled)lancerTrajet();}">
+      </div>
+    </fieldset>
+    <label for="trajetDest" style="display:block;font-size:12px;color:var(--text-muted);margin-bottom:6px">Destination</label>
     <div style="position:relative;margin-bottom:12px">
       <input id="trajetDest" class="modal-input" placeholder="Ex: Aix-en-Provence, 13100..." style="margin-bottom:0" oninput="window.autocomplete();trajetDestCoords=null;trajetDestLat=null;trajetDestLon=null;crTripInvalidate();" autocomplete="off">
       <div id="suggestions" role="listbox" aria-label="Suggestions de destinations" style="display:none;position:absolute;left:0;right:0;top:100%;background:var(--input-bg);border-radius:0 0 8px 8px;z-index:100;max-height:200px;overflow-y:auto;border:1px solid var(--input-border);border-top:none"></div>
     </div>
     <div id="trajetReperes" style="display:none;gap:6px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px"></div>
     <div id="trajetFuelFallbackLabel" style="font-size:12px;color:var(--text-muted);margin-bottom:6px">Carburant (véhicule non configuré)</div>
-    <select id="trajetCarb" class="modal-input" style="margin-bottom:16px">
+    <select id="trajetCarb" class="modal-input" style="margin-bottom:16px" data-cr-select="choices" aria-labelledby="trajetFuelFallbackLabel" onchange="crTripInvalidate()">
       <option value="Gazole">Diesel</option>
       <option value="SP95">SP95</option>
       <option value="SP98">SP98</option>
@@ -532,6 +577,7 @@ body:has(#page-map.active){padding-bottom:0!important}
       <option value="GPLc">GPL</option>
     </select>
     <button onclick="lancerTrajet()" id="trajetBtn">Trouver la meilleure station</button>
+    <p id="trajetStatus" class="cr-trip-compare-note" role="status" hidden></p>
     <div id="trajetResult" aria-live="polite" aria-atomic="false"></div>
     <div class="app-footer">
       <div class="footer-copy">© 2026 CarburantRadar</div>
@@ -735,7 +781,7 @@ body:has(#page-map.active){padding-bottom:0!important}
         <input class="modal-input" id="compteMdpConfirm" type="password" placeholder="Confirmer le mot de passe" autocomplete="new-password" style="padding-right:42px">
         <button type="button" onclick="basculerVisibiliteMdp('compteMdpConfirm',this)" style="position:absolute;right:2px;top:2px;width:38px;height:38px;background:none;color:var(--text-muted);border:none;margin:0;padding:0"><span data-icon="eye" data-icon-taille="18px"></span></button>
       </div>
-      <div id="compteErreur" style="display:none;font-size:12px;color:var(--danger);margin-bottom:10px"></div>
+      <div id="compteErreur" class="cr-ui-inline-error" role="alert" style="display:none;font-size:12px;margin-bottom:10px"></div>
       <button class="add-btn" style="background:var(--accent);color:var(--accent-text);margin-bottom:6px" onclick="validerFormulaireCompte()" id="btnActionCompte">Se connecter</button>
       <div id="compteAvertRecup" style="font-size:10px;color:var(--footer-muted);display:none">Pas d'email de récupération : garde bien ton mot de passe, il ne peut pas être réinitialisé.</div>
     </div>
@@ -760,7 +806,7 @@ body:has(#page-map.active){padding-bottom:0!important}
   <div class="acc-body" id="alertAcc">
     <div class="alert-box">
       <div class="alert-row"><div class="alert-label">Activer les alertes</div>
-        <label class="toggle"><input type="checkbox" id="alertToggle" onchange="toggleAlert(this.checked)"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+        <label class="toggle"><input type="checkbox" id="alertToggle" aria-label="Alertes de baisse des prix" onchange="toggleAlert(this.checked)"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
       </div>
       <div class="alert-sub">Notification à 7h10 si une station de ta zone passe sous le seuil configuré par rapport à la moyenne locale, ou atteint son meilleur écart depuis plusieurs jours.</div>
       <div class="alert-status" id="alertStatus">Alertes désactivées</div>
@@ -793,7 +839,7 @@ body:has(#page-map.active){padding-bottom:0!important}
       <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin-top:10px;">
         <span id="navLabelMaps" style="font-size:13px;font-weight:600;color:var(--text-muted);transition:color .2s;">Google Maps</span>
         <label class="toggle">
-          <input type="checkbox" id="navToggle" onchange="toggleNavPreference(this.checked)">
+          <input type="checkbox" id="navToggle" aria-label="Utiliser Waze pour les itinéraires" onchange="toggleNavPreference(this.checked)">
           <div class="toggle-track"></div>
           <div class="toggle-thumb"></div>
         </label>
@@ -806,7 +852,7 @@ body:has(#page-map.active){padding-bottom:0!important}
       <div class="side-item-name">Thème de l'application</div>
       <div class="side-item-sub">Clair ou sombre</div>
       <label class="toggle" style="margin-top:8px;">
-        <input type="checkbox" id="themeToggle" onchange="toggleTheme(this.checked)">
+        <input type="checkbox" id="themeToggle" aria-label="Activer le thème clair" onchange="toggleTheme(this.checked)">
         <div class="toggle-track"></div>
         <div class="toggle-thumb"></div>
       </label>
@@ -853,14 +899,14 @@ body:has(#page-map.active){padding-bottom:0!important}
 <div class="modal" id="alertModal">
   <div class="modal-box">
     <div class="modal-title"><span data-icon="bell" data-icon-taille="16px"></span> Configurer les alertes</div>
-    <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Carburant à surveiller</div>
-    <select id="alertCarb" class="modal-input" >
+    <div id="alertCarbLabel" style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Carburant à surveiller</div>
+    <select id="alertCarb" class="modal-input" data-cr-select="choices" aria-labelledby="alertCarbLabel">
       <option value="Gazole">Diesel</option><option value="SP95">SP95</option><option value="SP98">SP98</option><option value="E10">E10</option><option value="E85">E85</option><option value="GPLc">GPL</option>
     </select>
-    <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Emplacement de référence</div>
-    <select id="alertLoc" class="modal-input" ></select>
-    <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Rayon de la zone</div>
-    <select id="alertRayon" class="modal-input" >
+    <div id="alertLocLabel" style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Emplacement de référence</div>
+    <select id="alertLoc" class="modal-input" data-cr-select aria-labelledby="alertLocLabel"></select>
+    <div id="alertRayonLabel" style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Rayon de la zone</div>
+    <select id="alertRayon" class="modal-input" data-cr-select="choices" data-columns="2" aria-labelledby="alertRayonLabel">
       <option value="5">5 km</option><option value="10">10 km</option><option value="20">20 km</option><option value="50">50 km</option>
     </select>
     <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Seuil d'écart vs moyenne zone</div>
@@ -1290,19 +1336,29 @@ function fermerTuto(memoriser){
  document.removeEventListener('click',tutoClick,true);document.removeEventListener('input',tutoInput,true);
  window.removeEventListener('resize',tutoPlace);window.removeEventListener('scroll',tutoPlace,true);
 }
-function crFillInfo(){alert('Quantité à acheter : le pourcentage correspond au carburant que tu ajoutes, pas au niveau final du réservoir.\n\nExemple : ton réservoir est à moitié plein et tu veux le remplir ? Choisis 50 %, pas 100 %.');}
+function crFillInfo(){
+  crUi.info({title:'Quantité de carburant',message:'Le pourcentage correspond à la quantité de carburant que tu veux ajouter.\n\nSi ton réservoir est à moitié plein et que tu veux le remplir, choisis 50 %.'});
+}
 
-function showPage(name){
+var crTabScroll = new Map();
+function showPage(name, options){
+  var previous=document.querySelector('.page.active');
+  var previousName=previous?.id.slice(5);
+  if(previousName&&document.getElementById('nav-'+previousName))crTabScroll.set(previousName,window.scrollY);
+  previous?.classList.remove('cr-swipe-arrived');
   document.querySelectorAll('.page').forEach(function(p){p.classList.remove('active');});
-  document.querySelectorAll('.nav-btn').forEach(function(b){b.classList.remove('active');});
-  document.getElementById('page-'+name).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(function(b){b.classList.remove('active');b.removeAttribute('aria-current');});
+  var page=document.getElementById('page-'+name);
+  if(options?.swipe)page.classList.add('cr-swipe-arrived');
+  page.classList.add('active');
   var navBtn=document.getElementById('nav-'+name);
-  if(navBtn)navBtn.classList.add('active'); // les pages d'info (à propos, mentions...) n'ont pas de bouton dans la nav du bas
+  if(navBtn){navBtn.classList.add('active');navBtn.setAttribute('aria-current','page');}
   if(name==='map') initMap();
   if(name==='trajet') initTrajetPage();
   if(name==='analyse') initAnalysePage();
   if(name==='mentions'||name==='contact') initPagesInfo();
-  window.scrollTo(0,0);
+  window.scrollTo({top:crTabScroll.get(name)||0,left:0,behavior:'instant'});
+  window.dispatchEvent(new CustomEvent('cr-page-shown',{detail:name}));
 }
 
 // Adresse de contact centralisée : modifie uniquement cette variable pour la mettre à jour partout
@@ -1318,18 +1374,28 @@ function initPagesInfo(){
 }
 
 function initMap(){
-  if(mapInit){if(la&&map)map.setView([la,lo],13);updateMapMarkers();return;}
-  if(!window.L){
+  if(mapInit){map.invalidateSize({pan:false});updateMapMarkers();return;}
+  crLoadLeaflet().then(function(){if(!mapInit&&pageActuelle()==='map')initMapCore();}).catch(function(){});
+}
+var crLeafletLoad;
+function crLoadLeaflet(){
+  if(window.L)return Promise.resolve(window.L);
+  if(!crLeafletLoad)crLeafletLoad=new Promise(function(resolve,reject){
     var link=document.createElement('link');link.rel='stylesheet';link.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(link);
     var script=document.createElement('script');script.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-    script.onload=function(){initMapCore();};document.head.appendChild(script);return;
-  }
-  initMapCore();
+    script.onload=function(){resolve(window.L);};
+    script.onerror=function(){script.remove();link.remove();crLeafletLoad=null;reject(Error('map'));};
+    document.head.appendChild(script);
+  });
+  return crLeafletLoad;
+}
+function crMapTiles(target){
+  return L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}).addTo(target);
 }
 function initMapCore(){
   mapInit=true;
   map=L.map('map').setView([46.6,2.3],6);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}).addTo(map);
+  crMapTiles(map);
   if(la){map.setView([la,lo],13);addUserMarker();}
   updateMapMarkers();
   map.on('click',gererClicCarte);
@@ -1350,6 +1416,18 @@ function crMapColor(price,min,max){
   var ratio=(price-min)/(max-min);
   return ratio<=0.34?'var(--success)':ratio>=0.67?'var(--danger)':'var(--accent)';
 }
+function crStationMapIcon(options){
+  var price=options.price;
+  return L.divIcon({
+    className:'cr-station-map-marker',
+    html:'<span class="cr-station-marker-face'+(options.best?' recommended':'')+(price?' with-price':'')+'"'+
+      (options.color?' style="--cr-station-color:'+options.color+'"':'')+'>'+
+      ic(options.best?'star':'fuel','16px')+(price?'<span>'+echapperHTML(price)+'</span>':'')+'</span>',
+    iconSize:[34,34],
+    iconAnchor:[17,17],
+    popupAnchor:[0,-18]
+  });
+}
 function updateMapMarkers(){
   if(!map)return;
   stationMarkers.forEach(function(m){m.remove();});stationMarkers=[];
@@ -1363,7 +1441,7 @@ function updateMapMarkers(){
   st.forEach(function(s){
     if(!Number.isFinite(Number(s.lat))||!Number.isFinite(Number(s.lon)))return;
     var nom=names[String(s.id)]||s.adresse,px=Number(s.prix)>0?(Number(s.prix).toFixed(3)+' €'):'Prix indisponible',color=crMapColor(Number(s.prix),minPrice,maxPrice);
-    var icon=L.divIcon({html:'<div style="background:'+color+';color:#000;border-radius:8px;padding:2px 5px;font-size:10px;font-weight:700;white-space:nowrap;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.4)">'+px+'</div>',iconSize:[null,null],iconAnchor:[0,0],className:''});
+    var icon=crStationMapIcon({price:px,color:color});
     var navUrl = getNavigationUrl(s.lat, s.lon);
     var cost=Number.isFinite(s.coutTotal)?'<div style="font-size:12px;margin:5px 0">Coût total estimé : <strong>'+s.coutTotal.toFixed(2)+' €</strong></div>':'';
     var note='<div style="font-size:10px;color:var(--text-muted)">Couleur relative aux prix des stations affichées</div>';
@@ -1379,6 +1457,8 @@ function ic(nom,taille){
     map:'<polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>',
     compass:'<circle cx="12" cy="12" r="9"/><polygon points="16.24,7.76 14.12,14.12 7.76,16.24 9.88,9.88" fill="currentColor" stroke="none"/>',
     chart:'<line x1="4" y1="20" x2="20" y2="20"/><rect x="6" y="13" width="3" height="7"/><rect x="11" y="9" width="3" height="11"/><rect x="16" y="5" width="3" height="15"/>',
+    clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    coins:'<ellipse cx="9" cy="6" rx="6" ry="3"/><path d="M3 6v5c0 1.7 2.7 3 6 3 .7 0 1.4-.1 2-.2M3 11v5c0 1.7 2.7 3 6 3 .7 0 1.4-.1 2-.2"/><ellipse cx="16.5" cy="12" rx="4.5" ry="2.5"/><path d="M12 12v5c0 1.4 2 2.5 4.5 2.5S21 18.4 21 17v-5"/>',
     pin:'<path d="M12 21s7-6.5 7-11a7 7 0 1 0-14 0c0 4.5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
     star:'<polygon points="12 2 15 9 22 9.5 16.5 14 18.5 21 12 17 5.5 21 7.5 14 2 9.5 9 9"/>',
     bell:'<path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6"/><path d="M10 19a2 2 0 0 0 4 0"/>',
@@ -1534,9 +1614,10 @@ function updateCompteUI(){
   document.getElementById('compteFormulaire').style.display=connecte?'none':'block';
   if(connecte)document.getElementById('compteEmailAffiche').textContent=localStorage.getItem(CR_EMAIL_KEY)||'';
   else basculerModeCompte('login');
+  window.dispatchEvent(new Event('cr-account-updated'));
 }
 function afficherErreurCompte(msg){
-  var el=document.getElementById('compteErreur');el.textContent=msg;el.style.display='block';
+  var el=document.getElementById('compteErreur');el.style.display='block';el.textContent=msg;
 }
 function masquerErreurCompte(){document.getElementById('compteErreur').style.display='none';}
 var modeCompte='login';
@@ -1548,7 +1629,7 @@ function basculerModeCompte(mode){
   document.getElementById('compteMdpConfirmWrap').style.display=mode==='creer'?'block':'none';
   document.getElementById('compteAvertRecup').style.display=mode==='creer'?'block':'none';
   var btn=document.getElementById('btnActionCompte');
-  btn.textContent=mode==='creer'?'Créer un compte':'Se connecter';
+  if(!btn.disabled)btn.textContent=mode==='creer'?'Créer un compte':'Se connecter';
   document.getElementById('compteMdp').setAttribute('autocomplete',mode==='creer'?'new-password':'current-password');
 }
 function basculerVisibiliteMdp(idChamp,bouton){
@@ -1571,30 +1652,33 @@ function validerFormulaireCompte(){
     creerCompte(email,mdp);
   }
 }
+function compteEnCours(message){
+  var btn=document.getElementById('btnActionCompte');
+  var restaure=crUi.setBusy(btn,message);
+  return function(){restaure();btn.textContent=modeCompte==='creer'?'Créer un compte':'Se connecter';};
+}
 function creerCompte(email,mdp){
-  var btn=document.getElementById('btnActionCompte');btn.disabled=true;btn.textContent='Création...';
+  var restaure=compteEnCours('Création du compte…');
   fetch(PROXY+'/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email,password:mdp,data:collecterDonneesLocales()})})
   .then(function(r){return r.json().then(function(d){return {status:r.status,body:d};});})
   .then(function(res){
-    btn.disabled=false;btn.textContent='Créer un compte';
     if(!res.body.ok){afficherErreurCompte(res.body.error||'Erreur lors de la création du compte.');return;}
     localStorage.setItem(CR_TOKEN_KEY,res.body.token);localStorage.setItem(CR_EMAIL_KEY,email);
     document.getElementById('compteEmail').value='';document.getElementById('compteMdp').value='';document.getElementById('compteMdpConfirm').value='';
     updateCompteUI();fermerOnboarding();
-  }).catch(function(){btn.disabled=false;btn.textContent='Créer un compte';afficherErreurCompte('Erreur réseau, réessaie.');});
+  }).catch(function(){afficherErreurCompte('La création du compte est momentanément indisponible. Réessaie dans un instant.');}).finally(restaure);
 }
 function seConnecter(email,mdp){
-  var btn=document.getElementById('btnActionCompte');btn.disabled=true;btn.textContent='Connexion...';
+  var restaure=compteEnCours('Connexion…');
   fetch(PROXY+'/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email,password:mdp})})
   .then(function(r){return r.json().then(function(d){return {status:r.status,body:d};});})
   .then(function(res){
-    btn.disabled=false;btn.textContent='Se connecter';
     if(!res.body.ok){afficherErreurCompte(res.body.error||'Connexion impossible.');return;}
     localStorage.setItem(CR_TOKEN_KEY,res.body.token);localStorage.setItem(CR_EMAIL_KEY,email);
     appliquerDonneesServeur(res.body.data);
     document.getElementById('compteEmail').value='';document.getElementById('compteMdp').value='';
     updateCompteUI();rafraichirApresSync();fermerOnboarding();
-  }).catch(function(){btn.disabled=false;btn.textContent='Se connecter';afficherErreurCompte('Erreur réseau, réessaie.');});
+  }).catch(function(){afficherErreurCompte('La connexion au compte est momentanément indisponible. Réessaie dans un instant.');}).finally(restaure);
 }
 function seDeconnecter(){
   var jeton=getToken();
@@ -1725,8 +1809,8 @@ function initSettings() {
 
 // Modify existing showPage function to init settings when radar page loads
 var originalShowPage = showPage;
-showPage = function(name) {
-  originalShowPage(name);
+showPage = function(name, options) {
+  originalShowPage(name, options);
   if (name === 'radar') {
     initSettings();
   }
@@ -1760,10 +1844,14 @@ function updateAlertUI(){
 }
 function toggleAlert(e){if(e)activateAlert();else deactivateAlert();}
 function activateAlert(){
+  if(window.CR_PLUS_PREVIEW||(!getLs('cr_alert_key')&&Array.isArray(window.crPlusAccess?.status()?.alerts))){
+    crOpenAlertSettings();
+    return;
+  }
   var reps=getReps(),sel=document.getElementById('alertLoc');sel.innerHTML='';
   if(la!==null){var o=document.createElement('option');o.value='current';o.textContent='📍 Position actuelle';sel.appendChild(o);}
   reps.forEach(function(r,i){var o=document.createElement('option');o.value=i;o.textContent='📍 '+r.name;sel.appendChild(o);});
-  if(!sel.options.length){alert('Localise-toi ou ajoute un repère !');document.getElementById('alertToggle').checked=false;return;}
+  if(!sel.options.length){crUi.notify({type:'info',title:'Choisis un emplacement',message:'Utilise ta position ou ajoute un repère avant d’activer l’alerte.'});document.getElementById('alertToggle').checked=false;return;}
   document.getElementById('alertCarb').value=fu;
   var infoExistant=getLs('cr_alert_info');
   document.getElementById('alertRayon').value=(infoExistant&&infoExistant.rayon)||5;
@@ -1771,6 +1859,7 @@ function activateAlert(){
   var feedback=document.getElementById('crAlertFeedback');if(feedback)feedback.style.display='none';
   crAlertBusy(false);
   document.getElementById('alertModal').classList.add('on');
+  crUi.enhanceSelects(document.getElementById('alertModal'));
 }
 function closeAlertModal(){
   document.getElementById('alertModal').classList.remove('on');
@@ -1792,6 +1881,7 @@ function crAlertTimeout(promise,ms,message){
   return Promise.race([promise,retard]).finally(function(){clearTimeout(limite);});
 }
 async function testerNotification(){
+  if(window.CR_PLUS_PREVIEW)return;
   var btn=document.getElementById('testAlertBtn'),etat=document.getElementById('testAlertStatus');
   var cle=getLs('cr_alert_key'),info=getLs('cr_alert_info'),centre=coordonneesNotification(info?.lat,info?.lon);
   if(btn.disabled||!cle||!centre||!Object.hasOwn(PK,info.carburant))return;
@@ -1884,17 +1974,23 @@ function renderDestFavList(){
 function removeDestFav(i){var f=getDestFavs();f.splice(i,1);setDestFavs(f);renderDestFavList();renderTrajetReperes();synchroniserVersServeur();}
 function rechercherDepuisRepere(i){
   var r=getReps()[i];if(!r)return;
+  if(window.CR_PLUS_PREVIEW){
+    closeMenu();showPage('radar');
+    radarSetLocation(r,r.name);
+    return;
+  }
   la=r.lat;lo=r.lon;
   closeMenu();showPage('radar');
-  var btn=document.getElementById('locBtn');if(btn)btn.textContent='Actualiser';
+  document.getElementById('crRadarSearchText').textContent='Actualiser';
   if(map){map.setView([la,lo],13);addUserMarker();}
   load();
 }
 var repereEnAttenteCoords=null;
-function openAddRepere(){if(la===null){alert('Localise-toi d\'abord !');return;}repereEnAttenteCoords=null;document.getElementById('repName').value='';document.getElementById('repPos').textContent=la.toFixed(4)+', '+lo.toFixed(4);document.getElementById('repModal').classList.add('on');}
+function openAddRepere(){if(la===null){crUi.notify({type:'info',title:'Choisis un emplacement',message:'Utilise ta position ou sélectionne un point sur la carte.'});return;}repereEnAttenteCoords=null;document.getElementById('repName').value='';document.getElementById('repPos').textContent=la.toFixed(4)+', '+lo.toFixed(4);document.getElementById('repModal').classList.add('on');}
 function closeRepModal(){document.getElementById('repModal').classList.remove('on');repereEnAttenteCoords=null;}
 function saveRepere(){
-  var nom=document.getElementById('repName').value.trim();if(!nom){alert('Entre un nom !');return;}
+  var champNom=document.getElementById('repName'), nom=champNom.value.trim();
+  if(!nom){crUi.notify({type:'error',title:'Nom du repère manquant',message:'Donne un nom à ce repère pour l’enregistrer.'});champNom.focus();return;}
   var coords=repereEnAttenteCoords||{lat:la,lon:lo};
   var reps=getReps();reps.push({name:nom,lat:coords.lat,lon:coords.lon});setReps(reps);
   repereEnAttenteCoords=null;closeRepModal();renderRepList();updateMapMarkers();renderTrajetReperes();synchroniserVersServeur();
@@ -1904,16 +2000,17 @@ function gererClicCarte(e){
   var clat=e.latlng.lat,clon=e.latlng.lng;
   var contenu='<div style="text-align:center;min-width:170px">'+
     '<div style="font-weight:700;margin-bottom:8px;font-size:12px">Point choisi</div>'+
-    '<button class="add-btn" style="margin-bottom:6px" onclick="rechercherDepuisClicCarte('+clat+','+clon+')">'+ic('compass','13px')+' Rechercher ici</button>'+
+    '<button class="add-btn" style="margin-bottom:6px" onclick="rechercherDepuisClicCarte('+clat+','+clon+')">'+ic('compass','13px')+(window.CR_PLUS_PREVIEW&&!radarCanSearch()?' Choisir ce point':' Rechercher ici')+'</button>'+
     '<button class="add-btn" onclick="ouvrirAjoutRepereDepuisCarte('+clat+','+clon+')">'+ic('pin','13px')+' Enregistrer comme repère</button>'+
     '</div>';
   L.popup({closeButton:true}).setLatLng(e.latlng).setContent(contenu).openOn(map);
 }
 function rechercherDepuisClicCarte(clat,clon){
-  la=clat;lo=clon;
   if(map)map.closePopup();
   showPage('radar');
-  var btn=document.getElementById('locBtn');if(btn)btn.textContent='Actualiser';
+  if(window.CR_PLUS_PREVIEW){radarSetLocation({lat:clat,lon:clon},'Point sur la carte');return;}
+  la=clat;lo=clon;
+  document.getElementById('crRadarSearchText').textContent='Actualiser';
   load();
 }
 function ouvrirAjoutRepereDepuisCarte(clat,clon){
@@ -1956,17 +2053,151 @@ function sr(b){document.querySelectorAll('.rb').forEach(function(x){x.classList.
 function hv(a,b,c,d){var R=6371,dL=(c-a)*Math.PI/180,dO=(d-b)*Math.PI/180;var x=Math.sin(dL/2)*Math.sin(dL/2)+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(dO/2)*Math.sin(dO/2);return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));}
 function fmtTime(sec){if(sec<60)return sec+'s';var m=Math.round(sec/60);if(m<60)return m+' min';return Math.floor(m/60)+'h'+String(m%60).padStart(2,'0');}
 
-function locate(){
-  var btn=document.getElementById('locBtn');btn.disabled=true;btn.textContent='Localisation...';sstat('Acces a ta position...');
+var radarState=null,radarServerTime=0,radarLocalTime=0;
+var radarSource='gps',radarSelectedAddress=null,radarGpsPosition=null,radarQuery=null;
+
+function radarPlusActive(now){
+  var plus=radarState&&radarState.plus;
+  return Boolean(plus&&plus.active&&(!plus.until||plus.until>now));
+}
+function radarClock(){return radarServerTime+performance.now()-radarLocalTime;}
+function radarCanSearch(){
+  var now=radarClock();
+  return Boolean(radarPlusActive(now)||radarState?.radar?.expires>now);
+}
+function radarUpdateAccess(){
+  var now=radarClock(),plus=radarPlusActive(now);
+  var remaining=Math.max(0,Math.ceil(((radarState?.radar?.expires||0)-now)/1000));
+  var active=!plus&&remaining>0;
+  var offer=document.getElementById('crRadarSessionOffer');
+  var timer=document.getElementById('crRadarSessionTimer');
+  document.getElementById('crRadarCost').hidden=plus||active;
+  document.getElementById('crRadarNote').hidden=plus;
+  offer.hidden=active;
+  timer.hidden=!active;
+  if(active)document.getElementById('crRadarSessionTime').textContent=String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0');
+  var button=document.getElementById('locBtn');
+  if(plus||active)button.removeAttribute('aria-describedby');
+  else button.setAttribute('aria-describedby','crRadarNote');
+}
+function radarSearchLabel(){
+  document.getElementById('crRadarSearchText').textContent=radarSource==='address'?'Rechercher les stations':Number.isFinite(la)?'Actualiser':'Me localiser';
+}
+function radarChooseSource(source){
+  radarSource=source;
+  document.getElementById('crRadarAddress').hidden=source!=='address';
+  document.querySelectorAll('[data-radar-source]').forEach(function(button){
+    button.setAttribute('aria-pressed',String(button.dataset.radarSource===source));
+  });
+  radarSearchLabel();
+}
+function radarSetLocation(point,label){
+  radarSelectedAddress=point;
+  la=point.lat;lo=point.lon;
+  document.getElementById('crRadarAddressInput').value=label;
+  document.getElementById('crRadarSuggestions').hidden=true;
+  radarChooseSource('address');
+  if(map){map.setView([la,lo],13);addUserMarker();}
+  load();
+}
+function setupRadarControls(){
+  if(!window.CR_PLUS_PREVIEW)return;
+  document.getElementById('crRadarOrigin').hidden=false;
+  radarUpdateAccess();
+  window.addEventListener('cr-plus-state',function(event){
+    radarState=event.detail;
+    radarServerTime=radarState?.serverTime||0;
+    radarLocalTime=performance.now();
+    radarUpdateAccess();
+  });
+  setInterval(radarUpdateAccess,500);
+  var origin=document.getElementById('crRadarOrigin');
+  var address=document.getElementById('crRadarAddressInput');
+  var suggestions=document.getElementById('crRadarSuggestions');
+  var addressTimer,addressRevision=0;
+  origin.addEventListener('click',function(event){
+    var button=event.target.closest('[data-radar-source]');
+    if(!button)return;
+    var source=button.dataset.radarSource;
+    if(source==='gps'&&source===radarSource)return;
+    radarChooseSource(source);
+    if(source==='address')address.focus();
+    else if(radarCanSearch())locate(false);
+  });
+  address.addEventListener('input',function(){
+    clearTimeout(addressTimer);
+    radarSelectedAddress=null;
+    suggestions.hidden=true;
+    var revision=++addressRevision,value=address.value.trim();
+    if(value.length<3)return;
+    addressTimer=setTimeout(function(){
+      crTripGeocode(value,5).then(function(points){
+        if(revision!==addressRevision||document.getElementById('crRadarAddress').hidden)return;
+        suggestions.replaceChildren();
+        points.forEach(function(point){
+          var button=document.createElement('button');
+          button.type='button';button.textContent=point.label;
+          button.addEventListener('click',function(){radarSetLocation(point,point.label);address.focus();});
+          suggestions.appendChild(button);
+        });
+        if(!points.length){
+          var message=document.createElement('p');
+          message.textContent='Aucune adresse trouvée.';message.style.padding='8px';suggestions.append(message);
+        }
+        suggestions.hidden=false;
+      }).catch(function(){
+        if(revision===addressRevision)sstat('La recherche d’adresse est indisponible. Réessaie dans un instant.');
+      });
+    },300);
+  });
+  address.addEventListener('keydown',function(event){
+    if((event.key==='ArrowDown'||event.key==='Enter')&&!suggestions.hidden){
+      var first=suggestions.querySelector('button');
+      if(first){event.preventDefault();if(event.key==='Enter')first.click();else first.focus();}
+    }
+  });
+  document.getElementById('crRadarAddress').addEventListener('keydown',function(event){
+    if(event.key==='Escape'&&!suggestions.hidden){event.preventDefault();suggestions.hidden=true;address.focus();}
+  });
+  document.addEventListener('pointerdown',function(event){
+    if(!document.getElementById('crRadarAddress').contains(event.target))suggestions.hidden=true;
+  });
+}
+document.addEventListener('DOMContentLoaded',setupRadarControls);
+
+function radarShowCredits(){
+  window.crPlusAccess?.askCredit({credits:0,plus:{active:false}},1,'Plus de crédits',
+    'Une session Radar donne accès à 10 minutes de recherches.','compass');
+}
+function locate(explicit){
+  var preview=window.CR_PLUS_PREVIEW;
+  var activate=preview&&explicit===true&&!radarCanSearch();
+  if(preview&&explicit===true&&!getToken()){window.crPlusAccess?.openCredits();return;}
+  if(preview&&radarSource==='address'&&explicit===true){
+    if(!radarSelectedAddress){sstat('Sélectionne une adresse dans les suggestions.');document.getElementById('crRadarAddressInput').focus();return;}
+    la=radarSelectedAddress.lat;lo=radarSelectedAddress.lon;
+    load(activate);
+    return;
+  }
+  var btn=document.getElementById('locBtn'),label=document.getElementById('crRadarSearchText');
+  if(btn.disabled)return;
+  btn.disabled=true;label.textContent='Localisation…';sstat('Accès à ta position…');
   obtenirPosition(function(){
-    btn.textContent='Actualiser';btn.disabled=false;if(map){map.setView([la,lo],13);addUserMarker();}load();
-    signalerVillePrecise(la,lo);
+    if(preview)radarGpsPosition={lat:la,lon:lo};
+    if(preview)radarSearchLabel();else label.textContent='Actualiser';
+    btn.disabled=false;
+    if(map){map.setView([la,lo],13);addUserMarker();}
+    if(!preview||radarSource==='gps'){
+      if(!preview||activate||radarCanSearch())load(activate);
+      else sstat('Position récupérée. Lance une recherche pour afficher les stations.');
+    }
+    if(!preview)signalerVillePrecise(la,lo);
   },function(err){
-    var msg='Erreur de localisation';
-    if(err&&err.code===1)msg='Localisation refusee - autorise-la dans les reglages de ton navigateur pour ce site';
-    else if(err&&err.code===2)msg='Position indisponible - verifie que la localisation est activee sur ton telephone';
-    else if(err&&err.code===3)msg='Localisation trop longue - reessaie (signal GPS faible ?)';
-    sstat(msg);btn.disabled=false;btn.textContent='Me localiser';
+    var msg='Position indisponible. Saisis une adresse ou réessaie.';
+    if(err&&err.code===1)msg='Localisation refusée. Autorise-la dans les réglages du navigateur ou saisis une adresse.';
+    else if(err&&err.code===3)msg='La localisation a pris trop de temps. Saisis une adresse ou réessaie.';
+    sstat(msg);btn.disabled=false;
+    if(preview)radarSearchLabel();else label.textContent='Me localiser';
   },true);
 }
 // Une fois la position GPS precise obtenue, on la transforme en nom de commune (geocodage
@@ -2035,7 +2266,7 @@ function radarProgressStart(id){
 function radarProgressShow(id){
   var p=radarProgress;
   if(!p||p.id!==id||id!==radarRequestId)return;
-  var lines=['✓ Position récupérée'];
+  var lines=['✓ Lieu de recherche défini'];
   if(p.stations===null){lines.push('⏳ Récupération des stations...');}
   else {
     lines.push('✓ '+p.stations+' stations trouvées');
@@ -2059,38 +2290,72 @@ function radarProgressFinish(id){
   var el=document.getElementById('status');
   if(el){el.style.whiteSpace='';el.className='';}
 }
-function load(){
+function load(activate){
+  var preview=window.CR_PLUS_PREVIEW;
+  if(preview&&!activate&&!radarCanSearch())return;
+  var token=preview&&getToken();
+  if(preview&&!token){if(activate)window.crPlusAccess?.openCredits();return;}
+  var point=preview?(radarSource==='address'?radarSelectedAddress:radarGpsPosition):{lat:la,lon:lo};
+  if(!point)return;
+  var query={lat:point.lat,lon:point.lon,radius:ra,fuel:fu};
   var requestId=++radarRequestId;
-  radarProgressStart(requestId);scontent('<div class="empty"><div class="spinner"></div><div style="font-size:14px;color:var(--text)">Recherche en cours...</div></div>');
-  document.getElementById('stats').className='stats';
-  chargerStationsRadar(la,lo,ra,fu)
+  radarProgressStart(requestId);
+  if(!preview||!radarQuery){
+    scontent('<div class="empty"><div class="spinner"></div><div style="font-size:14px;color:var(--text)">Recherche en cours…</div></div>');
+    document.getElementById('stats').className='stats';
+  }
+  var search=preview?window.crPlusAccess.request('radar',token,{params:query,activate:activate===true},15000):
+    chargerStationsRadar(query.lat,query.lon,query.radius,query.fuel);
+  return search
   .then(function(raw){
     if(!raw||!Array.isArray(raw.results))throw new Error();
-    if(requestId!==radarRequestId)return;
+    if(requestId!==radarRequestId||(preview&&token!==getToken()))return;
     // Le proxy historique plafonne la réponse à 100 stations : ne pas
     // présenter le classement comme exhaustif pour tout le rayon.
     radarDataCoverage=raw._v2?'Snapshot V2 paginé intégralement. ':'Proxy historique : au plus 100 stations reçues, couverture non garantie. ';
-    st=[];
+    var stations=[];
     raw.results.forEach(function(r){
-      var rl=r.geom?r.geom.lat:parseFloat(r.latitude)/100000,rn=r.geom?r.geom.lon:parseFloat(r.longitude)/100000,px=parseFloat(r[PK[fu]]);
-      if(r._v2HorairesInconnus||r.horaires_automate_24_24==='Oui'||isOpen(r.horaires)){}else return;
+      var rl=r.geom?r.geom.lat:parseFloat(r.latitude)/100000,rn=r.geom?r.geom.lon:parseFloat(r.longitude)/100000,px=parseFloat(r[PK[query.fuel]]);
+      if(!preview&&!r._v2HorairesInconnus&&r.horaires_automate_24_24!=='Oui'&&!isOpen(r.horaires))return;
       // Rejeter les coordonnées et prix invalides avant les calculs et les URL OSRM.
       if(!Number.isFinite(rl)||!Number.isFinite(rn)||rl < -90||rl > 90||rn < -180||rn > 180)return;
-      st.push({id:r.id,adresse:r.adresse||'',ville:r.ville||'',cp:r.cp||'',lat:rl,lon:rn,prix:Number.isFinite(px)&&px>0&&px<20?px:null,distance:hv(la,lo,rl,rn),duree:null,distRoute:null,automate:r._v2HorairesInconnus?false:r.horaires_automate_24_24==='Oui',horairesInconnus:!!r._v2HorairesInconnus});
+      stations.push({id:r.id,adresse:r.adresse||'',ville:r.ville||'',cp:r.cp||'',lat:rl,lon:rn,prix:Number.isFinite(px)&&px>0&&px<20?px:null,distance:hv(query.lat,query.lon,rl,rn),duree:null,distRoute:null,automate:r._v2HorairesInconnus?false:r.horaires_automate_24_24==='Oui',horairesInconnus:!!r._v2HorairesInconnus});
     });
-    var candidates=st.filter(function(s){return s.prix>0;});
+    var candidates=stations.filter(function(s){return s.prix>0;});
+    if(preview&&!candidates.length){
+      radarProgressFinish(requestId);
+      sstat('Aucun prix disponible pour '+(FL[query.fuel]||query.fuel)+' dans un rayon de '+query.radius+' km.');
+      if(!radarQuery)scontent('<div class="empty">Essaie un autre carburant ou élargis le rayon.</div>');
+      return;
+    }
+    st=stations;
+    radarQuery=query;
     radarProgress.stations=st.length;
     radarProgress.total=candidates.length;
     radarProgress.stage='routes';
     radarCostStatus='Classement provisoire : calcul des itinéraires en cours';
     render(); // Montrer les prix immédiatement, avant toute requête OSRM.
+    if(preview)updateMapMarkers();
     radarProgressShow(requestId);
-    Promise.resolve(fetchOSRM(candidates,requestId)).catch(function(){
+    Promise.resolve(fetchOSRM(candidates,requestId,query)).catch(function(){
       if(requestId!==radarRequestId)return;
       radarCostStatus='Itinéraires indisponibles : classement partiel';
       render();radarProgressFinish(requestId);
     });
-  }).catch(function(){if(requestId!==radarRequestId)return;radarProgressFinish(requestId);sstat('Erreur - verifie ta connexion');scontent('<div class="empty"><div style="font-size:30px">!</div><div style="color:var(--text);font-weight:700;margin:8px 0">Erreur</div><div style="font-size:13px">Actualise pour reessayer</div></div>');});
+  }).catch(function(error){
+    if(requestId!==radarRequestId)return;
+    radarProgressFinish(requestId);
+    var message='La recherche de stations est indisponible. Réessaie dans un instant.';
+    if(preview&&error.message==='credits_insufficient'){
+      radarShowCredits();message='Tu as besoin d’un crédit pour lancer une session Radar.';
+    }else if(preview&&error.message==='radar_activation_required'){
+      radarState=null;radarUpdateAccess();message='Lance une nouvelle session pour actualiser les stations.';
+    }else if(preview&&error.status===401){
+      window.crPlusAccess.openCredits();message='Reconnecte-toi pour rechercher les stations.';
+    }
+    sstat(message);
+    if(!radarQuery)scontent('<div class="empty">Une recherche réussie affichera les stations ici.</div>');
+  });
 }
 // Calcule les coûts sur des trajets OSRM dans les deux sens, sans estimer de fausses distances.
 // La limite protège le service public OSRM. Si elle est atteinte, l'interface le signale.
@@ -2142,7 +2407,7 @@ async function radarFetchOSRM(url){
   }
   throw new Error('osrm_unavailable');
 }
-async function fetchOSRM(candidates,requestId){
+async function fetchOSRM(candidates,requestId,query){
   var config=radarVehicleConfig();
   if(requestId!==radarRequestId)return;
   if(!config){radarCostStatus='Paramètres du véhicule invalides';render();radarProgressFinish(requestId);return;}
@@ -2175,7 +2440,7 @@ async function fetchOSRM(candidates,requestId){
     // Laisser le navigateur afficher la progression avant une requête longue.
     await new Promise(function(resolve){setTimeout(resolve,0);});
     if(requestId!==radarRequestId)return;
-    var coords=lo+','+la+';'+batch.map(function(s){return s.lon+','+s.lat;}).join(';');
+    var coords=query.lon+','+query.lat+';'+batch.map(function(s){return s.lon+','+s.lat;}).join(';');
     try{
       osrmCalls++;
       var data=await radarFetchOSRM(OSRM+coords+'?annotations=duration,distance&sources=0;'+batch.map(function(_,i){return i+1;}).join(';')+'&destinations=0;'+batch.map(function(_,i){return i+1;}).join(';'));
@@ -2257,7 +2522,7 @@ function render(){
     : null;
 
   scontent(all.map(function(s,i){
-    var best=i===0&&s.coutTotal!==null&&Number.isFinite(s.coutTotal),fav=!!favs[String(s.id)],nomPerso=names[String(s.id)]||null;
+    var best=s===sc2[0],fav=!!favs[String(s.id)],nomPerso=names[String(s.id)]||null;
     var distTxt=s.distRoute!==null?(s.distRoute<1000?Math.round(s.distRoute)+' m':(s.distRoute/1000).toFixed(1)+' km'):(s.distance<1?Math.round(s.distance*1000)+' m':s.distance.toFixed(1)+' km');
     var prix=s.prix?(s.prix.toFixed(3)+' EUR'):'N/A';
     var navUrl = getNavigationUrl(s.lat, s.lon);
@@ -2307,27 +2572,28 @@ function eurosRadar(centimes){
 }
 
 // Autocomplétion
-var autocompleteTimer=null;
+var autocompleteTimer=null,autocompleteRequest=0;
 function autocomplete(){
   clearTimeout(autocompleteTimer);
+  var request=++autocompleteRequest;
   var val=document.getElementById('trajetDest').value.trim();
   var sug=document.getElementById('suggestions');
   if(val.length<3){sug.style.display='none';return;}
   autocompleteTimer=setTimeout(function(){
-    fetch('https://nominatim.openstreetmap.org/search?q='+encodeURIComponent(val)+'&countrycodes=fr&limit=5&format=json',{headers:{'Accept-Language':'fr'}})
-    .then(function(r){return r.json();})
+    crTripGeocode(val,5)
     .then(function(results){
+      if(request!==autocompleteRequest||document.getElementById('trajetDest').value.trim()!==val)return;
       if(!results||!results.length){sug.style.display='none';return;}
       while(sug.firstChild)sug.removeChild(sug.firstChild);
       results.forEach(function(r){
-        var nom=r.display_name.split(',').slice(0,3).join(', ');
+        var nom=r.label;
         var div=document.createElement('div');div.className='suggest-item';div.setAttribute('role','option');div.setAttribute('tabindex','0');div.textContent=nom;
-        div.onclick=function(){document.getElementById('trajetDest').value=nom;trajetDestCoords={lat:Number(r.lat),lon:Number(r.lon)};sug.style.display='none';};
+        div.onclick=function(){document.getElementById('trajetDest').value=nom;trajetDestCoords={lat:r.lat,lon:r.lon};sug.style.display='none';crTripInvalidate();};
         div.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();div.click();}};
         sug.appendChild(div);
       });
       sug.style.display='block';
-    }).catch(function(){sug.style.display='none';});
+    }).catch(function(){if(request===autocompleteRequest)sug.style.display='none';});
   },400);
 }
 document.addEventListener('click',function(e){
@@ -2338,7 +2604,6 @@ document.addEventListener('click',function(e){
 // Mode Trajet
 var trajetDestCoords=null,trajetDestLat=null,trajetDestLon=null;
 function initTrajetPage(){
-  if(typeof crSyncFuelControls==='function')crSyncFuelControls();
   renderTrajetReperes();
 }
 function renderTrajetReperes(){
@@ -2368,12 +2633,13 @@ function choisirDestFavoriteTrajet(i){
   crTripInvalidate();
   var sug=document.getElementById('suggestions');if(sug)sug.style.display='none';
 }
-function enregistrerDestinationFavorite(){
-  if(trajetDestLat===null)return;
-  var nom=document.getElementById('trajetDest').value.trim()||'Destination';
-  var favs=getDestFavs();favs.push({name:nom,lat:trajetDestLat,lon:trajetDestLon});setDestFavs(favs);
+function enregistrerDestinationFavorite(destination,nom){
+  var lat=destination?.lat??trajetDestLat,lon=destination?.lon??trajetDestLon;
+  if(lat===null||lon===null)return;
+  nom=nom||document.getElementById('trajetDest').value.trim()||'Destination';
+  var favs=getDestFavs();favs.push({name:nom,lat:lat,lon:lon});setDestFavs(favs);
   renderDestFavList();renderTrajetReperes();synchroniserVersServeur();
-  alert('Destination ajoutée à tes favoris !');
+  crUi.notify({type:'success',title:'Destination enregistrée',message:'Tu peux la retrouver dans tes repères.'});
 }
 // Route-based search. No simulated routes or estimated detours are presented as confirmed.
 var crTripRun=0;
@@ -2381,18 +2647,71 @@ function crTripInvalidate(){
   ++crTripRun;
   window.crTripVerifiedCandidates=null;
   window.crTripVerifiedMeta=null;
+  trajetDestLat=null;
+  trajetDestLon=null;
+  if(window.CR_PLUS_PREVIEW){
+    crTripStatus('');
+    crTripFinish();
+    return;
+  }
+  document.getElementById('crTripAlternatives')?.dispatchEvent(new Event('cr-trip-reset'));
   var result=document.getElementById('trajetResult');
   if(result){result.textContent='';result.setAttribute('aria-busy','false');}
   crTripFinish();
 }
 
-function crTripStatus(message){var el=document.getElementById('trajetResult');if(el){el.textContent=message;el.setAttribute('role','status');el.setAttribute('aria-live','polite');el.setAttribute('aria-busy',String(message.indexOf('…')>=0));}}
+function crTripStatus(message){
+  var el=document.getElementById(window.CR_PLUS_PREVIEW?'trajetStatus':'trajetResult');
+  if(!el)return;
+  el.textContent=message;
+  el.hidden=window.CR_PLUS_PREVIEW&&!message;
+  el.setAttribute('role','status');
+  el.setAttribute('aria-live','polite');
+}
 function crTripFinish(){var b=document.getElementById('trajetBtn');if(b){b.disabled=false;b.textContent='Trouver la meilleure station';}var el=document.getElementById('trajetResult');if(el)el.setAttribute('aria-busy','false');}
 function crTripJson(url,ms){
   var ctl=new AbortController(),timer=setTimeout(function(){ctl.abort();},ms||15000);
   return fetch(url,{signal:ctl.signal}).then(function(r){if(!r.ok)throw Error('HTTP '+r.status);return r.json();}).finally(function(){clearTimeout(timer);});
 }
 function crTripCoordValid(lat,lon){return Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180;}
+function crTripManualDeparture(){
+  return document.querySelector('input[name="trajetDepart"]:checked').value==='adresse';
+}
+function crTripDepartureChanged(){
+  var manual=crTripManualDeparture();
+  document.getElementById('trajetOrigineWrap').hidden=!manual;
+  crTripInvalidate();
+  if(manual)document.getElementById('trajetOrigine').focus();
+}
+async function crTripGeocode(value,limit){
+  var url=new URL('https://data.geopf.fr/geocodage/search');
+  url.search=new URLSearchParams({q:value,limit:String(limit),index:'address'});
+  var data=await crTripJson(url,10000);
+  return (data.features||[]).flatMap(function(feature){
+    var coords=feature.geometry&&feature.geometry.coordinates;
+    var label=feature.properties&&feature.properties.label;
+    if(!label||!Array.isArray(coords)||!crTripCoordValid(coords[1],coords[0]))return [];
+    return [{lat:coords[1],lon:coords[0],label:label}];
+  });
+}
+function crTripGeolocation(){
+  return new Promise(function(resolve,reject){
+    if(!navigator.geolocation){reject(Error('geolocation'));return;}
+    navigator.geolocation.getCurrentPosition(function(position){
+      resolve({lat:position.coords.latitude,lon:position.coords.longitude});
+    },function(){reject(Error('geolocation'));},{timeout:10000,maximumAge:60000});
+  });
+}
+async function crTripRoad(origin,destination,station){
+  var url=new URL('https://data.geopf.fr/navigation/itineraire');
+  url.search=new URLSearchParams({resource:'bdtopo-osrm',profile:'car',optimization:'fastest',
+    start:origin.lon+','+origin.lat,end:destination.lon+','+destination.lat,
+    distanceUnit:'meter',timeUnit:'second',geometryFormat:station?'polyline':'geojson',getSteps:'false'});
+  if(station)url.searchParams.set('intermediates',station.lon+','+station.lat);
+  var result=await crTripJson(url,10000).catch(function(){throw Error('route');});
+  if(!Number.isFinite(result.distance)||!Number.isFinite(result.duration))throw Error('route');
+  return result;
+}
 function crTripSamples(line){
   // Sample the actual road geometry, not the straight line between departure and arrival.
   if(!Array.isArray(line)||line.length<2)throw Error('route_geometry');
@@ -2418,27 +2737,43 @@ async function crTripMapLimit(items,limit,fn){
 function lancerTrajet(){
   var dest=document.getElementById('trajetDest').value.trim();
   if(!dest){crTripStatus('Saisis une destination.');return;}
-  var run=++crTripRun,b=document.getElementById('trajetBtn');window.crTripVerifiedCandidates=null;b.disabled=true;b.textContent='Recherche en cours…';
-  crTripStatus('Localisation du départ…');
-  if(la===null||lo===null){obtenirPosition(function(){crTripExecute(dest,run);},function(){if(run!==crTripRun)return;crTripStatus('Position indisponible : autorise la géolocalisation, puis réessaie.');crTripFinish();});}
-  else crTripExecute(dest,run);
+  var manual=crTripManualDeparture(),input=document.getElementById('trajetOrigine');
+  var departure=manual?input.value.trim():null;
+  if(manual&&!departure){crTripStatus('Saisis une adresse ou une ville de départ.');input.focus();return;}
+  crTripInvalidate();
+  var run=crTripRun,b=document.getElementById('trajetBtn');b.disabled=true;b.textContent='Recherche en cours…';
+  ++autocompleteRequest;
+  clearTimeout(autocompleteTimer);
+  document.getElementById('suggestions').style.display='none';
+  crTripExecute(dest,departure,trajetDestCoords,run);
 }
-async function crTripExecute(dest,run){
+async function crTripExecute(dest,departure,destCoords,run){
   try{
-    var fuel=typeof crFuelForActive==='function'?crFuelForActive():fu;
+    var fuelControl=document.getElementById('trajetCarb');
+    var fuel=fuelControl.style.display!=='none'?fuelControl.value:crFuelForActive();
     var field=PK[fuel];if(!field)throw Error('fuel');
-    crTripStatus('Recherche de la destination…');
-    var geo=trajetDestCoords?[{lat:trajetDestCoords.lat,lon:trajetDestCoords.lon}]:await crTripJson('https://nominatim.openstreetmap.org/search?q='+encodeURIComponent(dest)+'&countrycodes=fr&limit=1&format=json',15000);
-    if(!geo||!geo.length)throw Error('destination');
-    var dLat=Number(geo[0].lat),dLon=Number(geo[0].lon);
-    if(!crTripCoordValid(dLat,dLon))throw Error('destination');
+    crTripStatus('Localisation du départ et de la destination…');
+    var locations=await Promise.all([
+      departure?crTripGeocode(departure,1).then(function(places){return places[0];}):crTripGeolocation(),
+      destCoords||crTripGeocode(dest,1).then(function(places){return places[0];})
+    ]);
+    if(run!==crTripRun)return;
+    var origin=locations[0],destination=locations[1];
+    if(!origin||!crTripCoordValid(origin.lat,origin.lon))throw Error('origin');
+    if(!destination||!crTripCoordValid(destination.lat,destination.lon))throw Error('destination');
+    var dLat=destination.lat,dLon=destination.lon;
     trajetDestLat=dLat;trajetDestLon=dLon;
+    if(window.CR_PLUS_PREVIEW&&window.crRunCreditTrip){
+      await window.crRunCreditTrip({origin:origin,destination:destination,destinationName:dest,fuel:fuel},run);
+      return;
+    }
     crTripStatus('Calcul de la route réelle…');
-    var direct=await crTripJson('https://router.project-osrm.org/route/v1/driving/'+lo+','+la+';'+dLon+','+dLat+'?overview=full&geometries=geojson',20000);
-    if(!direct.routes||!direct.routes[0]||!direct.routes[0].geometry||!direct.routes[0].geometry.coordinates)throw Error('route');
-    var base=direct.routes[0],points=crTripSamples(base.geometry.coordinates);
+    var base=await crTripRoad(origin,destination);
+    if(run!==crTripRun)return;
+    var points=crTripSamples(base.geometry&&base.geometry.coordinates);
     crTripStatus('Recherche des stations le long de la route ('+points.length+' zones)…');
     var stationResults=await crTripMapLimit(points,5,function(pt){return crTripJson(PROXY+'?lat='+pt.lat+'&lon='+pt.lon+'&dist=9&limit=100',16000);});
+    if(run!==crTripRun)return;
     var seen=new Set(),stations=[],goodZones=0;
     stationResults.forEach(function(raw){
       if(!raw||!Array.isArray(raw.results))return;goodZones++;
@@ -2453,14 +2788,17 @@ async function crTripExecute(dest,run){
     if(!stations.length)throw Error('stations');
     crTripStatus('Comparaison des détours routiers…');
     // Preserve cost-based preselection; evaluate more candidates than the former top 15.
-    crTrajetPreSort(stations,la,lo,dLat,dLon);
+    crTrajetPreSort(stations,origin.lat,origin.lon,dLat,dLon);
     var candidates=stations.slice(0,Math.min(40,stations.length));
-    var checked=await crTripMapLimit(candidates,5,async function(s){
-      var u='https://router.project-osrm.org/route/v1/driving/'+lo+','+la+';'+s.lon+','+s.lat+';'+dLon+','+dLat+'?overview=false';
-      var data=await crTripJson(u,20000);
-      if(!data.routes||!data.routes[0])return null;
-      s.dureeAvec=data.routes[0].duration;s.detour=Math.max(0,s.dureeAvec-base.duration);
-      s.detourKm=Math.max(0,(data.routes[0].distance-base.distance)/1000);
+    var nextRoadAt=Date.now()+260;
+    var checked=await crTripMapLimit(candidates,4,async function(s){
+      var delay=Math.max(0,nextRoadAt-Date.now());
+      nextRoadAt=Date.now()+delay+260;
+      if(delay)await new Promise(function(resolve){setTimeout(resolve,delay);});
+      if(run!==crTripRun)return null;
+      var route=await crTripRoad(origin,destination,s);
+      s.dureeAvec=route.duration;s.detour=Math.max(0,s.dureeAvec-base.duration);
+      s.detourKm=Math.max(0,(route.distance-base.distance)/1000);
       return s;
     });
     if(run!==crTripRun)return;
@@ -2468,11 +2806,11 @@ async function crTripExecute(dest,run){
     if(!valid.length)throw Error('detours');
     crTrajetRank(valid);
     window.crTripVerifiedCandidates=valid.slice();
-    window.crTripVerifiedMeta={dest:dest,goodZones:goodZones,totalZones:points.length,stations:stations.length,baseMin:Math.round(base.duration/60)};
+    window.crTripVerifiedMeta={origin:origin,destination:destination,fuel:fuel};
     var best=valid[0],names=getNames(),nom=names[String(best.id)]||best.adresse||'Station-service';
     var detourMin=Math.round(best.detour/60),durationMin=Math.round(best.dureeAvec/60),baseMin=Math.round(base.duration/60);
     // The ranking uses the same vehicle/fill model as the radar. Show a rounded comparison, not an absolute guarantee.
-    var nav=getNavigationUrlWithWaypoints(la,lo,best.lat,best.lon,dest);
+    var nav=getNavigationUrlWithWaypoints(origin.lat,origin.lon,best.lat,best.lon,dLat+','+dLon);
     var res=document.getElementById('trajetResult');res.innerHTML='';
     var card=document.createElement('div');card.className='card best';card.style.marginTop='16px';
     var heading=document.createElement('div');heading.className='name';heading.textContent=nom;card.appendChild(heading);
@@ -2491,7 +2829,7 @@ async function crTripExecute(dest,run){
     crTripRenderAlternatives(valid);
   }catch(e){
     if(run!==crTripRun)return;
-    var errors={fuel:'Configure le carburant de ton véhicule.',destination:'Destination introuvable : précise ton adresse.',route:'Impossible de calculer la route routière.',route_geometry:'Le service de trajet n’a pas fourni une route exploitable.',stations_service:'Le service des stations ne répond pas.',stations:'Aucune station avec un prix disponible sur cette route.',detours:'Impossible de vérifier les détours : aucun classement fiable ne peut être affiché.'};
+    var errors={fuel:'Configure le carburant de ton véhicule.',origin:'Départ introuvable. Précise l’adresse ou ajoute le code postal.',geolocation:'Position indisponible. Autorise la géolocalisation ou choisis « Saisir une adresse ».',destination:'Destination introuvable. Précise l’adresse ou ajoute le code postal.',route:'Le service d’itinéraires est indisponible. Réessaie dans un instant.',route_geometry:'Le service de trajet n’a pas fourni une route exploitable.',stations_service:'Le service des stations ne répond pas.',stations:'Aucune station avec un prix disponible sur cette route.',detours:'Impossible de vérifier les détours : aucun classement fiable ne peut être affiché.'};
     crTripStatus(errors[e.message]||'Recherche impossible pour le moment. Vérifie ta connexion puis réessaie.');
   }finally{if(run===crTripRun)crTripFinish();}
 }
@@ -2513,7 +2851,8 @@ function crTripRenderAlternatives(candidates){
       var h=best.querySelector('.name'),a=best.querySelector('.addr'),metrics=best.querySelectorAll('.metrics .mv'),link=best.querySelector('a.go');
       if(h)h.textContent=nom;if(a)a.textContent=[s.cp,s.ville].filter(Boolean).join(' ');
       [s.prix.toFixed(3)+' €','+'+Math.round(s.detour/60)+' min',Math.round(s.dureeAvec/60)+' min',s.crTotal.toFixed(2)+' €'].forEach(function(v,j){if(metrics[j])metrics[j].textContent=v;});
-      if(link)link.href=getNavigationUrlWithWaypoints(la,lo,s.lat,s.lon,document.getElementById('trajetDest').value.trim());
+      var trip=window.crTripVerifiedMeta;
+      if(link&&trip)link.href=getNavigationUrlWithWaypoints(trip.origin.lat,trip.origin.lon,s.lat,s.lon,trip.destination.lat+','+trip.destination.lon);
       section.querySelectorAll('.cr-trip-choice').forEach(function(x){x.classList.remove('selected');x.setAttribute('aria-pressed','false');});b.classList.add('selected');b.setAttribute('aria-pressed','true');
     };
     if(i===0)b.classList.add('selected');section.appendChild(b);
@@ -2531,13 +2870,14 @@ function crTripReRank(){
 // ===== ANALYSE (accordéon) =====
 var analyseItems={}; // id ('ZONE' ou id station) -> {periode:7, rayon:5}
 var analyseOpenId=null;
+var crDeferredAnalysisDraw;
 
 function etatParDefaut(){return {periode:7,rayon:5,carburant:fu};}
 function initAnalysePage(){
   crRenderAnalyseOverview();
   if(!analyseItems.ZONE)analyseItems.ZONE=etatParDefaut();
-  renderAnalyseListe();
-  if(analyseOpenId)chargerAnalyseItem(analyseOpenId);
+  if(!analyseOpenId||!document.getElementById('analyseList').childElementCount)renderAnalyseListe();
+  if(crDeferredAnalysisDraw)crDeferredAnalysisDraw();
 }
 
 function recupererStationParId(id){
@@ -2559,11 +2899,8 @@ function analyserDepuisRadar(id){
   if(!analyseItems[id])analyseItems[id]=etatParDefaut();
   analyseOpenId=id;
   showPage('analyse');
-  // Forcer le rafraichissement de la liste pour afficher la station non-favorite
-  setTimeout(function(){
-    renderAnalyseListe();
-    chargerAnalyseItem(id);
-  },100);
+  renderAnalyseListe();
+  chargerAnalyseItem(id);
 }
 
 function toggleAnalyseItem(id){
@@ -2612,6 +2949,7 @@ function crRenderAnalyseOverview(){
   target.innerHTML='<div class="cr-analyse-overview"><div class="cr-overview-head"><strong>Prix actuellement chargés</strong><span>'+prices.length+' stations avec prix</span></div><div class="cr-overview-grid"><div><small>Prix minimum</small><strong>'+min.toFixed(3)+' €/L</strong></div><div><small>Prix moyen</small><strong>'+mean.toFixed(3)+' €/L</strong></div></div><div class="cr-overview-hint">Résumé des stations du dernier Radar, pour le carburant sélectionné. Ce n’est pas un historique : ouvre « Moyenne zone » pour voir l’évolution.</div></div>';
 }
 function renderAnalyseListe(){
+  crDeferredAnalysisDraw=undefined;
   var favs=getFavs(),names=getNames(),ids=Object.keys(favs);
   var etatZone=analyseItems.ZONE||etatParDefaut();
   var zoneOuverte=analyseOpenId==='ZONE';
@@ -2879,6 +3217,13 @@ function dessinerGraphique(dates,serieStation,serieMoy,periode,labelMain,labelRe
   var container=document.getElementById('analyseGraphContainer');
   var canvas=document.getElementById('analyseGraph');
   if(!canvas||!container)return;
+  if(!container.clientWidth){
+    crDeferredAnalysisDraw=function(){
+      crDeferredAnalysisDraw=undefined;
+      if(canvas.isConnected)dessinerGraphique(dates,serieStation,serieMoy,periode,labelMain,labelRef);
+    };
+    return;
+  }
   var tooltip=document.getElementById('analyseTooltip');
   var hasRef=!!labelRef&&serieMoy.some(function(x){return x!==null;});
   var allVals=serieStation.concat(hasRef?serieMoy:[]).filter(function(x){return x!==null;});
@@ -3249,10 +3594,10 @@ var pageAvantInfo='radar',retourVersMenu=false;
 function pageActuelle(){var p=document.querySelector('.page.active');return p?p.id.replace('page-',''):'radar';}
 (function(){
   var precedent=showPage;
-  showPage=function(name){
+  showPage=function(name,options){
     var cur=pageActuelle();
     if(PAGES_INFO.indexOf(name)>-1&&PAGES_INFO.indexOf(cur)===-1){pageAvantInfo=cur;retourVersMenu=false;}
-    precedent(name);
+    precedent(name,options);
   };
 })();
 function ouvrirInfoDepuisMenu(name){closeMenu();showPage(name);retourVersMenu=true;}
@@ -3470,7 +3815,7 @@ if(!estEnModeStandalone()){var bo=document.getElementById('btnOnboardingInstall'
   }
   function refreshRanking() {
     if (W.la !== null && W.la !== undefined && typeof W.load === 'function') W.load();
-    else if (W.st && W.st.length && typeof W.render === 'function') W.render();
+    if (W.st && W.st.length && typeof W.render === 'function' && (W.la === null || W.CR_PLUS_PREVIEW)) W.render();
   }
   W.crSetActive = function (id) {
     activeId = id;
@@ -3489,9 +3834,11 @@ if(!estEnModeStandalone()){var bo=document.getElementById('btnOnboardingInstall'
     ids.forEach(function (pair) {
       var bar = document.getElementById(pair[0]);
       if (!bar) return;
-      bar.innerHTML = '<select aria-label="Choisir un véhicule" id="' + pair[1] + '" class="cr-vsel">' +
+      bar.innerHTML = '<select aria-label="Choisir un véhicule" data-cr-select id="' + pair[1] + '" class="cr-vsel">' +
         list.map(function (v) { return '<option value="' + esc(v.id) + '"' + (v.id === a.id ? ' selected' : '') + '>' + esc(v.nom) + '</option>'; }).join('') + '</select>'+('<div class="cr-fill"><input id="'+(pair[0]==='crVehicleBar'?'crFillRange':'crFillRange2')+'" aria-label="Pourcentage du réservoir à acheter" type="range" min="5" max="100" step="5" value="'+Math.round(FILL*100)+'" oninput="crSetFillPercent(this.value)"><span class="cr-fill-gauge" id="'+(pair[0]==='crVehicleBar'?'crFillGauge':'crFillGauge2')+'" role="img" aria-label="Carburant à acheter : '+Math.round(FILL*100)+' %" style="--needle:'+((FILL*180)-90)+'deg"><svg viewBox="0 0 88 52" aria-hidden="true"><path d="M 8 44 A 36 36 0 0 1 80 44" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M 8 44 L 13 44 M 17 20 L 21 24 M 44 8 L 44 14 M 71 20 L 67 24 M 80 44 L 75 44" fill="none" stroke="currentColor" stroke-width="2"/><g class="cr-needle"><path d="M 44 44 L 44 13" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round"/><circle cx="44" cy="44" r="4" fill="var(--accent)"/></g></svg><span id="'+(pair[0]==='crVehicleBar'?'crFillPct':'crFillPct2')+'">'+Math.round(FILL*100)+' %</span></span><button type="button" class="cr-fill-info" title="Comprendre le pourcentage" aria-label="Comprendre le pourcentage à acheter" onclick="crFillInfo()">i</button></div>');
       document.getElementById(pair[1]).onchange = function () { W.crSetActive(this.value); };
+      if (pair[0] === 'crVehicleBar2') bar.querySelector('input[type="range"]').classList.add('cr-ui-range');
+      if (W.crUi) W.crUi.enhanceSelects(bar);
     });
   }
 
@@ -3505,7 +3852,7 @@ if(!estEnModeStandalone()){var bo=document.getElementById('btnOnboardingInstall'
       '<label>' + T.name + '</label><input id="crVName" class="modal-input" type="text" maxlength="30" value="' + esc(v ? v.nom : '') + '">' +
       '<div class="cr-vtwo"><div><label>' + T.tank + '</label><input id="crVTank" class="modal-input" type="number" inputmode="decimal" step="0.1" min="5" max="300" value="' + (v ? v.reservoir : '') + '" placeholder="50"></div>' +
       '<div><label>' + T.conso + '</label><input id="crVConso" class="modal-input" type="number" inputmode="decimal" step="0.1" min="1" max="40" value="' + (v ? v.conso : '') + '" placeholder="6.0"></div></div>' +
-      '<label>' + T.fuel + '</label><select id="crVType" class="modal-input">' + opts + '</select>' +
+      '<label id="crVTypeLabel" for="crVType">' + T.fuel + '</label><select id="crVType" class="modal-input" data-cr-select aria-labelledby="crVTypeLabel">' + opts + '</select>' +
       '<div class="cr-vact"><button type="button" class="cr-vprimary" data-act="save">' + T.save + '</button><button type="button" data-act="cancel">' + T.cancel + '</button></div></div>';
   }
   function status(msg, bad) {
@@ -3528,8 +3875,9 @@ if(!estEnModeStandalone()){var bo=document.getElementById('btnOnboardingInstall'
         (list.length > 1 ? '<button type="button" data-act="del" data-id="' + esc(v.id) + '">' + T.del + '</button>' : '') + '</div></div>';
     });
     h += editing === 'new' ? formHtml(null) : '<button type="button" class="add-btn" data-act="add">' + T.add + '</button>';
-    h += '<div class="cr-vstatus" id="crVStatus"></div>';
+    h += '<div class="cr-vstatus" id="crVStatus" role="status"></div>';
     box.innerHTML = h;
+    if (W.crUi) W.crUi.enhanceSelects(box);
   }
   function readForm() {
     var nom = document.getElementById('crVName').value.trim(), tank = num(document.getElementById('crVTank').value), conso = num(document.getElementById('crVConso').value);
@@ -3539,7 +3887,7 @@ if(!estEnModeStandalone()){var bo=document.getElementById('btnOnboardingInstall'
     if (!(conso >= 1 && conso <= 40)) return { err: T.eConso };
     return { nom: nom.slice(0, 30), reservoir: tank, conso: conso, type: type };
   }
-  function onClick(ev) {
+  async function onClick(ev) {
     var b = ev.target.closest ? ev.target.closest('button[data-act]') : null;
     if (!b) return;
     var act = b.getAttribute('data-act'), id = b.getAttribute('data-id'), list = getVehicles(), def = getDefaultId();
@@ -3549,12 +3897,16 @@ if(!estEnModeStandalone()){var bo=document.getElementById('btnOnboardingInstall'
     if (act === 'def') { saveList(list, id); renderCard(); return; }
     if (act === 'del') {
       if (list.length < 2) { status(T.eLast, true); return; }
-      if (typeof W.confirm === 'function' && !W.confirm(T.confirmDel)) return;
+      if (!await W.crUi.confirm({title:T.confirmDel,confirmLabel:T.del,cancelLabel:T.cancel,kind:'danger'})) return;
+      list = getVehicles();
+      def = getDefaultId();
+      if (list.length < 2 || !list.some(function (v) { return v.id === id; })) return;
       var rest = list.filter(function (v) { return v.id !== id; });
       var wasActive = getActive().id === id;
       saveList(rest, def === id ? rest[0].id : def);
       if (wasActive) activeId = null;
       renderCard(); renderBar();
+      document.querySelector('#crVehiclesCard [data-act="add"]')?.focus();
       if (wasActive) { applyFuelOfActive(); refreshRanking(); }
       return;
     }
@@ -3578,6 +3930,7 @@ if(!estEnModeStandalone()){var bo=document.getElementById('btnOnboardingInstall'
     var fg=document.getElementById('fg');if(fg)fg.style.display=typed?'none':'';
     var tc=document.getElementById('trajetCarb'),lbl=document.getElementById('trajetFuelFallbackLabel');
     if(tc){tc.style.display=typed?'none':'';if(typed)tc.value=keyOfType(v.type);else tc.value=W.fu||'Gazole';}
+    if(W.crUi)W.crUi.refreshSelect(tc);
     if(lbl)lbl.style.display=typed?'none':'';
   };
   W.crFuelForActive = function () { var v=getActive();return v.type&&keyOfType(v.type)||W.fu||'Gazole'; };
@@ -3635,9 +3988,9 @@ function init(){
  var view=document.createElement('div');view.id='crV07Viewport';var main=document.createElement('div');main.id='crV07Main';var detail=document.createElement('div');detail.id='crV07Detail';view.append(main,detail);side.prepend(view);side.prepend(header);
  var stash=document.createElement('div');stash.id='crV07Stash';stash.hidden=true;stash.style.display='none';side.append(stash);var openedSub=null;
  function clearDetail(){if(openedSub){openedSub.a.after(openedSub.body);openedSub=null}Array.from(detail.children).forEach(function(c){if(c.classList.contains('cr-v07-row'))c.remove();else if(c.classList.contains('cr-v07-section')){while(c.firstChild)stash.appendChild(c.firstChild);c.remove()}else stash.appendChild(c)})}
- var items=[['compte','Compte','♙'],['lieux','Lieux et favoris','⌖'],['perso','Véhicules et réglages','⚙'],['alertes','Alertes prix','♧'],['infos','Aide et informations','ⓘ']];
- function row(label,icon,action){var b=document.createElement('button');b.type='button';b.className='cr-v07-row';b.innerHTML='<span class="cr-v07-icon">'+icon+'</span><span class="cr-v07-label"></span><span class="cr-v07-chevron">›</span>';b.querySelector('.cr-v07-label').textContent=label;b.onclick=action;return b}
- var current='',sub='';function setHead(t,back){document.getElementById('crV07Title').textContent=t;document.getElementById('crV07Back').style.display=back?'':'none'}
+ var items=[['compte','Compte','♙'],['lieux','Lieux et favoris','⌖'],['perso','Véhicules et réglages','⚙'],['alertes','Mes alertes',ic('bell','19px')],['infos','Aide et informations','ⓘ']];
+ function row(label,icon,action){var b=document.createElement('button');b.type='button';b.className='cr-v07-row';b.innerHTML='<span class="cr-v07-icon" aria-hidden="true">'+icon+'</span><span class="cr-v07-label"></span><span class="cr-v07-chevron" aria-hidden="true">›</span>';b.querySelector('.cr-v07-label').textContent=label;b.onclick=action;return b}
+ var current='',sub='',moneyLinks=null;function setHead(t,back){document.getElementById('crV07Title').textContent=t;document.getElementById('crV07Back').style.display=back?'':'none'}
  function home(){current='';sub='';side.classList.remove('cr-v07-detail');setHead('Menu',false)}
  function section(key){current=key;sub='';clearDetail();setHead(items.find(function(x){return x[0]===key})[1],true);side.classList.add('cr-v07-detail');detail.scrollTop=0;
   if(key==='alertes'){
@@ -3647,11 +4000,16 @@ function init(){
     detail.append(holder,row('Configurer les alertes','⚙',activateAlert));
     return;
   }
-  var gs=(groups[key]||[]).filter(function(g){return !g.querySelector('#alertAcc')});if(key==='compte'){gs.forEach(function(g){var h=document.createElement('div');h.className='cr-v07-section';h.append(g);detail.append(h)});return}
+  var gs=(groups[key]||[]).filter(function(g){return !g.querySelector('#alertAcc')});if(key==='compte'){gs.forEach(function(g){var h=document.createElement('div');h.className='cr-v07-section';h.append(g);detail.append(h)});if(moneyLinks){detail.append(row('CarburantRadar Plus',ic('star','19px'),function(){moneyLinks('plus','compte')}),row('Mes crédits',ic('coins','19px'),function(){moneyLinks('credits','compte')}))}return}
   if(key==='perso'){gs.forEach(function(g){var h=document.createElement('div');h.className='cr-v07-section';h.append(g);detail.append(h)});return}
   gs.forEach(function(g){var accs=Array.from(g.querySelectorAll(':scope > .acc-header'));if(accs.length){accs.forEach(function(a){var body=a.nextElementSibling;detail.append(row(a.querySelector('.acc-title')?.textContent.trim()||'Rubrique','•',function(){sub=a.querySelector('.acc-title')?.textContent.trim()||'Rubrique';clearDetail();openedSub={a:a,body:body};var h=document.createElement('div');h.className='cr-v07-section';h.append(body);detail.append(h);setHead(sub,true)}))})}else{var h=document.createElement('div');h.className='cr-v07-section';h.append(g);detail.append(h)}})
  }
- items.forEach(function(x){main.append(row(x[1],x[2],function(){section(x[0])}))});var install=row('Télécharger l’application','↓',function(){if(typeof installerApp==='function')installerApp()});install.id='crV07Install';install.style.marginTop='0';main.append(install);
+ items.forEach(function(x){main.append(row(x[1],x[2],function(){
+   if(x[0]==='alertes'&&hasManagedAlerts())moneyLinks('alertes-plus',true);
+   else section(x[0]);
+ }))});var install=row('Télécharger l’application','↓',function(){if(typeof installerApp==='function')installerApp()});install.id='crV07Install';install.style.marginTop='0';main.append(install);
+ function hasManagedAlerts(){return moneyLinks&&(window.CR_PLUS_PREVIEW||Array.isArray(window.crPlusAccess?.status()?.alerts));}
+ window.crRegisterPlus=function(open){moneyLinks=open};
  document.getElementById('crV07Back').onclick=function(){if(sub){section(current)}else home()};document.getElementById('crV07Close').onclick=function(){closeMenu()};
  var oldOpen=window.openMenu;window.openMenu=function(key){
    if(oldOpen)oldOpen();
@@ -3659,7 +4017,10 @@ function init(){
    install.style.display=typeof estEnModeStandalone==='function'&&estEnModeStandalone()?'none':'';
  };
  var oldClose=window.closeMenu;window.closeMenu=function(){if(oldClose)oldClose();home()};
- window.crOpenAlertSettings=function(){window.openMenu('alertes')};
+ window.crOpenAlertSettings=function(){
+   if(hasManagedAlerts())moneyLinks('alertes-plus');
+   else window.openMenu('alertes');
+ };
  document.querySelectorAll('.nav-bar .nav-btn').forEach(function(b){b.addEventListener('click',function(){if(side.classList.contains('on'))window.closeMenu()},true)});
  function mapHeight(){var nav=document.querySelector('.nav-bar'),head=document.querySelector('header');if(!nav||!head)return;var h=Math.max(150,Math.round(window.innerHeight-head.getBoundingClientRect().bottom));document.documentElement.style.setProperty('--cr-v07-map-height',h+'px');if(window.map&&typeof map.invalidateSize==='function')setTimeout(function(){map.invalidateSize()},80)}
  window.addEventListener('resize',mapHeight);if(window.ResizeObserver){new ResizeObserver(mapHeight).observe(document.querySelector('.nav-bar'))}setTimeout(mapHeight,80);
@@ -3668,5 +4029,6 @@ function init(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 </script>
+<script src="plus.js"></script>
 </body>
 </html>

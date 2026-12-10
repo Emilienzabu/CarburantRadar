@@ -1,0 +1,6 @@
+.preprod-assets/
+.migration-assets/
+test/wrangler.remote.generated.jsonc
+.wrangler/
+.dev.vars*
+.account-production-assets/

@@ -1,0 +1,31 @@
+{
+  "name": "carburant-proxy-candidat-prive",
+  "main": "../src/proxy-candidate.mjs",
+  "compatibility_date": "2026-11-26",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {"enabled": false},
+  "vars": {
+    "PROXY_ALLOWED_ORIGIN": "https://carburantradar.fr",
+    "REHEARSAL_FIXTURE_ONLY": "1"
+  },
+  "kv_namespaces": [
+    {"binding": "LEGACY_USERS", "id": "00000000000000000000000000000001"},
+    {"binding": "LEGACY_SUBS", "id": "00000000000000000000000000000002"}
+  ],
+  "d1_databases": [
+    {"binding": "DB_STATS", "database_name": "carburant-fixture-stats", "database_id": "00000000-0000-0000-0000-000000000001"},
+    {"binding": "DB_ITALIE", "database_name": "carburant-fixture-italie", "database_id": "00000000-0000-0000-0000-000000000002"}
+  ],
+  "services": [
+    {"binding": "PLUS", "service": "carburant-plus-fixture"},
+    {"binding": "VERIFICATION_MAIL", "service": "carburant-verification-mail-fixture"}
+  ],
+  "durable_objects": {
+    "bindings": [
+      {"name": "MIGRATION_REGISTRY", "class_name": "MigrationRegistry"},
+      {"name": "SECURE_ACCOUNTS", "class_name": "MigrationSecureAccounts"}
+    ]
+  },
+  "migrations": [{"tag": "candidate-v1", "new_sqlite_classes": ["MigrationRegistry", "MigrationSecureAccounts"]}]
+}

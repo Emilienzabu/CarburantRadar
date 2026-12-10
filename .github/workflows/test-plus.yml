@@ -1,0 +1,135 @@
+name: Tester CarburantRadar Plus
+
+on:
+  pull_request:
+    paths:
+      - 'workers/plus/**'
+      - 'france/plus*'
+      - 'france/ui*'
+      - 'france/swipe*'
+      - 'france/index.html'
+      - 'espagne/index.html'
+      - 'italie/index.html'
+      - 'generator/app_vehicles.js'
+      - 'tests/plus_mobile.py'
+      - 'tests/plus_radar.py'
+      - 'tests/plus_trajet_reel.py'
+      - 'tests/ui_controls.py'
+      - 'tests/migration_mobile.py'
+      - 'tests/account_production.py'
+      - '.github/workflows/test-plus.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  plus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test workers/plus/test/*.test.mjs
+      - run: node workers/plus/prepare-preprod.mjs
+      - run: node workers/plus/prepare-migration-preview.mjs --production
+      - run: npx --yes wrangler@4 deploy --dry-run --config workers/plus/wrangler.preprod.jsonc
+      - run: npx --yes wrangler@4 deploy --dry-run --config workers/plus/wrangler.verification-mail.jsonc
+      - run: npx --yes wrangler@4 deploy --dry-run --config workers/plus/wrangler.stripe-ingress.jsonc
+      - run: npx --yes wrangler@4 deploy --dry-run --config workers/plus/examples/wrangler.proxy-candidate.example.jsonc
+      - name: Vérifier les configurations de recette distante et d’import italien sans déployer
+        run: |
+          node workers/plus/prepare-remote-rehearsal.mjs workers/plus/test/remote-manifest.fixture.json
+          npx --yes wrangler@4 deploy --dry-run --config workers/plus/test/wrangler.remote.generated.jsonc
+          npx --yes wrangler@4 deploy --dry-run --config workers/plus/examples/wrangler.italy-refresh.example.jsonc
+      - name: Tester migration et restauration avec KV et D1 locaux isolés
+        run: |
+          npx --yes wrangler@4 dev --local --config workers/plus/test/wrangler.migration.jsonc --port 8792 \
+            --persist-to "${{ runner.temp }}/migration-fixtures" > /tmp/plus-migration.log 2>&1 &
+          trap 'kill "$!" 2>/dev/null || true' EXIT
+          curl --no-progress-meter --fail --retry 20 --retry-delay 1 --retry-connrefused -X POST http://localhost:8792/ > /tmp/plus-migration.json || { cat /tmp/plus-migration.log; exit 1; }
+          node --input-type=module -e "import assert from 'node:assert/strict'; import fs from 'node:fs'; assert.deepEqual(JSON.parse(fs.readFileSync('/tmp/plus-migration.json')), {restored:{accounts:1,subscriptions:1},kept:true,erased:true,sessionRevoked:true,pushIsolated:true,statsIsolated:true});"
+      - name: Tester le Worker de préproduction en local
+        run: |
+          npx --yes wrangler@4 dev --local --config workers/plus/wrangler.preprod.jsonc --port 8789 \
+            --var "PREVIEW_LOGIN_PASSWORD:local-fixture-never-used-elsewhere" > /tmp/plus-worker.log 2>&1 &
+          trap 'kill "$!" 2>/dev/null || true' EXIT
+          node workers/plus/test/preprod-smoke.mjs || { cat /tmp/plus-worker.log; exit 1; }
+      - name: Recette intégrée du proxy de migration (ressources locales uniquement)
+        run: |
+          npx --yes wrangler@4 deploy --dry-run --config workers/plus/test/wrangler.proxy-runtime.jsonc
+          npx --yes wrangler@4 dev --local --config workers/plus/test/wrangler.proxy-runtime.jsonc --port 8793 \
+            --persist-to "${{ runner.temp }}/proxy-rehearsal" > /tmp/proxy-rehearsal.log 2>&1 &
+          trap 'kill "$!" 2>/dev/null || true' EXIT
+          curl --no-progress-meter --fail --retry 20 --retry-delay 1 --retry-connrefused -X POST http://localhost:8793/ > /tmp/proxy-rehearsal.json || { cat /tmp/proxy-rehearsal.log; exit 1; }
+          node --input-type=module -e "import assert from 'node:assert/strict'; import fs from 'node:fs'; const {italyFixtureBatchWrites,...checks}=JSON.parse(fs.readFileSync('/tmp/proxy-rehearsal.json')); assert.deepEqual(checks,{isolated:true,partialQuarantined:true,accountMigrated:true,alertVerifiedPaused:true,erasedRestored:false,sessionsRevoked:true,d1Reconciled:true,creditsPreserved:true,italyPublished:true,italyGuarded:true,italyStatsIsolated:true}); assert.ok(Number.isSafeInteger(italyFixtureBatchWrites) && italyFixtureBatchWrites>=33 && italyFixtureBatchWrites<=107); console.log(JSON.stringify({italyFixtureBatchWrites}));"
+      - name: Exécuter la recette distante compacte sur ressources émulées
+        run: |
+          TOKEN=$(node -p "'b'.repeat(64)")
+          HASH=$(node -e "console.log(require('node:crypto').createHash('sha256').update('b'.repeat(64)).digest('hex'))")
+          npx --yes wrangler@4 dev --local --config workers/plus/test/wrangler.remote.generated.jsonc --port 8795 \
+            --persist-to "${{ runner.temp }}/compact-rehearsal" \
+            --var "MIGRATION_REHEARSAL_SHA256:$HASH" --var "MIGRATION_REGISTRY_SECRET:$(node -p "'a'.repeat(64)")" \
+            --var "PLUS_ADMIN_TOKEN:local-only-fixture-admin-never-deployed" > /tmp/compact-rehearsal.log 2>&1 &
+          trap 'kill "$!" 2>/dev/null || true' EXIT
+          HOST=carburant-migration-recette2.fixture-test.workers.dev
+          URL=http://127.0.0.1:8795/internal/migration-rehearsal
+          test "$(curl --no-progress-meter --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null -w '%{http_code}' -X POST -H "Host: $HOST" "$URL")" = 404
+          test "$(curl --no-progress-meter -o /dev/null -w '%{http_code}' -H "Host: $HOST" -H "Authorization: Bearer $TOKEN" "$URL")" = 404
+          test "$(curl --no-progress-meter -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" "$URL")" = 404
+          CODE=$(curl --no-progress-meter -o /tmp/compact-rehearsal.json -w '%{http_code}' -X POST -H "Host: $HOST" -H "Authorization: Bearer $TOKEN" "$URL")
+          if [ "$CODE" != 200 ]; then cat /tmp/compact-rehearsal.json; cat /tmp/compact-rehearsal.log; exit 1; fi
+          node --input-type=module -e "import assert from 'node:assert/strict'; import fs from 'node:fs'; const {italyFixtureBatchWrites,...checks}=JSON.parse(fs.readFileSync('/tmp/compact-rehearsal.json')); assert.deepEqual(checks,{isolated:true,partialQuarantined:true,accountMigrated:true,alertVerifiedPaused:true,erasedRestored:false,sessionsRevoked:true,d1Reconciled:true,creditsPreserved:true,italyPublished:true,italyGuarded:true,italyStatsIsolated:true}); assert.ok(Number.isSafeInteger(italyFixtureBatchWrites) && italyFixtureBatchWrites>=33 && italyFixtureBatchWrites<=107); console.log(JSON.stringify({italyFixtureBatchWrites}));"
+          test "$(curl --no-progress-meter -o /dev/null -w '%{http_code}' -X POST -H "Host: $HOST" -H "Authorization: Bearer $TOKEN" "$URL")" = 409
+      - name: Reproduire la régression Stripe sur SQLite Cloudflare
+        run: |
+          npx --yes wrangler@4 dev --local --config workers/plus/test/wrangler.storage.jsonc --port 8790 \
+            > /tmp/plus-storage.log 2>&1 &
+          trap 'kill "$!" 2>/dev/null || true' EXIT
+          curl --no-progress-meter --fail --retry 20 --retry-delay 1 --retry-connrefused http://localhost:8790/ > /tmp/plus-storage.json || { cat /tmp/plus-storage.log; exit 1; }
+          node --input-type=module -e "import assert from 'node:assert/strict'; import fs from 'node:fs'; const result=JSON.parse(fs.readFileSync('/tmp/plus-storage.json')); console.log(result); assert.ok(result.rowsWritten > 1); assert.deepEqual([result.before,result.after,result.active,result.plan],[false,true,true,'month']);"
+          node --input-type=module -e "import assert from 'node:assert/strict'; const response=await fetch('http://localhost:8790/stations'); assert.equal(response.status,200); assert.deepEqual(await response.json(),{stations:[{id:94160001}]});"
+          node --input-type=module -e "import assert from 'node:assert/strict'; const response=await fetch('http://localhost:8790/account-flow'); assert.equal(response.status,200); const expected={registration:202,verification:200,resets:[[202,200,200,true],[202,200,200,true]]}; assert.deepEqual(await response.json(),[expected,expected]);"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/account_production.py
+      - run: python tests/plus_mobile.py
+        env:
+          PLUS_SCREENSHOTS_DIR: ${{ runner.temp }}/plus-screenshots
+      - run: python tests/plus_radar.py
+        env:
+          PLUS_SCREENSHOTS_DIR: ${{ runner.temp }}/plus-screenshots
+      - run: python tests/ui_controls.py
+        env:
+          PLUS_SCREENSHOTS_DIR: ${{ runner.temp }}/plus-screenshots
+      - name: Tester la migration et les alertes FR ES IT sur mobile
+        env:
+          PLUS_SCREENSHOTS_DIR: ${{ runner.temp }}/plus-screenshots
+        run: |
+          node workers/plus/prepare-migration-preview.mjs
+          npx --yes wrangler@4 deploy --dry-run --config workers/plus/test/wrangler.migration-ui.jsonc
+          npx --yes wrangler@4 dev --local --config workers/plus/test/wrangler.migration-ui.jsonc --port 8794 \
+            --persist-to "${{ runner.temp }}/migration-ui" > /tmp/migration-ui.log 2>&1 &
+          trap 'kill "$!" 2>/dev/null || true' EXIT
+          curl --no-progress-meter --fail --retry 20 --retry-delay 1 --retry-connrefused http://localhost:8794/france/ -o /dev/null || { cat /tmp/migration-ui.log; exit 1; }
+          python tests/migration_mobile.py || { cat /tmp/migration-ui.log; exit 1; }
+      - name: Tester les trajets réels sur cinq formats d’écran
+        env:
+          PLUS_SCREENSHOTS_DIR: ${{ runner.temp }}/plus-screenshots
+          PLUS_TRAJET_ORIGIN: http://127.0.0.1:8791
+          PLUS_TRAJET_PASSWORD: local-fixture-never-used-elsewhere
+        run: |
+          npx --yes wrangler@4 dev --local --config workers/plus/wrangler.preprod.jsonc --port 8791 \
+            --persist-to "${{ runner.temp }}/plus-trip-storage" \
+            --var "PREVIEW_LOGIN_PASSWORD:$PLUS_TRAJET_PASSWORD" > /tmp/plus-trip-worker.log 2>&1 &
+          trap 'kill "$!" 2>/dev/null || true' EXIT
+          curl --no-progress-meter --fail --retry 20 --retry-delay 1 --retry-connrefused "$PLUS_TRAJET_ORIGIN/france/" -o /dev/null || { cat /tmp/plus-trip-worker.log; exit 1; }
+          python tests/plus_trajet_reel.py || { cat /tmp/plus-trip-worker.log; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apercus-carburant-plus
+          path: ${{ runner.temp }}/plus-screenshots

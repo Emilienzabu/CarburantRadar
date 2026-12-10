@@ -1,0 +1,11 @@
+{
+  "name":"carburant-italie-refresh",
+  "main":"../src/italy-refresh-gateway.mjs",
+  "compatibility_date":"2026-11-26",
+  "workers_dev":false,
+  "preview_urls":false,
+  "vars":{"ITALY_REFRESH_APPROVED":"0"},
+  "d1_databases":[{"binding":"DB_ITALIE","database_name":"not-configured-italy-fixture","database_id":"00000000-0000-0000-0000-000000000051"}],
+  "durable_objects":{"bindings":[{"name":"ITALY_REFRESH","class_name":"ItalyRefresh"}]},
+  "migrations":[{"tag":"fixture-v1","new_sqlite_classes":["ItalyRefresh"]}]
+}

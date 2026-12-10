@@ -8,6 +8,9 @@ on:
     paths:
       - 'generator/**'
       - 'generate.py'
+      - 'workers/plus/prepare-account-production.mjs'
+      - 'workers/plus/prepare-migration-preview.mjs'
+      - 'workers/plus/preview/**'
       - '.github/workflows/generate-city-pages.yml'
   schedule:
     - cron: '30 5 * * *'
@@ -48,6 +51,25 @@ jobs:
         run: |
           mkdir _site
           tar --exclude=./.git --exclude=./.github --exclude=./_site --exclude=__pycache__ -cf - . | tar -xf - -C _site
+
+      - uses: actions/setup-node@v4
+        if: github.event_name == 'pull_request' || vars.CARBURANT_SECURE_ACCOUNTS == '1'
+        with:
+          node-version: '24'
+
+      - name: Vérifier le proxy avant la bascule des comptes
+        if: github.ref == 'refs/heads/main' && vars.CARBURANT_SECURE_ACCOUNTS == '1'
+        run: |
+          set -o pipefail
+          curl --fail --no-progress-meter --max-time 10 \
+            https://carburant-proxy.emilienzabukovec09.workers.dev/release-ready \
+            | python3 -c 'import json, sys; sys.exit(0 if json.load(sys.stdin).get("ready") is True else 1)'
+
+      - name: Intégrer le menu Compte et les formulaires
+        if: github.event_name == 'pull_request' || vars.CARBURANT_SECURE_ACCOUNTS == '1'
+        run: |
+          node workers/plus/prepare-migration-preview.mjs --production
+          cp -a workers/plus/.account-production-assets/. _site/
 
       - name: Valider le site à publier (liens, canonical, sitemap, JSON-LD)
         run: |
