@@ -11,6 +11,23 @@ const keyValid = key => typeof key === 'string' && /^sub_\d+_[a-z0-9]{1,80}$/i.t
 const referenceValid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
 const secretValid = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const nowDefault = () => Date.now();
+async function alertFingerprint(raw) {
+  try {
+    const record = JSON.parse(raw);
+    if (!record || Array.isArray(record) || typeof record !== 'object') return null;
+    // The existing cron rewrites price history without changing alert ownership or settings.
+    const {historique, ...settings} = record;
+    const stable = Object.fromEntries(Object.keys(settings).sort().map(key => [key, settings[key]]));
+    return sha('legacy-alert-v2:' + JSON.stringify(stable));
+  } catch {
+    return null;
+  }
+}
+
+async function matchesAlertFingerprint(raw, fingerprint) {
+  return await alertFingerprint(raw) === fingerprint || await sha(raw) === fingerprint;
+}
+
 
 // This registry is a separate, private, durable database. Never roll it back
 // with a data snapshot. Its key must survive at least as long as all backups.
@@ -218,7 +235,9 @@ export class LegacyRegistry {
     if (!emailValid(email) || !Number.isSafeInteger(created) || created <= 0 || !keyValid(key) ||
         method !== 'verified_device_review' || !referenceValid(evidence) || !secretValid(fingerprint)) return false;
     const raw = await this.subscriptions.get(key);
-    if (!raw || await sha(raw) !== fingerprint) return false;
+    if (!raw || !await matchesAlertFingerprint(raw, fingerprint)) return false;
+    const stableFingerprint = await alertFingerprint(raw);
+    if (!stableFingerprint) return false;
     try { alertSubscription(JSON.parse(raw).sub); } catch { return false; }
     const emailKey = await this.pseudonym('email', email);
     const account = await accountIdentity(email, created);
@@ -228,9 +247,14 @@ export class LegacyRegistry {
           this.row('SELECT 1 FROM retired_account WHERE account_key = ?', account) ||
           this.row('SELECT 1 FROM retired_push WHERE push_key = ?', pushHash)) return false;
       const assigned = this.row('SELECT account_key, fingerprint FROM owned_push WHERE key = ?', key);
-      if (assigned) return assigned.account_key === account && assigned.fingerprint === fingerprint;
+      if (assigned) {
+        if (assigned.account_key !== account ||
+            ![stableFingerprint, fingerprint].includes(assigned.fingerprint)) return false;
+        this.sql.exec('UPDATE owned_push SET fingerprint = ? WHERE key = ?', stableFingerprint, key);
+        return true;
+      }
       if ((this.row('SELECT COUNT(*) AS n FROM owned_push WHERE email_key = ?', emailKey)?.n || 0) >= 12) return false;
-      this.sql.exec('INSERT INTO owned_push VALUES (?, ?, ?, ?, NULL)', key, emailKey, account, fingerprint);
+      this.sql.exec('INSERT INTO owned_push VALUES (?, ?, ?, ?, NULL)', key, emailKey, account, stableFingerprint);
       return true;
     });
   }
@@ -239,7 +263,7 @@ export class LegacyRegistry {
     const account = await accountIdentity(email, created);
     const assigned = this.row('SELECT fingerprint FROM owned_push WHERE key = ? AND account_key = ?', key, account);
     const raw = assigned && await this.subscriptions.get(key);
-    if (!raw || await sha(raw) !== assigned.fingerprint || await this.hasPushKey(key) || await this.hasAccountIdentity(account)) return null;
+    if (!raw || !await matchesAlertFingerprint(raw, assigned.fingerprint) || await this.hasPushKey(key) || await this.hasAccountIdentity(account)) return null;
     const old = JSON.parse(raw);
     // Preserve supported parameters exactly. An unsupported legacy radius,
     // fuel or threshold (or ambiguous source) requires review instead of guessing.
@@ -256,7 +280,7 @@ export class LegacyRegistry {
     const owned = this.row('SELECT * FROM owned_push WHERE key = ? AND account_key = ?', key, account);
     if (!owned || this.row('SELECT 1 FROM retired_account WHERE account_key = ?', account)) return false;
     const raw = await this.subscriptions.get(key);
-    if (raw !== null && await sha(raw) !== owned.fingerprint) return false;
+    if (raw !== null && !await matchesAlertFingerprint(raw, owned.fingerprint)) return false;
     if (this.row('SELECT 1 FROM retired_account WHERE account_key = ?', account)) return false;
     if (names !== undefined) {
       if (!names || Array.isArray(names) || typeof names !== 'object' || JSON.stringify(names).length > 3000 ||
@@ -289,7 +313,7 @@ export class LegacyRegistry {
     const owned = this.sql.exec('SELECT key, fingerprint FROM owned_push WHERE account_key = ? LIMIT 12', account).toArray();
     for (const {key, fingerprint} of owned) {
       const raw = await this.subscriptions.get(key);
-      if (raw !== null && await sha(raw) !== fingerprint) throw new Error('Alert source changed; manual review required');
+      if (raw !== null && !await matchesAlertFingerprint(raw, fingerprint)) throw new Error('Alert source changed; manual review required');
       const hash = await this.pseudonym('push', key);
       this.sql.exec('INSERT OR IGNORE INTO retired_push VALUES (?)', hash);
       await this.subscriptions.delete(key);

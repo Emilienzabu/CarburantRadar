@@ -144,3 +144,12 @@ Cette vérification utilise une clé Stripe fictive et ne contacte pas Stripe. E
 Le Worker privé a lu les deux tarifs avec la clé Stripe restreinte. Stripe a confirmé des tarifs actifs et récurrents en EUR, à 99 centimes par mois et 999 centimes par an. Le contrôle utilise uniquement des requêtes GET et confirme que Checkout reste désactivé. L’accès temporaire utilisé pour la vérification a ensuite été fermé.
 
 Le point d’entrée webhook a refusé une signature invalide après raccordement des secrets. Une livraison réellement signée par Stripe reste à vérifier dans Workbench. Aucun client, abonnement ou paiement réel n’a été créé pour ce contrôle.
+
+
+### Lancement avec les achats fermés
+
+Le responsable du projet accepte une mise en ligne avant la fin des vérifications Stripe, avec `PLUS_CHECKOUT_LIVE=0`. La confirmation Workbench d’un `price.updated` signé avec HTTP 200 a été rapportée par le responsable. La destination est revenue aux six événements d’abonnement. L’ouverture des achats et celle des annonces restent des actions séparées.
+
+Le Worker historique `carburant-proxy` reste en service. Son déclencheur quotidien à 05 h 10 UTC réécrit le champ `historique` des abonnements KV tout en conservant leurs paramètres. La migration ignore uniquement ce champ dans l’empreinte des alertes nouvellement vérifiées. Le test confirme qu’une mise à jour des prix conserve l’attribution et qu’une modification du rayon la bloque.
+
+Avant de remplacer le proxy, répéter le passage d’une alerte témoin sans notification en double, confirmer la réception et conserver la possibilité de revenir à la version historique. Le candidat actuel contient le calcul des alertes Plus, mais son point d’entrée ne déclenche aucun envoi planifié. Le changer seul couperait la transmission des notifications existantes.

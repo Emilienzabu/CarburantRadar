@@ -182,6 +182,10 @@ test('bascule complète: preuve indépendante + boîte, conservation des profils
   const proof = {...verifiedDevice, fingerprint: await legacyFingerprint(push)};
   assert.equal(await h.registry().approvePush(accountA, created, oldPush, proof), true);
   assert.equal(await h.registry().approvePush(accountB, created, oldPush, proof), false);
+  const scheduledUpdate = {...JSON.parse(push), historique: {'42': [{d: '2026-12-10', e: -5}]}};
+  await h.legacySubs.put(oldPush, JSON.stringify({...scheduledUpdate, rayon: 10}));
+  assert.equal(await h.registry().verifiedAlert(accountA, created, oldPush), null);
+  await h.legacySubs.put(oldPush, JSON.stringify(scheduledUpdate));
   const alert = await h.registry().verifiedAlert(accountA, created, oldPush);
   assert.deepEqual(alert.settings, {name: 'Alerte historique', lat: 48.8, lon: 2.35, carburant: 'E10', rayon: 5, seuil: 3});
   const migrateAlert = () => h.env.PLUS.fetch('https://plus.internal/migration/alert', {
