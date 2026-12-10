@@ -83,7 +83,7 @@ export async function sendNotification(subscription, title, body, env, extra) {
     const corpsChiffre = await chiffrerPourAbonne(JSON.stringify(Object.assign({ title, body }, extra || {})), sub.keys.p256dh, sub.keys.auth);
     const reponse = await fetch(sub.endpoint, {
       method: "POST",
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(8000),
       headers: {
         "Content-Type": "application/octet-stream",

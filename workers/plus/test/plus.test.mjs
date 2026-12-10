@@ -932,18 +932,22 @@ test('le transport Web Push chiffre le message et refuse les domaines hors liste
     endpoint: 'https://fcm.googleapis.com/fcm/send/fixture',
     keys: {p256dh: base64(await crypto.subtle.exportKey('raw', subscriber.publicKey)), auth: base64(new Uint8Array(16))},
   };
+  let responseStatus = 201;
   const transport = t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url, sub.endpoint);
-    assert.equal(options.redirect, 'error');
+    assert.equal(options.redirect, 'manual');
     assert.equal(options.headers['Content-Encoding'], 'aes128gcm');
     assert.match(options.headers.Authorization, /^vapid t=[\w.-]+, k=/);
     assert.ok(options.body instanceof Uint8Array);
     assert.doesNotMatch(Buffer.from(options.body).toString(), /notification fictive/);
-    return new Response(null, {status: 201});
+    return new Response(null, {status: responseStatus, headers: {Location: 'https://example.invalid/'}});
   });
   assert.deepEqual(await sendNotification({...sub, endpoint: 'https://example.invalid/'}, 'test', 'notification fictive', env),
     {ok: false, expire: false});
   assert.equal(transport.mock.callCount(), 0);
   assert.deepEqual(await sendNotification(sub, 'test', 'notification fictive', env), {ok: true});
   assert.equal(transport.mock.callCount(), 1);
+  responseStatus = 307;
+  assert.deepEqual(await sendNotification(sub, 'test', 'notification fictive', env), {ok: false, expire: false});
+  assert.equal(transport.mock.callCount(), 2);
 });
