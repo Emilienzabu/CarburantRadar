@@ -116,6 +116,12 @@ La commande `node workers/plus/prepare-migration-preview.mjs --production` assem
 
 La CI superpose ces fichiers dans l’artefact de la PR. Le déploiement depuis `main` n’applique cette superposition que lorsque la variable GitHub `CARBURANT_SECURE_ACCOUNTS` vaut `1`. À ce moment-là, la génération exige aussi une réponse `{"ready":true}` du proxy public sur `/release-ready`. Le proxy ne déclare sa disponibilité qu’après configuration des liaisons, inventaire historique terminé et activation explicite de `PROXY_RELEASE_READY`. N’activer ces réglages qu’après validation de la bascule et du traitement des alertes. Vérifier `https://carburantradar.fr/france/compte.html` avant d'activer la liaison d'e-mails. Les liens de vérification, récupération et suppression utilisent un fragment. Les reçus ne contiennent aucun lien de sécurité. Vérifier la réception des trois messages sur des boîtes de recette autorisées avant l'ouverture.
 
+### Continuité des alertes pendant la bascule
+
+La commande `node workers/plus/prepare-proxy-cutover.mjs <export-du-worker-historique.mjs> <config-privee.json> <dossier-hors-depot>` assemble le proxy sécurisé avec le traitement planifié de l’export Cloudflare. Utiliser un export correspondant à la version déployée et conserver cette version pour le retour arrière. Le fichier combiné garde le traitement historique pour les alertes existantes. Quand la livraison Plus est configurée, il prend la liste des alertes Plus actives au début du traitement et écarte de l’ancien traitement uniquement celles qui correspondent à un transfert attribué et vérifié. En cas d’indisponibilité de Plus ou du registre, le traitement historique continue.
+
+Tester le paquet avec `wrangler deploy --dry-run` et une recette isolée. Garder `PLUS_ALERTS_DELIVERY` désactivé tant que les liaisons et les clés VAPID du Worker de production n’ont pas été vérifiées. La configuration de recette ne programme aucun envoi.
+
 ### Configuration du candidat de production
 
 Le [fichier exemple du proxy](examples/wrangler.proxy-candidate.example.jsonc) documente les liaisons et classes nécessaires. Il contient des identifiants fictifs et maintient le mode recette. Vérifier les liaisons KV/D1, Plus et e-mails dans une configuration privée dédiée. Configurer séparément les secrets `MIGRATION_REGISTRY_SECRET` et `PLUS_ADMIN_TOKEN`. La recette ne doit utiliser que des copies synthétiques et un service e-mail de test.

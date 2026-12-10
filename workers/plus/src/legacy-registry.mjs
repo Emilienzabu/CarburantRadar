@@ -263,6 +263,15 @@ export class LegacyRegistry {
     });
   }
 
+  async alertTransfer(key) {
+    if (!keyValid(key)) return null;
+    const owner = this.row('SELECT account_key, fingerprint FROM owned_push WHERE key = ?', key);
+    const raw = owner && await this.subscriptions.get(key);
+    if (!raw || !await matchesAlertFingerprint(raw, owner.fingerprint) ||
+        await this.hasPushKey(key) || await this.hasAccountIdentity(owner.account_key)) return null;
+    return {account: owner.account_key, id: await legacyAlertId(key)};
+  }
+
   async verifiedAlert(email, created, key) {
     const account = await accountIdentity(email, created);
     const assigned = this.row('SELECT fingerprint FROM owned_push WHERE key = ? AND account_key = ?', key, account);

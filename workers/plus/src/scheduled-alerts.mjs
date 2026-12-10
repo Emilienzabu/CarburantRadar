@@ -24,22 +24,30 @@ async function stationsFor(alert, env) {
   return (await response.json()).results || [];
 }
 
-export async function deliverExtraAlerts(env, sendNotification, loadStations = stationsFor) {
-  if (env.PLUS_ALERTS_DELIVERY !== '1' || !env.PLUS || !env.PLUS_ADMIN_TOKEN) return;
-  async function call(path, data) {
-    const response = await env.PLUS.fetch('https://plus.internal/scheduled/' + path, {
-      method: 'POST', headers: {authorization: 'Bearer ' + env.PLUS_ADMIN_TOKEN, 'content-type': 'application/json'},
-      body: JSON.stringify(data),
-    });
-    if (!response.ok) throw new Error('PLUS extra alerts: ' + response.status);
-    return response.json();
-  }
+async function call(env, path, data) {
+  const response = await env.PLUS.fetch('https://plus.internal/scheduled/' + path, {
+    method: 'POST', headers: {authorization: 'Bearer ' + env.PLUS_ADMIN_TOKEN, 'content-type': 'application/json'},
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error('PLUS extra alerts: ' + response.status);
+  return response.json();
+}
 
+export async function* scheduledAlertPages(env) {
   let cursor = null;
-  const zones = new Map();
   do {
-    const page = await call('alerts', {cursor});
-    for (const alert of page.alerts) {
+    const page = await call(env, 'alerts', {cursor});
+    yield page.alerts;
+    cursor = page.cursor;
+  } while (cursor);
+}
+
+export async function deliverExtraAlerts(env, sendNotification, loadStations = stationsFor,
+  pages = scheduledAlertPages(env)) {
+  if (env.PLUS_ALERTS_DELIVERY !== '1' || !env.PLUS || !env.PLUS_ADMIN_TOKEN) return;
+  const zones = new Map();
+  for await (const alerts of pages) {
+    for (const alert of alerts) {
       const key = [alert.country || 'france', alert.lat, alert.lon, alert.rayon].join(',');
       if (!zones.has(key)) zones.set(key, Promise.resolve().then(() => loadStations(alert, env)).catch(() => []));
       const field = fuelFields[alert.carburant];
@@ -53,14 +61,13 @@ export async function deliverExtraAlerts(env, sendNotification, loadStations = s
           !Number.isFinite(best.station.geom?.lat) || !Number.isFinite(best.station.geom?.lon)) continue;
       const {account, id} = alert;
       const endpoint = alert.sub.endpoint;
-      if (!(await call('reserve', {account, id, endpoint})).reserved) continue;
+      if (!(await call(env, 'reserve', {account, id, endpoint})).reserved) continue;
       const {station} = best;
       const result = await sendNotification(alert.sub, '⛽ ' + alert.name,
         `${alert.carburant} · ${best.price.toFixed(3).replace('.', ',')} €/L · ${station.adresse || station.ville || 'Station-service'}`,
         env, {stationId: String(station.id), lat: station.geom.lat, lon: station.geom.lon,
           carburant: alert.carburant, country: alert.country || 'france'});
-      if (result?.expire) await call('remove', {account, id, endpoint});
+      if (result?.expire) await call(env, 'remove', {account, id, endpoint});
     }
-    cursor = page.cursor;
-  } while (cursor);
+  }
 }

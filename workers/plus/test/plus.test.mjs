@@ -951,3 +951,32 @@ test('le transport Web Push chiffre le message et refuse les domaines hors liste
   assert.deepEqual(await sendNotification(sub, 'test', 'notification fictive', env), {ok: false, expire: false});
   assert.equal(transport.mock.callCount(), 2);
 });
+
+test('la bascule conserve les alertes historiques et transfère uniquement une alerte active et vérifiée', async () => {
+  const {runCutoverAlerts} = await import('../src/alert-cutover.mjs');
+  const keys = ['active', 'paused', 'unverified', 'other-owner'].map(name => ({name}));
+  const active = [{account: 'a', id: 'moved'}, {account: 'b', id: 'other-owner'}];
+  const owners = {
+    active: active[0],
+    paused: {account: 'a', id: 'paused'},
+    'other-owner': {account: 'c', id: 'other-owner'},
+  };
+  const env = {
+    LEGACY_SUBS: {list: async () => ({list_complete: true, keys})},
+    MIGRATION_REGISTRY: {getByName: () => ({alertTransfer: async key => owners[key]})},
+    PLUS_ALERTS_DELIVERY: '1', PLUS: {}, PLUS_ADMIN_TOKEN: 'fixture',
+    VAPID_PRIVATE_KEY: 'fixture', VAPID_PUBLIC_KEY: 'fixture',
+  };
+  const events = [];
+  const legacy = async (_event, bindings) => events.push(['legacy', ...(await bindings.SUBS.list()).keys.map(key => key.name)]);
+  const loadPages = async function* () { yield active; };
+  const deliver = async (_env, _send, _stations, pages) => events.push(['plus', ...pages.flat()]);
+  await runCutoverAlerts(null, env, {}, legacy, {loadPages, deliver});
+  assert.deepEqual(events, [['legacy', 'paused', 'unverified', 'other-owner'], ['plus', ...active]]);
+  events.length = 0;
+  await runCutoverAlerts(null, env, {}, legacy, {loadPages: () => { throw new Error('Plus indisponible'); }, deliver});
+  assert.deepEqual(events, [['legacy', 'active', 'paused', 'unverified', 'other-owner']]);
+  events.length = 0;
+  await runCutoverAlerts(null, {...env, REHEARSAL_FIXTURE_ONLY: '1'}, {}, legacy, {loadPages, deliver});
+  assert.deepEqual(events, []);
+});
