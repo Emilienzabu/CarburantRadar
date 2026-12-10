@@ -4,6 +4,7 @@ import {test} from 'node:test';
 import {createHmac} from 'node:crypto';
 import {PlusLedger} from '../src/ledger.mjs';
 import {handleRequest} from '../src/http.mjs';
+import stripeIngress from '../src/stripe-ingress.mjs';
 import {migrationProxyFetch} from '../src/migration-proxy.mjs';
 import {eraseBillingAccount} from '../src/billing.mjs';
 import {forwardPlus} from '../src/proxy.mjs';
@@ -605,6 +606,13 @@ async function checkStripeBilling(t, liveMode) {
   });
   const call = (path, payload = {}, env = settings) =>
     handleRequest(request(path, {account, ...payload}), store, adminToken, start, env);
+  if (liveMode) {
+    assert.equal((await (await call('/status')).json()).billing.canCheckout, false);
+    assert.equal((await call('/checkout', {plan: 'month'})).status, 503);
+    assert.equal(calls.length, 0);
+    settings.PLUS_CHECKOUT_LIVE = '1';
+    assert.equal((await (await call('/status')).json()).billing.canCheckout, true);
+  }
   assert.equal((await call('/checkout', {plan: 'month'}, {...settings, PLUS_BILLING_TEST: '0', PLUS_BILLING_LIVE: '0'})).status, 503);
   assert.equal((await call('/checkout', {plan: 'month'}, {...settings, STRIPE_SECRET_KEY: liveMode ? 'sk_test_fixture' : 'sk_live_fixture'})).status, 503);
   stripeMonth++;
@@ -647,6 +655,13 @@ async function checkStripeBilling(t, liveMode) {
     assert.equal((await migrationProxyFetch(signed, fixtureProxy)).status, 404);
     const oversized = new Request(signed.url, {method: 'POST', headers: signed.headers, body: 'x'.repeat(1024 * 1024 + 1)});
     assert.equal((await migrationProxyFetch(oversized, productionProxy)).status, 413);
+    const closedCheckout = {...settings, PLUS_CHECKOUT_LIVE: '0'};
+    const ingress = {PLUS: {fetch: (input, init) =>
+      handleRequest(new Request(input, init), store, adminToken, start, closedCheckout)}};
+    assert.equal((await stripeIngress.fetch(new Request('https://webhook.example.test/plus/checkout', {method: 'POST'}), ingress)).status, 404);
+    assert.equal((await stripeIngress.fetch(new Request(signed.url), ingress)).status, 405);
+    assert.equal((await stripeIngress.fetch(event('customer.subscription.created', subscription), ingress)).status, 200);
+
   }
   const invoice = id => ({object: 'invoice', parent: {
     type: 'subscription_details', subscription_details: {subscription: id},

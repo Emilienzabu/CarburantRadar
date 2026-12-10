@@ -5,6 +5,8 @@
   "workers_dev": false,
   "preview_urls": false,
   "vars": {
+    "PLUS_BILLING_LIVE": "1",
+    "PLUS_CHECKOUT_LIVE": "0",
     "STRIPE_MONTHLY_PRICE": "price_1Ul97qAErX883lfuTeIxWsOg",
     "STRIPE_YEARLY_PRICE": "price_1Ul9AgAErX883lfuF3bH8yNv",
     "STRIPE_RETURN_URL": "https://carburantradar.fr/france/"

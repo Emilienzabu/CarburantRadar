@@ -36,6 +36,7 @@ jobs:
       - run: node workers/plus/prepare-migration-preview.mjs --production
       - run: npx --yes wrangler@4 deploy --dry-run --config workers/plus/wrangler.preprod.jsonc
       - run: npx --yes wrangler@4 deploy --dry-run --config workers/plus/wrangler.verification-mail.jsonc
+      - run: npx --yes wrangler@4 deploy --dry-run --config workers/plus/wrangler.stripe-ingress.jsonc
       - run: npx --yes wrangler@4 deploy --dry-run --config workers/plus/examples/wrangler.proxy-candidate.example.jsonc
       - name: Vérifier les configurations de recette distante et d’import italien sans déployer
         run: |

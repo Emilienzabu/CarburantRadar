@@ -37,6 +37,10 @@ export function billingReady(env) {
   return billingMode(env) !== null;
 }
 
+export function checkoutEnabled(env, mode = billingMode(env)) {
+  return mode === 'test' || (mode === 'live' && env.PLUS_CHECKOUT_LIVE === '1');
+}
+
 async function stripe(method, path, env, fields, key) {
   const headers = {authorization: 'Bearer ' + env.STRIPE_SECRET_KEY, 'Stripe-Version': '2025-04-30.basil'};
   if (key) headers['Idempotency-Key'] = key;
@@ -53,13 +57,13 @@ export async function beginCheckout(ledger, env, account, plan, now, created) {
 }
 
 async function createCheckout(ledger, env, account, plan, now, created) {
-  if (!billingReady(env)) throw new LedgerError('billing_unavailable', 503);
+  const mode = billingMode(env);
+  if (!checkoutEnabled(env, mode)) throw new LedgerError('billing_unavailable', 503);
   const prices = configuredPrices(env);
   if (plan !== 'month' && plan !== 'year') throw new LedgerError('plan_invalid');
   if (ledger.status(account, now, created).plus.active) {
     throw new LedgerError('plus_already_active', 409);
   }
-  const mode = billingMode(env);
   const price = await stripe('GET', '/prices/' + prices[plan], env);
   if (price.livemode !== (mode === 'live') || price.currency !== 'eur' || price.unit_amount !== billingAmounts(mode)[plan] ||
       price.recurring?.interval !== plan || price.recurring.interval_count !== 1 || !price.active) {
