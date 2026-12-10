@@ -93,3 +93,19 @@ test('la liaison privée Brevo valide le mode et les messages avant tout envoi',
   const receipt = messages.at(-1);
   assert.doesNotMatch(receipt.htmlContent, /href=|a{48}|préproduction/i);
 });
+
+test('le contrôle Brevo vérifie uniquement l’expéditeur actif en lecture', async t => {
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push(url);
+    assert.equal(url, 'https://api.brevo.com/v3/senders');
+    assert.equal(options.headers['api-key'], 'synthetic-only');
+    assert.equal(options.redirect, 'manual');
+    return Response.json({senders: [{email: 'contact@carburantradar.fr', active: true}]});
+  });
+  const result = await verificationMail.fetch(new Request('https://mail.internal/check'),
+    {BREVO_API_KEY: 'synthetic-only'});
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), {provider: 200, senderVerified: true, live: false});
+  assert.equal(calls.length, 1);
+});

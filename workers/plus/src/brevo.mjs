@@ -49,6 +49,19 @@ export async function sendBrevo(env, email, kind, code, fetcher = fetch) {
   return deliverMessage(env, messageFor(email, kind, code), fetcher);
 }
 
+export async function verifyBrevoSender(env, fetcher = fetch) {
+  if (!env.BREVO_API_KEY) return {provider: 'missing_key', senderVerified: false};
+  const response = await fetcher('https://api.brevo.com/v3/senders', {
+    headers: {'api-key': env.BREVO_API_KEY, Accept: 'application/json'},
+    redirect: 'manual', signal: AbortSignal.timeout(6000),
+  });
+  if (!response.ok) return {provider: response.status, senderVerified: false};
+  const data = await response.json();
+  const senderVerified = Array.isArray(data.senders) &&
+    data.senders.some(entry => entry.email?.toLowerCase() === sender.email && entry.active === true);
+  return {provider: response.status, senderVerified};
+}
+
 export async function sendProductionBrevo(env, email, kind, code, fetcher = fetch) {
   if (env.ACCOUNT_MAIL_LIVE !== '1' || !env.BREVO_API_KEY ||
       typeof email !== 'string' || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {

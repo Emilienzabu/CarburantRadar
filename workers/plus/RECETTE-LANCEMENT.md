@@ -153,3 +153,7 @@ Le responsable du projet accepte une mise en ligne avant la fin des vérificatio
 Le Worker historique `carburant-proxy` reste en service. Son déclencheur quotidien à 05 h 10 UTC réécrit le champ `historique` des abonnements KV tout en conservant leurs paramètres. La migration ignore uniquement ce champ dans l’empreinte des alertes nouvellement vérifiées. Le test confirme qu’une mise à jour des prix conserve l’attribution et qu’une modification du rayon la bloque.
 
 Avant de remplacer le proxy, répéter le passage d’une alerte témoin sans notification en double, confirmer la réception et conserver la possibilité de revenir à la version historique. Le candidat actuel contient le calcul des alertes Plus, mais son point d’entrée ne déclenche aucun envoi planifié. Le changer seul couperait la transmission des notifications existantes.
+
+### Contrôle de l’expéditeur Brevo de production
+
+Le 10 décembre 2026, le Worker privé a utilisé le secret de production pour lire la liste des expéditeurs Brevo. L’API a répondu HTTP 200 et a confirmé que `contact@carburantradar.fr` est actif. L’envoi était désactivé et aucun message n’a été généré. L’accès temporaire utilisé pour le contrôle a été fermé après vérification.
