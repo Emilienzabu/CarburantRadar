@@ -39,7 +39,7 @@ const push = JSON.stringify({lat: 48.85, lon: 2.35, carburant: 'E10', rayon: 5, 
   sub: {endpoint: 'https://fcm.googleapis.com/fcm/send/fixture', keys: {p256dh: 'a'.repeat(87), auth: 'b'.repeat(22)}}});
 const password = 'fixture-password-unique';
 
-export async function exercise(env, ctx) {
+export async function exercise(env, ctx, inventoryStep) {
   const now = Date.now();
   const created = now - 86400000;
   for (const kv of [env.LEGACY_USERS, env.LEGACY_SUBS, env.RESTORE_USERS, env.RESTORE_SUBS, env.PARTIAL_USERS, env.PARTIAL_SUBS]) {
@@ -58,7 +58,7 @@ export async function exercise(env, ctx) {
   await env.LEGACY_USERS.put(oldSession, erased);
   for (const id of [oldPush, ambiguous]) await env.LEGACY_SUBS.put(id, push);
   check(!await register.signupAllowed('new@example.invalid'), 'closed before inventory');
-  check((await ctx.exports.MigrationInventory.step()).complete, 'inventory complete via service RPC');
+  check(await inventoryStep(), 'inventory complete');
   check(await register.signupAllowed('new@example.invalid') && !await register.signupAllowed(kept), 'reserved historical address');
   const source = {USERS: env.LEGACY_USERS, SUBS: env.LEGACY_SUBS};
   const secret = crypto.getRandomValues(new Uint8Array(32));
@@ -189,6 +189,6 @@ export async function exercise(env, ctx) {
 export default {
   async fetch(request, env, ctx) {
     if (new URL(request.url).hostname !== 'localhost' || request.method !== 'POST') return new Response(null, {status: 404});
-    return Response.json(await exercise(env, ctx));
+    return Response.json(await exercise(env, ctx, async () => (await ctx.exports.MigrationInventory.step()).complete));
   },
 };

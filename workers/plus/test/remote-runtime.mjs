@@ -29,7 +29,8 @@ export class FixtureRunGate extends DurableObject {
     });
     if(!started)return {status:409,body:{error:'already_started'}};
     try{
-      return {status:200,body:await exercise(compactFixtureEnv(this.env),this.ctx)};
+      const registry = this.env.MIGRATION_REGISTRY.getByName('independent-registry');
+      return {status:200,body:await exercise(compactFixtureEnv(this.env),this.ctx, () => registry.inventoryStep())};
     }catch(error){
       const stage=typeof error?.message==='string'&&error.message.match(/^Fixture failed: ([a-z ]{1,70})$/);
       return {status:409,body:{error:'isolated_rehearsal_failed',...(stage&&{stage:stage[1]})}};
