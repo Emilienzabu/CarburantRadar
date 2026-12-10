@@ -1,5 +1,5 @@
 import {DurableObject} from 'cloudflare:workers';
-import {MigrationInventory, MigrationRegistry, MigrationSecureAccounts} from '../src/proxy-candidate.mjs';
+import {MigrationInventory, MigrationRegistry, MigrationReviews, MigrationSecureAccounts} from '../src/proxy-candidate.mjs';
 import {migrationProxyFetch} from '../src/migration-proxy.mjs';
 import {PlusState} from '../src/index.mjs';
 import {legacyFingerprint} from '../src/legacy-registry.mjs';
@@ -7,7 +7,7 @@ import {sealKvBackup, restoreKvBackup} from '../src/kv-backup.mjs';
 import {ItalyRefresh} from '../src/italy-refresh-state.mjs';
 import {ItalyImport, runDailyItalyImport, italyManifest, italyReadSnapshot} from '../src/italy-import.mjs';
 
-export {MigrationInventory, PlusState};
+export {MigrationInventory, MigrationReviews, PlusState};
 const localEnv = env => ({...env, PLUS: {fetch: (url, options) =>
   env.PLUS_STATE.getByName('fixture-plus').fetch(url, options)}, VERIFICATION_MAIL: {fetch: (url, options) =>
   env.FIXTURE_MAIL.getByName('fixture-mail').fetch(url, options)}});
@@ -39,7 +39,7 @@ const push = JSON.stringify({lat: 48.85, lon: 2.35, carburant: 'E10', rayon: 5, 
   sub: {endpoint: 'https://fcm.googleapis.com/fcm/send/fixture', keys: {p256dh: 'a'.repeat(87), auth: 'b'.repeat(22)}}});
 const password = 'fixture-password-unique';
 
-export async function exercise(env, ctx, inventoryStep) {
+export async function exercise(env, ctx, inventoryStep, reviewOperator) {
   const now = Date.now();
   const created = now - 86400000;
   for (const kv of [env.LEGACY_USERS, env.LEGACY_SUBS, env.RESTORE_USERS, env.RESTORE_SUBS, env.PARTIAL_USERS, env.PARTIAL_SUBS]) {
@@ -51,6 +51,7 @@ export async function exercise(env, ctx, inventoryStep) {
     check(!results.length, 'fresh D1 isolation');
   }
   const register = env.MIGRATION_REGISTRY.getByName('independent-registry');
+  const reviews = reviewOperator ?? register;
   const secure = env.SECURE_ACCOUNTS.getByName('accounts');
   const mail = env.FIXTURE_MAIL.getByName('fixture-mail');
   for (const email of [kept, erased]) await env.LEGACY_USERS.put('user:' + email,
@@ -102,8 +103,8 @@ export async function exercise(env, ctx, inventoryStep) {
   const activate = async email => {
     const reviewId = await register.requestReview(email, 'review');
     const evidence = crypto.randomUUID();
-    check(await register.resolveReview(email, reviewId, {decision:'approved', proofClass:'documented_prior_control', evidence, reviewer:crypto.randomUUID()}), 'independent review');
-    const token = await register.issueClaim(email, {method:'independent_review', evidence, reviewId});
+    check(await reviews.resolveReview(email, reviewId, {decision:'approved', proofClass:'documented_prior_control', evidence, reviewer:crypto.randomUUID()}), 'independent review');
+    const token = await reviews.issueClaim(email, {method:'independent_review', evidence, reviewId});
     check((await call('/account/migration/claim', {email, claim: token})).status === 202, 'claim');
     check((await call('/account/migration/claim', {email, claim: token})).status === 400, 'one use');
     const code = await mail.code(email, 'reset');
@@ -189,6 +190,7 @@ export async function exercise(env, ctx, inventoryStep) {
 export default {
   async fetch(request, env, ctx) {
     if (new URL(request.url).hostname !== 'localhost' || request.method !== 'POST') return new Response(null, {status: 404});
-    return Response.json(await exercise(env, ctx, async () => (await ctx.exports.MigrationInventory.step()).complete));
+    return Response.json(await exercise(env, ctx, async () => (await ctx.exports.MigrationInventory.step()).complete,
+      ctx.exports.MigrationReviews));
   },
 };

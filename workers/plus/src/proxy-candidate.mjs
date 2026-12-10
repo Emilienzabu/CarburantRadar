@@ -15,6 +15,16 @@ export class MigrationInventory extends WorkerEntrypoint {
   }
 }
 
+// Recovery reviews are only accessible through a private service binding.
+export class MigrationReviews extends WorkerEntrypoint {
+  resolveReview(email, reference, decision) {
+    return this.env.MIGRATION_REGISTRY.getByName('independent-registry').resolveReview(email, reference, decision);
+  }
+  issueClaim(email, proof) {
+    return this.env.MIGRATION_REGISTRY.getByName('independent-registry').issueClaim(email, proof);
+  }
+}
+
 // Dedicated binding, never returned from a public route. Production
 // resource IDs are deliberately absent from this candidate.
 export class MigrationRegistry extends DurableObject {

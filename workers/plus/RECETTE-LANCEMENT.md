@@ -174,3 +174,5 @@ Préparer le Worker de maintenance avec la commande de bascule et l’option `--
 Après le gel des anciennes écritures et la sauvegarde finale, appeler `step()` depuis un Worker opérateur privé via une liaison de service vers le point d’entrée nommé `MigrationInventory` du candidat. Répéter jusqu’à obtenir `complete: true`. Chaque appel traite jusqu’à 20 profils et renvoie uniquement l’état d’avancement. En cas d’erreur, conserver la fermeture des inscriptions et vérifier le registre avant toute reprise.
 
 Vérifier ensuite que `GET /release-ready` répond HTTP 200 avec `ready: true` avant de publier les pages de compte. Garder Checkout désactivé pendant ce lancement.
+
+Pour traiter une demande de récupération, le Worker opérateur doit appeler `MigrationReviews.resolveReview` via une liaison de service privée, après examen de la preuve indépendante du titulaire. `issueClaim` exige cette décision et la référence de la preuve. Toujours transmettre le code de reprise au titulaire via un canal vérifié.
