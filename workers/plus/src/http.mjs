@@ -67,7 +67,7 @@ async function adminAuthorized(request, secret) {
 export async function handleRequest(request, ledger, adminToken, now = Date.now(), billingEnv = {}, clock = () => now, preview = false) {
   const {pathname} = new URL(request.url);
   if (request.method !== 'POST') return reply({error: 'method_not_allowed'}, 405);
-  if (['/issue', '/reward', '/erase', '/migration/alert', '/migration/alert/remove', '/scheduled/alerts', '/scheduled/reserve', '/scheduled/remove'].includes(pathname) &&
+  if (['/issue', '/gifts', '/gifts/uses', '/reward', '/erase', '/migration/alert', '/migration/alert/remove', '/scheduled/alerts', '/scheduled/reserve', '/scheduled/remove'].includes(pathname) &&
       !(await adminAuthorized(request, adminToken))) {
     return reply({error: 'admin_required'}, 403);
   }
@@ -76,6 +76,12 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
     const data = await request.json().catch(() => null);
     if (!data || typeof data !== 'object' || Array.isArray(data)) return reply({error: 'invalid_request'}, 400);
     if (pathname === '/issue') return reply(await ledger.issue(data, now), 201);
+    if (pathname === '/gifts' || pathname === '/gifts/uses') {
+      const offset = data.offset ?? 0;
+      if (!Number.isSafeInteger(offset) || offset < 0 || pathname === '/gifts/uses' &&
+          (typeof data.id !== 'string' || !/^[a-f0-9]{64}$/.test(data.id))) throw new LedgerError('invalid_request');
+      return reply(pathname === '/gifts' ? ledger.adminGifts(offset) : ledger.adminGiftUses(data.id, offset));
+    }
     if (pathname.startsWith('/scheduled/') && billingEnv.PLUS_ALERTS_DELIVERY !== '1') {
       throw new LedgerError('extra_alert_unavailable', 503);
     }
@@ -122,7 +128,7 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
       }
       case '/preview': return reply(await ledger.preview(account, code, now));
       case '/redeem':
-        await ledger.redeem(account, code, now, created);
+        await ledger.redeem(account, code, now, created, data.email);
         return reply(status());
       case '/checkout': return reply(await beginCheckout(ledger, billingEnv, account, data.plan, now, created));
       case '/portal': return reply(await billingPortal(ledger, billingEnv, account));

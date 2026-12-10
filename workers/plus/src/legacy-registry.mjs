@@ -33,13 +33,14 @@ async function matchesAlertFingerprint(raw, fingerprint) {
 // This registry is a separate, private, durable database. Never roll it back
 // with a data snapshot. Its key must survive at least as long as all backups.
 export class LegacyRegistry {
-  constructor(storage, {users, subscriptions, stats, secret, now = nowDefault}) {
+  constructor(storage, {users, subscriptions, stats, secret, adminActivity = false, now = nowDefault}) {
     if (!secretValid(secret)) throw new Error('Migration registry unavailable');
     this.storage = storage;
     this.sql = storage.sql;
     this.users = users;
     this.subscriptions = subscriptions;
     this.stats = stats;
+    this.adminActivity = adminActivity;
     this.secret = secret;
     this.now = now;
     this.sql.exec(`
@@ -357,6 +358,7 @@ export class LegacyRegistry {
       return false;
     }
     await this.stats.prepare('DELETE FROM usage_days WHERE email = ?1').bind(email).run();
+    if (this.adminActivity) await this.stats.prepare('UPDATE admin_activity SET email = NULL WHERE email = ?1').bind(email).run();
     await this.users.delete('user:' + email);
     this.sql.exec('UPDATE erasure_progress SET cursor = NULL, done = 1 WHERE account_key = ?', account);
     return true;

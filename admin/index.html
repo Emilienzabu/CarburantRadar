@@ -1,248 +1,102 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CarburantRadar — Admin</title>
-<meta name="robots" content="noindex, nofollow">
-<style>
-*{margin:0;padding:0;box-sizing:border-box}
-:root{--bg:#0a0a0f;--surface:#16161f;--border:#252535;--text:#e8e8f0;--muted:#6b6b8a;--accent:#f5a623}
-body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:20px}
-.wrap{max-width:800px;margin:0 auto}
-a{color:var(--accent)}
-h1{font-size:20px;margin-bottom:20px}
-.login-box{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;max-width:400px}
-input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:15px;margin-bottom:10px}
-button{background:var(--accent);color:#1a1200;font-weight:700;border:none;padding:12px 18px;border-radius:10px;font-size:15px;cursor:pointer}
-.err{color:#ff6b6b;font-size:13px;margin-top:8px}
-#dashboard{display:none}
-.stats-row{display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap}
-.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;flex:1;min-width:130px}
-.stat-card .n{font-size:26px;font-weight:800;color:var(--accent)}
-.stat-card .l{font-size:12px;color:var(--muted);margin-top:4px}
-.tabs{display:flex;gap:8px;margin-bottom:14px}
-.tab{background:var(--surface);border:1px solid var(--border);color:var(--muted);padding:8px 14px;border-radius:10px;font-size:13px;cursor:pointer}
-.tab.active{color:var(--accent);border-color:var(--accent)}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:20px}
-canvas{width:100%!important;max-height:260px}
-[hidden]{display:none!important}
-summary{cursor:pointer}
-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
-th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--border)}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Administration · CarburantRadar</title>
+  <link rel="stylesheet" href="dashboard.css">
+  <script src="dashboard.js" defer></script>
 </head>
 <body>
-<div class="wrap">
-  <h1>⛽ CarburantRadar — Admin</h1>
+<main class="wrap">
+  <header class="header">
+    <div><p class="brand">CarburantRadar</p><h1>Administration</h1></div>
+    <div id="scopeControl" hidden>
+      <label for="scope">Version de l’app</label>
+      <select id="scope">
+        <option value="france" selected>France</option><option value="espagne">Espagne</option>
+        <option value="italie">Italie</option><option value="total">Total</option>
+      </select>
+    </div>
+  </header>
 
-  <form class="login-box" id="loginBox" method="post">
+  <form class="card login" id="loginBox" method="post">
     <label for="adminUsername">Identifiant</label>
-    <input type="text" id="adminUsername" name="username" value="admin" autocomplete="username"
-      autocapitalize="none" spellcheck="false" pattern="admin" title="Saisis admin." required>
+    <input id="adminUsername" name="username" value="admin" autocomplete="username" pattern="admin" required>
     <label for="adminKey">Clé admin</label>
-    <input type="password" id="adminKey" name="password" autocomplete="current-password" required>
-    <button id="submit" type="submit">Se connecter</button>
-    <div class="err" id="loginErr" role="status"></div>
+    <input id="adminKey" name="password" type="password" autocomplete="current-password" required>
+    <button id="submit" class="primary" type="submit">Se connecter</button>
+    <p id="loginErr" class="error" role="status"></p>
   </form>
 
-  <div id="dashboard">
-    <p class="card"><a href="./plus.html">Créer un code offert CarburantRadar Plus</a></p>
-    <div class="stats-row">
-      <div class="stat-card"><div class="n" id="statToday">–</div><div class="l">Appareils aujourd’hui</div></div>
-      <div class="stat-card"><div class="n" id="stat7">–</div><div class="l">Activité cumulée sur 7 jours</div></div>
-      <div class="stat-card"><div class="n" id="stat30">–</div><div class="l">Activité cumulée sur 30 jours</div></div>
-      <div class="stat-card"><div class="n" id="statVisits">–</div><div class="l">Activité cumulée depuis le début</div></div>
-      <div class="stat-card"><div class="n" id="statHistorical">–</div><div class="l">Appareils distincts avant le 10 décembre 2026</div></div>
-    </div>
-
-    <div class="tabs">
-      <button class="tab active" type="button" data-range="7" aria-pressed="true">7 jours</button>
-      <button class="tab" type="button" data-range="30" aria-pressed="false">30 jours</button>
-    </div>
-
-    <div class="card">
-      <canvas id="chart" role="img" aria-label="Appareils actifs par jour" hidden></canvas>
-      <details id="dailyStats" open>
-        <summary>Appareils actifs par jour</summary>
-        <table>
-          <thead><tr><th scope="col">Date (UTC)</th><th scope="col">Appareils</th><th scope="col">Pays</th></tr></thead>
-          <tbody id="dailyRows"></tbody>
-        </table>
-      </details>
-    </div>
-
-    <details class="card" id="accountDirectory">
-      <summary>Comptes</summary>
-      <p>Les anciennes indications de ville ne sont pas vérifiées.</p>
-      <label for="accountSource">Afficher</label>
-      <select id="accountSource"><option value="current">Comptes confirmés</option><option value="legacy">Comptes historiques</option></select>
-      <div style="overflow-x:auto">
-        <table>
-          <thead><tr><th scope="col">E-mail</th><th scope="col">Création</th><th scope="col">Pays</th><th scope="col">Dernière ville historique</th></tr></thead>
-          <tbody id="accountRows"></tbody>
-        </table>
+  <div id="dashboard" hidden>
+    <section id="activity" aria-labelledby="activityTitle">
+      <h2 id="activityTitle">Utilisateurs</h2>
+      <p class="error" id="activityError" role="status"></p>
+      <div class="metrics">
+        <button class="card metric" type="button" data-metric="daily" aria-pressed="false">
+          <span>Aujourd’hui</span><strong>–</strong><small>Appareils actifs</small>
+        </button>
+        <button class="card metric" type="button" data-metric="monthly" aria-pressed="false">
+          <span>Ce mois-ci <output id="trend"></output></span><strong>–</strong><small>Activité cumulée</small>
+        </button>
+        <button class="card metric" type="button" data-metric="totals" aria-pressed="false">
+          <span>Depuis le début</span><strong>–</strong><small>Activité cumulée</small>
+        </button>
       </div>
-      <p id="accountStatus" role="status"></p>
-      <button id="nextAccounts" type="button" hidden>Page suivante</button>
-    </details>
+      <article class="card chart">
+        <header class="section-head">
+          <h3>Activité par jour</h3>
+          <div class="ranges" aria-label="Période">
+            <button type="button" data-range="7" aria-pressed="false">7 j</button>
+            <button type="button" data-range="30" aria-pressed="true">30 j</button>
+            <button type="button" data-range="6m" aria-pressed="false">6 mois</button>
+            <button type="button" data-range="1y" aria-pressed="false">1 an</button>
+          </div>
+        </header>
+        <canvas id="trendChart" role="img" aria-label="Graphique du nombre d’appareils actifs par jour"></canvas>
+        <div class="chart-dates"><span id="chartStart"></span><span id="chartEnd"></span></div>
+      </article>
+      <article class="card">
+        <header class="section-head"><h3>Utilisateurs d’aujourd’hui</h3><span id="todayDate"></span></header>
+        <div class="table-wrap">
+          <table><thead><tr><th scope="col">Utilisateur</th><th scope="col">Appareils</th><th scope="col">Connexions</th></tr></thead>
+          <tbody id="todayRows"></tbody></table>
+        </div>
+        <button id="nextPeople" type="button" hidden>Utilisateurs suivants</button>
+      </article>
+      <details class="card" id="accountDirectory">
+        <summary>Annuaire des comptes</summary>
+        <label for="accountSource">Afficher</label>
+        <select id="accountSource"><option value="current">Confirmés</option><option value="legacy">Historiques</option></select>
+        <div class="table-wrap">
+          <table><thead><tr><th scope="col">E-mail</th><th scope="col">Création</th><th scope="col">Ville historique non vérifiée</th></tr></thead><tbody id="accountRows"></tbody></table>
+        </div>
+        <p id="accountStatus" role="status"></p><button id="nextAccounts" type="button" hidden>Page suivante</button>
+      </details>
+    </section>
+    <section id="gifts" hidden aria-labelledby="giftsTitle">
+      <header class="section-head"><h2 id="giftsTitle">Codes Plus</h2><button class="primary" type="button" id="showGiftForm" aria-expanded="false">Créer un code</button></header>
+      <form class="card" id="giftForm" method="post" hidden>
+        <label for="months">Durée offerte</label>
+        <select id="months" name="months"><option value="6">6 mois</option><option value="12">1 an</option><option value="lifetime">À vie</option></select>
+        <label for="uses">Nombre d’utilisations</label>
+        <input id="uses" name="uses" type="number" min="1" max="10000" value="1" required>
+        <label for="deadline">Dernier jour d’activation, facultatif (UTC)</label>
+        <input id="deadline" name="deadline" type="date">
+        <button class="primary" id="issue" type="submit">Créer le code</button>
+      </form>
+      <p id="giftResult" role="status"></p>
+      <ul class="gifts" id="giftList"></ul>
+      <button type="button" id="nextGifts" hidden>Codes suivants</button>
+    </section>
+    <nav class="tabs" aria-label="Administration">
+      <button type="button" data-panel="activity" aria-pressed="true"><span aria-hidden="true">📊</span>Utilisateurs</button>
+      <button type="button" data-panel="gifts" aria-pressed="false"><span aria-hidden="true">🎁</span>Codes Plus</button>
+    </nav>
   </div>
-</div>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
-<script>
-const proxy = 'https://carburant-proxy.emilienzabukovec09.workers.dev';
-const byId = id => document.getElementById(id);
-const dayFormat = new Intl.DateTimeFormat('fr-FR', {day:'2-digit', month:'2-digit', timeZone:'UTC'});
-const numberFormat = new Intl.NumberFormat('fr-FR');
-let stats;
-let chart;
-let adminKey;
-let nextCursor;
-let accountsRequest;
-const countryLabels = {france:'France', espagne:'Espagne', italie:'Italie', unknown:'Indéterminé'};
-const fullDate = new Intl.DateTimeFormat('fr-FR', {dateStyle:'medium', timeZone:'UTC'});
-
-const isCount = value => Number.isSafeInteger(value) && value >= 0;
-const isSeries = (points, length) => Array.isArray(points) && points.length === length &&
-  points.every(point => point && /^\d{4}-\d{2}-\d{2}$/.test(point.date) &&
-    Number.isFinite(Date.parse(point.date)) && isCount(point.count));
-
-function showRange(days) {
-  for (const button of document.querySelectorAll('[data-range]')) {
-    const active = Number(button.dataset.range) === days;
-    button.classList.toggle('active', active);
-    button.setAttribute('aria-pressed', String(active));
-  }
-  const points = days === 7 ? stats.last7 : stats.last30;
-  const labels = points.map(point => dayFormat.format(new Date(point.date)));
-  const values = points.map(point => point.count);
-  byId('dailyRows').replaceChildren(...points.map((point, index) => {
-    const row = document.createElement('tr');
-    row.insertCell().textContent = labels[index];
-    row.insertCell().textContent = numberFormat.format(point.count);
-    row.insertCell().textContent = Object.entries(point.countries || {}).filter(([, count]) => count)
-      .map(([country, count]) => countryLabels[country] + ' ' + numberFormat.format(count)).join(' · ') || '–';
-    return row;
-  }));
-
-  if (typeof Chart !== 'function') return;
-  const canvas = byId('chart');
-  try {
-    chart?.destroy();
-    canvas.hidden = false;
-    chart = new Chart(canvas, {
-      type:'line',
-      data:{labels,datasets:[{data:values,borderColor:'#f5a623',tension:0.3}]},
-      options:{
-        scales:{y:{beginAtZero:true,ticks:{precision:0}}},plugins:{legend:{display:false}},
-        onClick:(_event, points) => {
-          if (!points.length) return;
-          byId('dailyStats').open = true;
-          byId('dailyRows').rows[points[0].index]?.scrollIntoView({block:'nearest'});
-        }
-      }
-    });
-    byId('dailyStats').open = false;
-  } catch {
-    canvas.hidden = true;
-    byId('dailyStats').open = true;
-  }
-}
-
-for (const button of document.querySelectorAll('[data-range]')) {
-  button.addEventListener('click', () => showRange(Number(button.dataset.range)));
-}
-
-async function showAccounts(cursor = '') {
-  accountsRequest?.abort();
-  const request = new AbortController();
-  accountsRequest = request;
-  const rows = byId('accountRows');
-  const status = byId('accountStatus');
-  const next = byId('nextAccounts');
-  rows.replaceChildren();
-  status.textContent = 'Chargement…';
-  next.hidden = true;
-  const source = byId('accountSource').value;
-  try {
-    const response = await fetch(proxy + '/admin/users', {
-      method:'POST', headers:{'X-Admin-Key':adminKey,'Content-Type':'application/json'}, cache:'no-store',
-      body:JSON.stringify({source, cursor}),
-      signal:AbortSignal.any([request.signal, AbortSignal.timeout(10000)])
-    });
-    if (!response.ok) throw new Error('Comptes indisponibles');
-    const page = await response.json();
-    if (request.signal.aborted) return;
-    for (const account of page.accounts) {
-      const row = rows.insertRow();
-      row.insertCell().textContent = account.email;
-      row.insertCell().textContent = fullDate.format(new Date(account.created));
-      row.insertCell().textContent = account.countries.map(country => countryLabels[country]).join(', ') ||
-        countryLabels[account.historicalCountry] || '–';
-      row.insertCell().textContent = account.historicalCity || '–';
-    }
-    nextCursor = page.cursor;
-    next.hidden = !nextCursor;
-    status.textContent = page.accounts.length ? '' : 'Aucun compte sur cette page.';
-  } catch {
-    if (!request.signal.aborted) status.textContent = 'Impossible de charger les comptes.';
-  }
-}
-
-byId('accountDirectory').addEventListener('toggle', event => {
-  if (event.currentTarget.open) showAccounts();
-});
-byId('accountSource').addEventListener('change', () => showAccounts());
-byId('nextAccounts').addEventListener('click', () => showAccounts(nextCursor));
-
-byId('loginBox').addEventListener('submit', async event => {
-  event.preventDefault();
-  const field = byId('adminKey');
-  const key = field.value.trim();
-  if (!key) return;
-  const error = byId('loginErr');
-  error.textContent = '';
-  byId('submit').disabled = true;
-  try {
-    const response = await fetch(proxy + '/admin/stats', {
-      headers:{'X-Admin-Key':key}, cache:'no-store', signal:AbortSignal.timeout(10000)
-    });
-    if (response.status === 401 || response.status === 403) {
-      error.textContent = 'Accès refusé. Vérifie la clé admin.';
-      return;
-    }
-    if (response.status === 429) {
-      error.textContent = 'Trop de tentatives. Réessaie dans quelques minutes.';
-      return;
-    }
-    if (!response.ok) throw new Error('Statistiques indisponibles');
-    const data = await response.json();
-    if (!isCount(data.today) || !isSeries(data.last7, 7) || !isSeries(data.last30, 30)) {
-      throw new Error('Statistiques incomplètes');
-    }
-    stats = data;
-    adminKey = key;
-    byId('statToday').textContent = numberFormat.format(data.today);
-    byId('stat7').textContent = numberFormat.format(data.last7.reduce((sum, day) => sum + day.count, 0));
-    byId('stat30').textContent = numberFormat.format(data.last30.reduce((sum, day) => sum + day.count, 0));
-    if (isCount(data.visits)) byId('statVisits').textContent = numberFormat.format(data.visits);
-    if (isCount(data.historicalDevices)) byId('statHistorical').textContent = numberFormat.format(data.historicalDevices);
-    byId('dashboard').style.display = 'block';
-    showRange(7);
-    byId('loginBox').hidden = true;
-    if (typeof PasswordCredential === 'function' && navigator.credentials?.store) {
-      navigator.credentials.store(new PasswordCredential({id: byId('adminUsername').value, password: key}))
-        .catch(() => {});
-    }
-  } catch {
-    byId('dashboard').style.display = 'none';
-    error.textContent = 'Les statistiques sont indisponibles. Réessaie dans un instant.';
-  } finally {
-    field.value = '';
-    byId('submit').disabled = false;
-  }
-});
-</script>
+</main>
 </body>
 </html>

@@ -182,3 +182,9 @@ Pour traiter une demande de récupération, le Worker opérateur doit appeler `M
 Le tableau admin affiche l’activité cumulée, les appareils distincts avant le changement de suivi du 10 décembre 2026 et l’activité journalière par pays. Depuis la bascule, l’identifiant d’appareil change chaque jour. La liste des comptes est accessible avec la clé admin. Les indications de ville viennent des anciennes données disponibles et ne constituent pas une localisation vérifiée. Le suivi journalier ne rattache aucune nouvelle visite à une adresse e-mail.
 
 La page `/admin/plus.html` permet de créer un code offert après vérification de la clé admin. Le proxy transmet la demande au Worker Plus par sa liaison privée. La création de codes est indépendante de Checkout.
+
+### Tableau à deux onglets
+
+Exécuter `admin-activity.sql` sur la base de statistiques avant d’ajouter `ADMIN_ACTIVITY=1` au proxy. Publier d’abord le Worker Plus privé, puis le proxy, puis les pages. Le script de suivi compte chaque ouverture de page et déduplique les appareils par jour et par version de l’application. Les anciennes données conservent leurs compteurs journaliers. Le nombre d’ouvertures est disponible pour les visites mesurées après cette mise à jour. Le total additionne les trois versions de l’application.
+
+La liste du jour utilise l’adresse du compte vérifié par la session. Le proxy ignore les adresses déclarées par le client. Le traitement planifié dissocie les adresses des jours précédents et la suppression du compte les dissocie aussi. Les visiteurs sans session apparaissent sous « Anonyme ». Le registre Plus indique la date de création et les activations identifiées à partir de cette version. Le texte complet d’un code est montré à sa création. Les anciens codes conservent leur durée, leur limite d’activation et leurs utilisations restantes.

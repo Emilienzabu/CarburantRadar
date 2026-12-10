@@ -1704,7 +1704,6 @@ function locate(){
   var btn=document.getElementById('locBtn');btn.disabled=true;btn.textContent='Localizando...';sstat('Accediendo a tu ubicación...');
   obtenirPosition(function(){
     btn.textContent='Actualizar';btn.disabled=false;if(map){map.setView([la,lo],13);addUserMarker();}load();
-    signalerVillePrecise(la,lo);
   },function(err){
     var msg='Error de ubicación';
     if(err&&err.code===1)msg='Ubicación denegada - permítela en los ajustes de tu navegador para este sitio';
@@ -1716,20 +1715,6 @@ function locate(){
 // Une fois la position GPS precise obtenue, on la transforme en nom de commune (geocodage
 // inverse) et on remonte ce nom au serveur de stats, bien plus precis qu'une localisation
 // par IP. Best-effort : aucune erreur ici n'affecte l'experience utilisateur.
-function signalerVillePrecise(lat,lon){
-  try{
-    var uid=localStorage.getItem('cr_uid');
-    if(!uid)return;
-    fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='+lat+'&lon='+lon+'&zoom=14&addressdetails=1',{headers:{'Accept-Language':'es'}})
-      .then(function(r){return r.json();})
-      .then(function(d){
-        var a=(d&&d.address)||{};
-        var villePrecise=a.village||a.town||a.city||a.municipality||a.county||null;
-        if(!villePrecise)return;
-        fetch(PROXY+'/track',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:uid,pays:'espagne',ville:villePrecise})}).catch(function(){});
-      }).catch(function(){});
-  }catch(e){}
-}
 // Récupère la position actuelle. Par défaut réutilise la position déjà connue si elle existe
 // (utile pour le mode Trajet) ; passer forcer=true pour toujours redemander une position fraîche
 // (utilisé par le bouton "Actualiser" du Radar).

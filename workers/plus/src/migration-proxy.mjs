@@ -3,6 +3,7 @@ import {forwardPlus, accountIdentity} from './proxy.mjs';
 import {nearby} from './advanced.mjs';
 import {handleEspagne, handleItalie} from './legacy-prices.mjs';
 import {countryValid} from './country-profile.mjs';
+import {adminActivityPeople, adminOverview} from './admin-activity.mjs';
 
 const encoder = new TextEncoder();
 const oldAccountRoutes = new Set(['/register', '/verify-email']);
@@ -112,7 +113,7 @@ export async function migrationProxyFetch(request, env, ctx) {
         return reply({error: 'not_found'}, 404);
       }
       if (request.method !== 'POST') return reply({error: 'method_not_allowed'}, 405);
-      if (pathname === '/plus/issue') {
+      if (['/plus/issue', '/plus/gifts', '/plus/gifts/uses'].includes(pathname)) {
         if (!network || !await registry(env).limit('admin-issue-network', ip, 12)) return reply({error: 'rate_limited'}, 429);
         if (!await isAdmin()) return reply({error: 'admin_required'}, 403);
         const body = await boundedJson(request, 2000);
@@ -191,6 +192,15 @@ export async function migrationProxyFetch(request, env, ctx) {
       const country = countryNames.has(body.pays) ? body.pays : null;
       const day = new Date().toISOString().slice(0, 10);
       const uid = await registry(env).dailyUid(body.uid, day);
+      if (env.ADMIN_ACTIVITY === '1' && country) {
+        if (body.visit !== true) return reply({ok: true});
+        const owner = await identity(request, env);
+        await env.DB_STATS.prepare(`INSERT INTO admin_activity(jour, pays, uid, connections, email)
+          VALUES (?1, ?2, ?3, 1, ?4) ON CONFLICT(jour, pays, uid) DO UPDATE SET
+          connections = connections + 1, email = COALESCE(excluded.email, admin_activity.email)`)
+          .bind(day, country, uid, owner?.email ?? null).run();
+        return reply({ok: true});
+      }
       // Daily pseudonymous unique devices. Ignore client-provided email and
       // city; no geolocation via request.cf and no per-request schema DDL.
       await env.DB_STATS.prepare('INSERT OR IGNORE INTO usage_days(uid, jour, pays) VALUES (?1, ?2, ?3)').bind(uid, day, country).run();
@@ -200,12 +210,24 @@ export async function migrationProxyFetch(request, env, ctx) {
       if (request.method !== (pathname === '/admin/users' ? 'POST' : 'GET')) return reply({error: 'method_not_allowed'}, 405);
       if (!network || !await registry(env).limit('admin-network', ip, 12)) return reply({error: 'rate_limited'}, 429);
       if (!await isAdmin()) return reply({error: 'admin_required'}, 403);
+      if (['/admin/overview', '/admin/activity-users'].includes(pathname)) {
+        const scope = url.searchParams.get('scope') ?? 'france';
+        if (scope !== 'total' && !countryNames.has(scope)) return reply({error: 'invalid_request'}, 400);
+        if (env.ADMIN_ACTIVITY !== '1') return reply({error: 'service_unavailable'}, 503);
+        if (pathname === '/admin/activity-users') {
+          const offset = Number(url.searchParams.get('offset'));
+          if (!Number.isSafeInteger(offset) || offset < 0 || offset > 10000) return reply({error: 'invalid_request'}, 400);
+          return reply(await adminActivityPeople(env.DB_STATS, scope, new Date().toISOString().slice(0,10), offset));
+        }
+        return reply(await adminOverview(env.DB_STATS, scope));
+      }
       if (pathname === '/admin/day-users') return reply({error: 'personal_export_disabled'}, 410);
       if (pathname === '/admin/users') {
         const query = await boundedJson(request, 2000);
         if (!query || typeof query.cursor !== 'string' || query.cursor.length > 1024 ||
             !['current', 'legacy'].includes(query.source)) return reply({error: 'invalid_request'}, 400);
-        const {source, cursor} = query;
+        const {source, cursor, country = 'total'} = query;
+        if (country !== 'total' && !countryNames.has(country)) return reply({error: 'invalid_request'}, 400);
         const page = source === 'legacy' ? await registry(env).adminLegacyAccounts(cursor) :
           await env.SECURE_ACCOUNTS.getByName('accounts').adminAccounts(cursor);
         if (!page.accounts.length) return reply(page);
@@ -219,7 +241,8 @@ export async function migrationProxyFetch(request, env, ctx) {
           const place = places.get(account.email);
           return {...account, historicalCity: place?.ville || null,
             historicalCountry: countryValid(place?.pays) ? place.pays : null};
-        })});
+        }).filter(account => country === 'total' ||
+          (account.countries.length ? account.countries.includes(country) : account.historicalCountry === country))});
       }
       if (pathname !== '/admin/stats') return reply({error: 'not_found'}, 404);
       const today = new Date().toISOString().slice(0, 10);
