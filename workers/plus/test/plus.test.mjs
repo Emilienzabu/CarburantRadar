@@ -316,6 +316,7 @@ test('le quota de simulation compte uniquement les récompenses confirmées sur 
     handleRequest(request('/simulation/' + action, {account, ...body}), store, adminToken, now, flags, () => now, true);
   assert.equal((await post('start', start, 'a', {}, {})).status, 404);
   assert.equal((await post('start', start, 'a', {}, {...env, STRIPE_SECRET_KEY: 'sk_live_fixture'})).status, 404);
+  assert.equal((await post('start', start, 'a', {}, {...env, STRIPE_SECRET_KEY: 'rk_live_fixture'})).status, 404);
   assert.equal((await handleRequest(request('/simulation/start', {account: 'a'}), store, adminToken, start, env)).status, 404);
   const production = await handleRequest(request('/status', {account: 'a'}), store, adminToken, start, env);
   assert.equal((await production.json()).rewards, undefined);
@@ -579,7 +580,7 @@ async function checkStripeBilling(t, liveMode) {
   if (liveMode) {
     delete settings.PLUS_BILLING_TEST;
     settings.PLUS_BILLING_LIVE = '1';
-    settings.STRIPE_SECRET_KEY = 'sk_live_fixture';
+    settings.STRIPE_SECRET_KEY = 'rk_live_fixture';
   }
   const calls = [];
   const amounts = liveMode ? {month: 99, year: 999} : {month: 100, year: 1000};

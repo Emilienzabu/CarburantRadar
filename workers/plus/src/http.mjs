@@ -90,7 +90,8 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
     }
     if (pathname !== '/erase' && ledger.isErased(account)) return reply({error: 'account_erased'}, 410);
     const simulation = preview && billingEnv.PLUS_REWARD_SIMULATION === '1' &&
-      billingEnv.PLUS_BILLING_TEST === '1' && !/^sk_live_/.test(billingEnv.STRIPE_SECRET_KEY || '');
+      billingEnv.PLUS_BILLING_TEST === '1' && billingEnv.PLUS_BILLING_LIVE !== '1' &&
+      !/^(?:sk|rk)_live_/.test(billingEnv.STRIPE_SECRET_KEY || '');
     if (pathname.startsWith('/simulation/') && !simulation) throw new LedgerError('not_found', 404);
     const limit = sensitiveLimits.get(pathname);
     if (limit) ledger.limit(account, limit[0], now, limit[1], limit[2]);

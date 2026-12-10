@@ -17,8 +17,8 @@ export function billingMode(env) {
   const test = env.PLUS_BILLING_TEST === '1';
   const live = env.PLUS_BILLING_LIVE === '1';
   if (test === live) return null;
-  const prefix = live ? 'sk_live_' : 'sk_test_';
-  if (!env.STRIPE_SECRET_KEY?.startsWith(prefix)) return null;
+  const keyMode = /^(?:sk|rk)_(live|test)_/.exec(env.STRIPE_SECRET_KEY || '')?.[1];
+  if (keyMode !== (live ? 'live' : 'test')) return null;
   const returnUrl = URL.canParse(env.STRIPE_RETURN_URL) ? new URL(env.STRIPE_RETURN_URL) : null;
   if (/^whsec_/.test(env.STRIPE_WEBHOOK_SECRET || '') &&
     /^price_[a-zA-Z0-9]+$/.test(env.STRIPE_MONTHLY_PRICE || '') &&
