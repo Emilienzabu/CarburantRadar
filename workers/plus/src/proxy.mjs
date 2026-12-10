@@ -37,7 +37,7 @@ export async function forwardPlus(request, env, headers, authenticate, isAdmin, 
       return fail('stripe_body_invalid', bytes > maxWebhookBytes ? 413 : 400);
     }
   } else if (action === '/issue') {
-    if (!isAdmin(request, env)) return fail('admin_required', 403);
+    if (!await isAdmin(request, env)) return fail('admin_required', 403);
     if (!env.PLUS_ADMIN_TOKEN) return fail('plus_unavailable', 503);
     forwardedHeaders.authorization = 'Bearer ' + env.PLUS_ADMIN_TOKEN;
     payload = await request.json().catch(() => null);

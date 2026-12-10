@@ -1,6 +1,7 @@
 import {legacyProfile} from './legacy-accounts.mjs';
 import {accountIdentity} from './proxy.mjs';
 import {alertSubscription, extraAlert} from './features.mjs';
+import {historicalCountry} from './country-profile.mjs';
 
 const encoder = new TextEncoder();
 const hex = bytes => Array.from(new Uint8Array(bytes), v => v.toString(16).padStart(2, '0')).join('');
@@ -186,6 +187,20 @@ export class LegacyRegistry {
     const record = JSON.parse(raw);
     const profile = legacyProfile(record, email);
     return {email, cree: profile.created, donnees: JSON.parse(profile.data), fingerprint: await sha(raw)};
+  }
+
+  async adminLegacyAccounts(cursor) {
+    const page = await this.users.list({prefix: 'user:', limit: 20, ...(cursor && {cursor})});
+    const accounts = [];
+    for (const {name} of page.keys) {
+      const email = name.slice(5);
+      if (!emailValid(email) || await this.hasAccount(email)) continue;
+      const record = await this.record(email).catch(() => null);
+      if (!record || await this.hasAccountIdentity(await accountIdentity(email, record.cree))) continue;
+      const country = historicalCountry(record.donnees);
+      accounts.push({email, created: record.cree, countries: country ? [country] : []});
+    }
+    return {accounts, cursor: page.list_complete ? null : page.cursor};
   }
 
   // Operator only: a reviewed, independent owner proof must exist before

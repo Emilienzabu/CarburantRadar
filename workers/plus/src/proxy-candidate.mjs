@@ -40,6 +40,7 @@ export class MigrationRegistry extends DurableObject {
   resolveReview(email, id, decision) { return this.registry.resolveReview(email, id, decision); }
   inventoryStep() { return this.registry.inventoryStep(); }
   inventoryReady() { return this.registry.inventoryReady(); }
+  adminLegacyAccounts(cursor) { return this.registry.adminLegacyAccounts(cursor); }
   signupAllowed(email) { return this.registry.signupAllowed(email); }
   claim(email, token) {
     return this.registry.claim(email, token, (email, record, fingerprint) =>
@@ -104,6 +105,7 @@ export class MigrationSecureAccounts extends DurableObject {
     });
   }
   fetch(request) { return this.accounts.fetch(request); }
+  adminAccounts(cursor) { return this.accounts.adminAccounts(cursor); }
   importApproved(email, record, fingerprint) {
     // Only the private registry binding can initiate a claim in this Worker.
     return this.accounts.importVerifiedLegacyAccount(email, record, fingerprint);

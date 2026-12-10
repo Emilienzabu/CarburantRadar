@@ -19,8 +19,10 @@
 <body>
 <main>
   <h1>Créer un code Plus</h1>
-  <form>
-    <label>Clé d’administration <input name="key" type="password" autocomplete="off" required></label>
+  <p><a href="./">Retour au tableau de bord</a></p>
+  <form method="post">
+    <label>Identifiant <input name="username" value="admin" autocomplete="username" pattern="admin" required></label>
+    <label>Clé d’administration <input name="key" type="password" autocomplete="current-password" required></label>
     <label>Durée offerte
       <select name="months">
         <option value="6">6 mois</option>
