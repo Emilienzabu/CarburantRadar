@@ -35,9 +35,12 @@ th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--border)}
 <div class="wrap">
   <h1>⛽ CarburantRadar — Admin</h1>
 
-  <form class="login-box" id="loginBox">
+  <form class="login-box" id="loginBox" method="post">
+    <label for="adminUsername">Identifiant</label>
+    <input type="text" id="adminUsername" name="username" value="admin" autocomplete="username"
+      autocapitalize="none" spellcheck="false" pattern="admin" title="Saisis admin." required>
     <label for="adminKey">Clé admin</label>
-    <input type="password" id="adminKey" autocomplete="current-password" required>
+    <input type="password" id="adminKey" name="password" autocomplete="current-password" required>
     <button id="submit" type="submit">Se connecter</button>
     <div class="err" id="loginErr" role="status"></div>
   </form>
@@ -150,6 +153,10 @@ byId('loginBox').addEventListener('submit', async event => {
     byId('dashboard').style.display = 'block';
     showRange(7);
     byId('loginBox').hidden = true;
+    if (typeof PasswordCredential === 'function' && navigator.credentials?.store) {
+      navigator.credentials.store(new PasswordCredential({id: byId('adminUsername').value, password: key}))
+        .catch(() => {});
+    }
   } catch {
     byId('dashboard').style.display = 'none';
     error.textContent = 'Les statistiques sont indisponibles. Réessaie dans un instant.';
