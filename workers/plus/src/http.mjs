@@ -1,5 +1,5 @@
 import { LedgerError } from './ledger.mjs';
-import { beginCheckout, billingPortal, billingMode, eraseBillingAccount, reconcileBilling, stripeWebhook } from './billing.mjs';
+import { beginCheckout, billingPortal, billingAmounts, billingMode, eraseBillingAccount, reconcileBilling, stripeWebhook } from './billing.mjs';
 import { detailedAnalysis, detailedTrip } from './advanced.mjs';
 import {radarParameters, searchRadar} from './radar.mjs';
 
@@ -44,7 +44,7 @@ function accountStatus(ledger, env, account, now, created, simulation) {
   }
   const mode = billingMode(env);
   if (mode) {
-    status.billing = {test: mode === 'test', hasCustomer: !!ledger.customer(account),
+    status.billing = {test: mode === 'test', amounts: billingAmounts(mode), hasCustomer: !!ledger.customer(account),
       canCheckout: !ledger.hasOpenSubscription(account), subscription: ledger.billingDetails(account)};
   }
   return status;

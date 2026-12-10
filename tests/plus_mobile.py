@@ -349,7 +349,8 @@ with sync_playwright() as pw:
                     "alerts": [{"id": "alert-fixture", "name": "10 Rue de Paris, Vincennes", "carburant": "E10",
                                 "rayon": 20, "seuil": 4, "active": True, "lat": 48.84, "lon": 2.43}],
                     "plus": {"active": active, "lifetime": False, "until": expiry},
-                    "billing": {"test": test_billing, "hasCustomer": active, "canCheckout": not active,
+                    "billing": {"test": test_billing, "amounts": {"month": 100 if test_billing else 99, "year": 1000 if test_billing else 999},
+                                "hasCustomer": active, "canCheckout": not active,
                                 "subscription": {"plan": "month", "status": "active", "paidUntil": expiry,
                                                  "periodEnd": expiry, "cancelAtPeriodEnd": True} if active else None},
                 }, headers={"access-control-allow-origin": "*"})
@@ -403,7 +404,9 @@ with sync_playwright() as pw:
             page.screenshot(path=screenshots / f"credits-{name}.png", animations="disabled", full_page=True)
         current_credits.get_by_role("button", name="Passer à CarburantRadar Plus", exact=False).click()
         plus = page.locator("#page-plus")
-        expect(plus.get_by_text("−16,67 %")).to_be_visible()
+        expect(plus.get_by_text("−16,67 %" if test_billing else "−15,91 %")).to_be_visible()
+        expect(plus.locator("[data-plus-price=month]")).to_have_text("1 €" if test_billing else "0,99 €")
+        expect(plus.locator("[data-plus-price=year]")).to_have_text("10 €" if test_billing else "9,99 €")
         expect(plus.get_by_text("Activation des alertes incluse", exact=True)).to_be_visible()
         expect(plus.get_by_text("Crédits disponibles", exact=True)).to_have_count(0)
         assert plus.evaluate("element => element.scrollWidth <= element.clientWidth")
@@ -417,7 +420,7 @@ with sync_playwright() as pw:
         expect(plus.get_by_text("Vérification de ton abonnement…")).to_be_visible()
         confirmation_text = "Abonnement de test confirmé." if test_billing else "Abonnement confirmé."
         expect(plus.get_by_text(confirmation_text)).to_be_visible(timeout=12000)
-        expect(plus.get_by_text("Offre mensuelle · 1 €/mois", exact=False)).to_be_visible()
+        expect(plus.get_by_text("Offre mensuelle · " + ("1 €/mois" if test_billing else "0,99 €/mois"), exact=False)).to_be_visible()
         expect(plus.get_by_role("button", name="Choisir l’offre mensuelle")).to_be_hidden()
         expect(plus.get_by_role("button", name=portal_label, exact=True)).to_be_visible()
         expect(plus.get_by_text("Vérification de ton abonnement…")).to_be_hidden()

@@ -581,6 +581,8 @@ async function checkStripeBilling(t, liveMode) {
     settings.STRIPE_SECRET_KEY = 'sk_live_fixture';
   }
   const calls = [];
+  const amounts = liveMode ? {month: 99, year: 999} : {month: 100, year: 1000};
+  let stripeMonth = amounts.month;
   let existing = [];
   let subscription = {id: 'sub_Test', livemode: liveMode, customer: 'cus_Test', status: 'active',
     metadata: {carburantradar_account: account}, latest_invoice: {status: 'paid'},
@@ -589,9 +591,9 @@ async function checkStripeBilling(t, liveMode) {
     const path = new URL(uri).pathname;
     calls.push({path, ...options});
     if (path === '/v1/prices/price_Month') return Response.json({livemode: liveMode, active: true, currency: 'eur',
-      unit_amount: 100, recurring: {interval: 'month', interval_count: 1}});
+      unit_amount: stripeMonth, recurring: {interval: 'month', interval_count: 1}});
     if (path === '/v1/prices/price_Year') return Response.json({livemode: liveMode, active: true, currency: 'eur',
-      unit_amount: 1000, recurring: {interval: 'year', interval_count: 1}});
+      unit_amount: amounts.year, recurring: {interval: 'year', interval_count: 1}});
     if (path === '/v1/customers') return Response.json({
       id: options.body.get('metadata[carburantradar_account]') === account ? 'cus_Test' : 'cus_Second',
     });
@@ -605,6 +607,10 @@ async function checkStripeBilling(t, liveMode) {
     handleRequest(request(path, {account, ...payload}), store, adminToken, start, env);
   assert.equal((await call('/checkout', {plan: 'month'}, {...settings, PLUS_BILLING_TEST: '0', PLUS_BILLING_LIVE: '0'})).status, 503);
   assert.equal((await call('/checkout', {plan: 'month'}, {...settings, STRIPE_SECRET_KEY: liveMode ? 'sk_test_fixture' : 'sk_live_fixture'})).status, 503);
+  stripeMonth++;
+  assert.equal((await call('/checkout', {plan: 'month'})).status, 503);
+  assert.equal(calls.some(item => item.path === '/v1/checkout/sessions'), false);
+  stripeMonth--;
   assert.equal((await call('/checkout', {plan: 'month'})).status, 200);
   assert.equal((await call('/checkout', {plan: 'month'})).status, 200);
   assert.equal((await call('/checkout', {plan: 'year'})).status, 409);
@@ -618,6 +624,7 @@ async function checkStripeBilling(t, liveMode) {
   assert.equal(store.status(account, start).plus.active, true);
   const {billing} = await (await call('/status')).json();
   assert.equal(billing.test, !liveMode);
+  assert.deepEqual(billing.amounts, amounts);
   assert.equal(billing.subscription.plan, 'month');
   existing = [];
   let eventSequence = 0;

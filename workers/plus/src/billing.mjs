@@ -29,6 +29,10 @@ export function billingMode(env) {
   return null;
 }
 
+export function billingAmounts(mode) {
+  return mode === 'live' ? {month: 99, year: 999} : {month: 100, year: 1000};
+}
+
 export function billingReady(env) {
   return billingMode(env) !== null;
 }
@@ -55,8 +59,9 @@ async function createCheckout(ledger, env, account, plan, now, created) {
   if (ledger.status(account, now, created).plus.active) {
     throw new LedgerError('plus_already_active', 409);
   }
+  const mode = billingMode(env);
   const price = await stripe('GET', '/prices/' + prices[plan], env);
-  if (price.livemode !== (billingMode(env) === 'live') || price.currency !== 'eur' || price.unit_amount !== (plan === 'month' ? 100 : 1000) ||
+  if (price.livemode !== (mode === 'live') || price.currency !== 'eur' || price.unit_amount !== billingAmounts(mode)[plan] ||
       price.recurring?.interval !== plan || price.recurring.interval_count !== 1 || !price.active) {
     throw new LedgerError('billing_unavailable', 503);
   }

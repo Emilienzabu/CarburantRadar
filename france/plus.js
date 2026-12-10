@@ -29,14 +29,14 @@
         <div class="cr-plus-offers">
           <article>
             <h4>Mensuel</h4>
-            <p class="cr-plus-price">1 € <span>/ mois</span></p>
-            <button type="button" data-plus-plan="month">Tester à 1 €/mois</button>
+            <p class="cr-plus-price"><strong data-plus-price="month"></strong> <span>/ mois</span></p>
+            <button type="button" data-plus-plan="month">Choisir l’offre mensuelle</button>
           </article>
           <article class="cr-plus-annual">
             <h4>Annuel</h4>
-            <span class="cr-plus-saving">−16,67 %</span>
-            <p class="cr-plus-price">10 € <span>/ an</span></p>
-            <button type="button" data-plus-plan="year">Tester à 10 €/an</button>
+            <span class="cr-plus-saving"></span>
+            <p class="cr-plus-price"><strong data-plus-price="year"></strong> <span>/ an</span></p>
+            <button type="button" data-plus-plan="year">Choisir l’offre annuelle</button>
           </article>
         </div>
       </section>
@@ -191,8 +191,6 @@
     const advantages = plusPage.querySelector('.cr-money-advantages');
     billing.querySelector('h3').remove();
     billing.querySelector('.cr-plus-note').remove();
-    billing.querySelector('[data-plus-plan=month]').textContent = 'Choisir l’offre mensuelle';
-    billing.querySelector('[data-plus-plan=year]').textContent = 'Choisir l’offre annuelle';
     billing.insertAdjacentHTML('beforeend', '<p class="cr-money-notice"><span data-plus-test-notice>Offres Stripe de test. </span>Renouvellement automatique. Résiliable à tout moment, avec accès jusqu’à la fin de la période payée.</p>');
     plusPage.querySelector('.cr-money-inner').append(dialog);
     dialog.prepend(billing);
@@ -309,12 +307,28 @@
     let busy = false;
     let checked = '';
     let testBilling = false;
+    const euro = new Intl.NumberFormat('fr-FR', {style: 'currency', currency: 'EUR', minimumFractionDigits: 0});
+    const percent = new Intl.NumberFormat('fr-FR', {maximumFractionDigits: 2});
+    const formatPrice = cents => euro.format(cents / 100);
+    const monthPrice = billing.querySelector('[data-plus-price=month]');
+    const yearPrice = billing.querySelector('[data-plus-price=year]');
+    const savings = billing.querySelector('.cr-plus-saving');
 
     function showState(data) {
       const {credits, plus} = data;
       const subscriptionInfo = data.billing?.subscription;
       testBilling = data.billing?.test === true;
-      const billingAvailable = typeof data.billing?.test === 'boolean';
+      const amounts = data.billing?.amounts ?? (testBilling ? {month: 100, year: 1000} : null);
+      const billingAvailable = typeof data.billing?.test === 'boolean' &&
+        Number.isSafeInteger(amounts?.month) && amounts.month > 0 &&
+        Number.isSafeInteger(amounts?.year) && amounts.year > 0;
+      if (billingAvailable) {
+        monthPrice.textContent = formatPrice(amounts.month);
+        yearPrice.textContent = formatPrice(amounts.year);
+        const discount = 100 * (1 - amounts.year / (12 * amounts.month));
+        savings.hidden = discount <= 0;
+        savings.textContent = discount > 0 ? '−' + percent.format(discount) + ' %' : '';
+      }
       billing.querySelector('[data-plus-test-notice]').hidden = !testBilling;
       portal.textContent = testBilling ? 'Gérer mon abonnement de test' : 'Gérer mon abonnement';
       status.textContent = plus.lifetime ? 'Ton accès Plus est actif à vie.'
@@ -324,10 +338,11 @@
       subscription.hidden = !subscriptionInfo?.plan || subscriptionInfo.status === 'canceled';
       if (!subscription.hidden) {
         const plan = subscriptionInfo.plan === 'year' ? 'Offre annuelle' : 'Offre mensuelle';
-        const price = subscriptionInfo.plan === 'year' ? '10 €/an' : '1 €/mois';
+        const period = subscriptionInfo.plan === 'year' ? 'an' : 'mois';
+        const price = billingAvailable ? ' · ' + formatPrice(amounts[subscriptionInfo.plan]) + '/' + period : '';
         const paid = subscriptionInfo.paidUntil > Date.now();
         const next = subscriptionInfo.cancelAtPeriodEnd ? 'Fin de l’abonnement le ' : 'Prochain renouvellement le ';
-        subscription.textContent = plan + ' · ' + price + (testBilling ? ' · Test' : '') +
+        subscription.textContent = plan + price + (testBilling ? ' · Test' : '') +
           (subscriptionInfo.status === 'active' && paid && subscriptionInfo.periodEnd ? ' · ' + next + date(subscriptionInfo.periodEnd)
             : ' · Paiement en attente');
       }

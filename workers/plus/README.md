@@ -124,7 +124,7 @@ Le [fichier exemple du proxy](examples/wrangler.proxy-candidate.example.jsonc) d
 La configuration du dépôt laisse la facturation réelle désactivée. Pour la recette de production, utiliser un Worker Plus privé avec un stockage distinct de la préproduction. Relier le proxy au Worker privé avec la liaison `PLUS`. Les identifiants clients, les événements et les abonnements Stripe de test restent dans leur stockage de test.
 
 - Activer `PLUS_BILLING_LIVE=1` sur le proxy et sur le Worker Plus privé. Laisser `PLUS_BILLING_TEST` désactivé sur le Worker privé. Quand les deux modes sont demandés, la facturation reste indisponible.
-- Configurer les deux tarifs EUR de production (100 centimes par mois et 1 000 centimes par an), la clé Stripe de production, le secret de la destination et le retour HTTPS vers la page France de production. Configurer les clés exclusivement dans les secrets Cloudflare.
+- Configurer les deux tarifs EUR de production (99 centimes par mois et 999 centimes par an), la clé Stripe de production, le secret de la destination et le retour HTTPS vers la page France de production. Configurer les clés exclusivement dans les secrets Cloudflare.
 - Configurer la destination Stripe de production sur `/plus/stripe/webhook`, avec les mêmes types d’événements que la recette de test, puis valider le portail et les livraisons signées. Le proxy transmet les octets signés à l’identique. Le service vérifie que les tarifs, les abonnements relus et les événements correspondent au mode configuré.
 - Garder les publicités désactivées au lancement. Les pages de pays conservent la balise de vérification AdSense. L’activation des annonces et des récompenses suit la validation du consentement et du mécanisme de confirmation serveur.
 
