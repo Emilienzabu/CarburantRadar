@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
 import {Accounts} from '../src/accounts.mjs';
 import {LegacyRegistry, legacyFingerprint} from '../src/legacy-registry.mjs';
 import {migrationProxyFetch} from '../src/migration-proxy.mjs';
@@ -236,6 +237,51 @@ test('les codes offerts exigent la clé admin et fonctionnent sans ouvrir Stripe
   assert.equal(issue.status, 201);
   assert.equal(typeof (await issue.json()).code, 'string');
   assert.equal((await h.call('/plus/checkout', {plan:'month'})).status, 404);
+});
+
+test('le tableau distingue le filtre France, les anonymes et les connexions répétées', async () => {
+  const h = harness(true);
+  h.stats.db.exec(readFileSync(new URL('../admin-activity.sql', import.meta.url), 'utf8'));
+  h.env.ADMIN_ACTIVITY = '1';
+  await inventory(h);
+  const token = await activate(h, accountA, '198.51.100.41');
+  const visit = (uid, pays, token) => h.call('/track', {uid, pays, visit:true, email:accountB}, {token});
+  for (const [uid, pays, accountToken] of [
+    ['anonymous-fixture','france'], ['anonymous-fixture','france'],
+    ['signed-in-fixture','france',token], ['anonymous-fixture','espagne'],
+  ]) assert.equal((await visit(uid, pays, accountToken)).status, 200);
+  const fetchOverview = async (path, admin = adminSecret) => h.call(path, undefined, {admin});
+  assert.equal((await fetchOverview('/admin/overview', 'incorrect')).status, 403);
+  const france = await (await fetchOverview('/admin/overview')).json();
+  assert.equal(france.daily.devices, 2);
+  assert.equal(france.daily.connections, 3);
+  assert.equal(france.daily.anonymous, 1);
+  assert.equal(france.daily.anonymousConnections, 2);
+  assert.deepEqual(france.people, [{email:accountA, devices:1, connections:1}]);
+  assert.equal(france.days.length, 366);
+  const spain = await (await fetchOverview('/admin/overview?scope=espagne')).json();
+  assert.equal(spain.daily.devices, 1);
+  assert.deepEqual(spain.people, []);
+  const total = await (await fetchOverview('/admin/overview?scope=total')).json();
+  assert.equal(total.daily.devices, 3);
+  assert.equal(total.daily.connections, 4);
+});
+
+test('le registre des codes expose les dates, les avantages et les activations uniquement à l’admin', async () => {
+  const h = harness(true);
+  await inventory(h);
+  const token = await activate(h, accountA, '198.51.100.42');
+  const gift = await (await h.call('/plus/issue', {months:12,maxUses:2}, {admin:adminSecret})).json();
+  assert.equal((await h.call('/plus/redeem', {code:gift.code,email:accountB}, {token})).status, 200);
+  assert.equal((await h.call('/plus/gifts', {})).status, 403);
+  const list = await (await h.call('/plus/gifts', {}, {admin:adminSecret})).json();
+  assert.equal(list.codes[0].months, 12);
+  assert.equal(list.codes[0].usesLeft, 1);
+  assert.ok(list.codes[0].created > 0);
+  assert.equal('code' in list.codes[0], false);
+  const detail = await (await h.call('/plus/gifts/uses', {id:list.codes[0].id}, {admin:adminSecret})).json();
+  assert.equal(detail.uses[0].email, accountA);
+  assert.ok(detail.uses[0].used > 0);
 });
 
 test('un compte et son solde sont partagés entre FR ES IT sans écraser les profils ou les alertes des autres pays', async()=>{

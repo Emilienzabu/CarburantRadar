@@ -33,6 +33,7 @@ export class MigrationRegistry extends DurableObject {
     this.registry = new LegacyRegistry(ctx.storage, {
       users: env.LEGACY_USERS, subscriptions: env.LEGACY_SUBS, stats: env.DB_STATS,
       secret: env.MIGRATION_REGISTRY_SECRET,
+      adminActivity: env.ADMIN_ACTIVITY === '1',
     });
   }
   issueClaim(email, evidence) { return this.registry.issueClaim(email, evidence); }

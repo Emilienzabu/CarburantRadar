@@ -43,6 +43,10 @@ export default {
   fetch: candidate.fetch,
   scheduled(event, env, ctx) {
     ctx.waitUntil(runCutoverAlerts(event, env, ctx, legacy.scheduled.bind(legacy)));
+    if (env.ADMIN_ACTIVITY === '1') {
+      ctx.waitUntil(env.DB_STATS.prepare('UPDATE admin_activity SET email = NULL WHERE jour < ?1 AND email IS NOT NULL')
+        .bind(new Date(event.scheduledTime).toISOString().slice(0, 10)).run());
+    }
   },
 };
 `;

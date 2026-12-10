@@ -1,5 +1,5 @@
 const operationRoutes = new Set(['/trip', '/alerts/add', '/alerts/edit', '/alerts/renew', '/alerts/toggle', '/alerts/remove']);
-const routes = new Set(['/status', '/claim', '/preview', '/redeem', '/issue', '/checkout', '/portal',
+const routes = new Set(['/status', '/claim', '/preview', '/redeem', '/issue', '/gifts', '/gifts/uses', '/checkout', '/portal',
   '/stripe/webhook', '/radar', '/analysis', '/trip/available', '/simulation/start', '/simulation/finish', ...operationRoutes]);
 
 export async function accountIdentity(email, created) {
@@ -36,7 +36,7 @@ export async function forwardPlus(request, env, headers, authenticate, isAdmin, 
     } catch {
       return fail('stripe_body_invalid', bytes > maxWebhookBytes ? 413 : 400);
     }
-  } else if (action === '/issue') {
+  } else if (['/issue', '/gifts', '/gifts/uses'].includes(action)) {
     if (!await isAdmin(request, env)) return fail('admin_required', 403);
     if (!env.PLUS_ADMIN_TOKEN) return fail('plus_unavailable', 503);
     forwardedHeaders.authorization = 'Bearer ' + env.PLUS_ADMIN_TOKEN;
@@ -67,6 +67,7 @@ export async function forwardPlus(request, env, headers, authenticate, isAdmin, 
       const body = await request.json().catch(() => null);
       if (typeof body?.code !== 'string' || body.code.length > 64) return fail('code_invalid', 400);
       payload.code = body.code;
+      if (action === '/redeem') payload.email = email;
     }
     if (action === '/checkout') {
       const body = await request.json().catch(() => null);

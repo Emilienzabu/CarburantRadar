@@ -1,0 +1,292 @@
+const proxy = 'https://carburant-proxy.emilienzabukovec09.workers.dev';
+const byId = id => document.getElementById(id);
+const number = new Intl.NumberFormat('fr-FR');
+const date = new Intl.DateTimeFormat('fr-FR', {dateStyle:'medium', timeZone:'UTC'});
+const fmt = value => value == null ? '–' : number.format(value);
+const day = value => date.format(new Date(value));
+let key, overview, overviewRequest, giftOffset, accountCursor;
+let range = '30';
+
+async function api(path, body, signal) {
+  const headers = {'X-Admin-Key':key};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const timeout = AbortSignal.timeout(12000);
+  const response = await fetch(proxy + path, {headers, cache:'no-store', method:body === undefined ? 'GET' : 'POST',
+    ...(body !== undefined && {body:JSON.stringify(body)}), signal:signal ? AbortSignal.any([signal, timeout]) : timeout});
+  const result = await response.json();
+  if (!response.ok) {
+    const message = {
+      403:'Accès refusé. Vérifie la clé admin.', 429:'Trop de demandes. Réessaie dans un instant.'
+    }[response.status] || (result.error === 'gift_settings_invalid'
+      ? 'Vérifie la date limite et le nombre d’utilisations.' : 'Le service est momentanément indisponible.');
+    throw new Error(message);
+  }
+  return result;
+}
+
+function row(values) {
+  const tr = document.createElement('tr');
+  for (const value of values) tr.insertCell().textContent = value;
+  return tr;
+}
+
+function renderChart() {
+  if (!overview || byId('activity').hidden) return;
+  const canvas = byId('trendChart');
+  const {width, height} = canvas.getBoundingClientRect();
+  const scale = window.devicePixelRatio || 1;
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  const ctx = canvas.getContext('2d');
+  if (!ctx || width < 10 || height < 10) return;
+  ctx.scale(scale, scale);
+  let points;
+  if (range === '6m' || range === '1y') {
+    const start = new Date(overview.today + 'T00:00:00Z');
+    const originalDay = start.getUTCDate();
+    start.setUTCDate(1);
+    start.setUTCMonth(start.getUTCMonth() - (range === '6m' ? 6 : 12));
+    const endOfMonth = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0));
+    start.setUTCDate(Math.min(originalDay, endOfMonth.getUTCDate()));
+    points = overview.days.filter(point => point.date >= start.toISOString().slice(0, 10));
+  } else {
+    points = overview.days.slice(-Number(range));
+  }
+  if (!points.length) return;
+  const max = Math.max(1, ...points.map(point => point.devices));
+  const baseline = height - 12, top = 14, left = 32, right = width - 8;
+  ctx.font = '12px system-ui';
+  ctx.textBaseline = 'middle';
+  for (const mark of [0, Math.ceil(max / 2), max].filter((value,index,all) => all.indexOf(value) === index)) {
+    const y = baseline - (baseline - top) * mark / max;
+    ctx.fillStyle = '#a4afbf';
+    ctx.fillText(fmt(mark), 0, y);
+    ctx.strokeStyle = '#333e51';
+    ctx.beginPath(); ctx.moveTo(left,y); ctx.lineTo(right,y); ctx.stroke();
+  }
+  ctx.beginPath();
+  points.forEach((point,index) => {
+    const x = left + (right-left)*index/Math.max(1,points.length-1);
+    const y = baseline - (baseline-top)*point.devices/max;
+    if (index === 0) ctx.moveTo(x,y);
+    else ctx.lineTo(x,y);
+  });
+  ctx.strokeStyle = '#ffce75'; ctx.lineWidth = 2; ctx.stroke();
+  byId('chartStart').textContent = day(points[0].date);
+  byId('chartEnd').textContent = day(points.at(-1).date);
+}
+
+function renderOverview() {
+  for (const button of document.querySelectorAll('[data-metric]')) {
+    const metric = overview[button.dataset.metric];
+    const connections = button.getAttribute('aria-pressed') === 'true';
+    button.querySelector('strong').textContent = fmt(connections ? metric.connections : metric.devices);
+    button.querySelector('small').textContent = connections
+      ? (metric.connections == null ? 'Connexions non mesurées' : 'Connexions mesurées')
+      : (button.dataset.metric === 'daily' ? 'Appareils actifs' : 'Journées-appareil cumulées');
+  }
+  const last = overview.previous.devices;
+  const change = last ? Math.round((overview.monthly.devices - last) * 100 / last) : null;
+  const trend = byId('trend');
+  trend.textContent = change == null ? '' : (change > 0 ? '+' : '') + change + ' %';
+  trend.className = change > 0 ? 'positive' : change < 0 ? 'negative' : '';
+  trend.title = 'Par rapport aux mêmes jours du mois précédent';
+  byId('todayDate').textContent = day(overview.today);
+  const rows = overview.people.map(person => row([person.email, fmt(person.devices), fmt(person.connections)]));
+  if (overview.daily.anonymous) rows.push(row(['Anonyme', fmt(overview.daily.anonymous), fmt(overview.daily.anonymousConnections)]));
+  if (!rows.length) rows.push(row(['Aucune activité aujourd’hui', '–', '–']));
+  byId('todayRows').replaceChildren(...rows);
+  byId('nextPeople').hidden = overview.peopleNext == null;
+  renderChart();
+}
+
+async function refreshOverview() {
+  overviewRequest?.abort();
+  const request = new AbortController();
+  overviewRequest = request;
+  byId('activityError').textContent = '';
+  try {
+    overview = await api('/admin/overview?scope=' + byId('scope').value, undefined, request.signal);
+    renderOverview();
+  } catch (error) {
+    if (!request.signal.aborted) byId('activityError').textContent = error.message;
+  }
+}
+
+async function loadAccounts(cursor = '') {
+  const source = byId('accountSource').value;
+  const scope = byId('scope').value;
+  byId('accountStatus').textContent = 'Chargement…';
+  byId('nextAccounts').hidden = true;
+  try {
+    const list = await api('/admin/users', {source, cursor, country:scope});
+    if (source !== byId('accountSource').value || scope !== byId('scope').value) return;
+    byId('accountRows').replaceChildren(...list.accounts.map(account =>
+      row([account.email, day(account.created), account.historicalCity || '–'])));
+    accountCursor = list.cursor;
+    byId('nextAccounts').hidden = !accountCursor;
+    byId('accountStatus').textContent = list.accounts.length ? '' : 'Aucun compte sur cette page.';
+  } catch (error) {
+    byId('accountStatus').textContent = error.message;
+  }
+}
+
+async function loadGifts(offset = 0) {
+  byId('nextGifts').hidden = true;
+  const list = byId('giftList');
+  if (offset === 0) list.replaceChildren();
+  try {
+    const {codes, next} = await api('/plus/gifts', {offset});
+    for (const code of codes) {
+      const item = document.createElement('li');
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      const name = document.createElement('strong');
+      const info = document.createElement('small');
+      const people = document.createElement('ul');
+      const nextUses = document.createElement('button');
+      nextUses.type = 'button';
+      nextUses.textContent = 'Utilisations suivantes';
+      nextUses.hidden = true;
+      let nextOffset = 0;
+      let loaded = false;
+      const duration = code.months === null ? 'Plus à vie' : code.months === 12 ? 'Plus pendant 1 an' : 'Plus pendant 6 mois';
+      name.textContent = (code.label ? '••••-' + code.label : 'Code historique') + ' · ' + duration;
+      info.textContent = (code.created == null ? 'Date de création inconnue' : 'Créé le ' + day(code.created)) +
+        ' · ' + (code.deadline == null ? 'Sans date limite' : 'Activation jusqu’au ' + day(code.deadline - 1)) +
+        ' · ' + fmt(code.usesLeft) + ' utilisation(s) restante(s)';
+      summary.append(name, info);
+      details.append(summary, people, nextUses);
+      item.className = 'card'; item.append(details); list.append(item);
+      const loadUses = async () => {
+        nextUses.hidden = true;
+        try {
+          const data = await api('/plus/gifts/uses', {id:code.id, offset:nextOffset});
+          for (const use of data.uses) {
+            const line = document.createElement('li');
+            line.textContent = (use.email || 'Compte historique non identifié') + (use.used ? ' · ' + day(use.used) : '');
+            people.append(line);
+          }
+          if (nextOffset === 0 && !data.uses.length) {
+            const empty = document.createElement('li');
+            empty.textContent = 'Aucune activation enregistrée.';
+            people.append(empty);
+          }
+          loaded = true;
+          nextOffset = data.next;
+          nextUses.hidden = nextOffset === null;
+        } catch (error) {
+          byId('giftResult').textContent = error.message;
+        }
+      };
+      details.addEventListener('toggle', () => { if (details.open && !loaded) loadUses(); });
+      nextUses.addEventListener('click', loadUses);
+    }
+    giftOffset = next;
+    byId('nextGifts').hidden = giftOffset === null;
+    if (!list.children.length) {
+      const item = document.createElement('li');
+      item.textContent = 'Aucun code créé.';
+      list.append(item);
+    }
+  } catch (error) {
+    byId('giftResult').textContent = error.message;
+  }
+}
+
+byId('loginBox').addEventListener('submit', async event => {
+  event.preventDefault();
+  const field = byId('adminKey');
+  key = field.value.trim();
+  byId('submit').disabled = true;
+  byId('loginErr').textContent = '';
+  try {
+    overview = await api('/admin/overview?scope=france');
+    byId('scope').value = 'france';
+    byId('dashboard').hidden = false;
+    byId('scopeControl').hidden = false;
+    byId('loginBox').hidden = true;
+    renderOverview();
+    if (typeof PasswordCredential === 'function' && navigator.credentials?.store) {
+      navigator.credentials.store(new PasswordCredential({id:'admin', password:key})).catch(() => {});
+    }
+  } catch (error) {
+    key = undefined;
+    byId('loginErr').textContent = error.message;
+  } finally {
+    field.value = '';
+    byId('submit').disabled = false;
+  }
+});
+
+for (const button of document.querySelectorAll('[data-panel]')) button.addEventListener('click', () => {
+  const activity = button.dataset.panel === 'activity';
+  byId('activity').hidden = !activity;
+  byId('gifts').hidden = activity;
+  byId('scopeControl').hidden = !activity;
+  for (const tab of document.querySelectorAll('[data-panel]')) tab.setAttribute('aria-pressed', String(tab === button));
+  if (activity) renderChart();
+  else if (!byId('giftList').children.length) loadGifts();
+});
+for (const button of document.querySelectorAll('[data-range]')) button.addEventListener('click', () => {
+  range = button.dataset.range;
+  for (const option of document.querySelectorAll('[data-range]')) option.setAttribute('aria-pressed', String(option === button));
+  renderChart();
+});
+for (const button of document.querySelectorAll('[data-metric]')) button.addEventListener('click', () => {
+  button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+  renderOverview();
+});
+byId('scope').addEventListener('change', () => {
+  refreshOverview();
+  if (byId('accountDirectory').open) loadAccounts();
+});
+byId('accountDirectory').addEventListener('toggle', event => { if (event.currentTarget.open) loadAccounts(); });
+byId('accountSource').addEventListener('change', () => loadAccounts());
+byId('nextAccounts').addEventListener('click', () => loadAccounts(accountCursor));
+byId('nextPeople').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  const current = overview;
+  const scope = byId('scope').value;
+  button.disabled = true;
+  try {
+    const data = await api('/admin/activity-users?scope=' + scope + '&offset=' + current.peopleNext);
+    if (overview !== current || scope !== byId('scope').value) return;
+    current.people.push(...data.people);
+    current.peopleNext = data.peopleNext;
+    renderOverview();
+  } catch (error) {
+    byId('activityError').textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+byId('nextGifts').addEventListener('click', () => loadGifts(giftOffset));
+byId('showGiftForm').addEventListener('click', event => {
+  const form = byId('giftForm');
+  form.hidden = !form.hidden;
+  event.currentTarget.setAttribute('aria-expanded', String(!form.hidden));
+  if (!form.hidden) byId('months').focus();
+});
+byId('giftForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const submit = byId('issue');
+  if (submit.disabled) return;
+  submit.disabled = true;
+  const data = Object.fromEntries(new FormData(event.currentTarget));
+  const status = byId('giftResult');
+  status.textContent = 'Création du code…';
+  try {
+    const gift = await api('/plus/issue', {months:data.months === 'lifetime' ? null : Number(data.months),
+      maxUses:Number(data.uses), deadline:data.deadline ? Date.parse(data.deadline + 'T00:00:00Z') + 86400000 : null});
+    status.textContent = 'Code créé. Copie-le maintenant ' + gift.code;
+    byId('giftForm').hidden = true;
+    byId('showGiftForm').setAttribute('aria-expanded', 'false');
+    await loadGifts();
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+});
+window.addEventListener('resize', renderChart);

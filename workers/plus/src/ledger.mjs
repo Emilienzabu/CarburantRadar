@@ -58,6 +58,13 @@ export class PlusLedger {
         account TEXT NOT NULL,
         PRIMARY KEY (hash, account)
       );
+      CREATE TABLE IF NOT EXISTS gift_metadata (
+        hash TEXT PRIMARY KEY NOT NULL, created INTEGER NOT NULL, label TEXT NOT NULL, max_uses INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS gift_use_metadata (
+        hash TEXT NOT NULL, account TEXT NOT NULL, email TEXT NOT NULL, used INTEGER NOT NULL,
+        PRIMARY KEY (hash, account)
+      );
       CREATE TABLE IF NOT EXISTS stripe_customer (
         account TEXT PRIMARY KEY NOT NULL,
         customer TEXT UNIQUE NOT NULL
@@ -206,7 +213,7 @@ export class PlusLedger {
       this.sql.exec('DELETE FROM stripe_billing_details WHERE id IN (SELECT id FROM stripe_subscription WHERE account = ?)', account);
       // Keep global event fingerprints so old confirmations cannot reward a new account.
       this.sql.exec("UPDATE ad_reward SET account = '' WHERE account = ?", account);
-      for (const table of ['member', 'gift_use', 'stripe_customer', 'stripe_checkout', 'stripe_checkout_session', 'stripe_subscription',
+      for (const table of ['member', 'gift_use', 'gift_use_metadata', 'stripe_customer', 'stripe_checkout', 'stripe_checkout_session', 'stripe_subscription',
         'stripe_billing_check', 'credit_entry', 'credit_access', 'preview_ad', 'request_limit',
         'trip_result', 'extra_alert', 'extra_alert_delivery']) {
         this.sql.exec('DELETE FROM ' + table + ' WHERE account = ?', account);
@@ -656,8 +663,27 @@ export class PlusLedger {
     const bytes = crypto.getRandomValues(new Uint8Array(12));
     const code = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
     const hash = await digest(code);
-    this.sql.exec('INSERT INTO gift_code VALUES (?, ?, ?, ?)', hash, months, deadline, maxUses);
+    this.transaction(() => {
+      this.sql.exec('INSERT INTO gift_code VALUES (?, ?, ?, ?)', hash, months, deadline, maxUses);
+      this.sql.exec('INSERT INTO gift_metadata VALUES (?, ?, ?, ?)', hash, now, code.slice(-4), maxUses);
+    });
     return {code: code.match(/.{4}/g).join('-'), months, deadline, maxUses};
+  }
+
+  adminGifts(offset) {
+    const records = this.sql.exec(`SELECT code.hash AS id, code.months, code.deadline, code.uses_left AS usesLeft,
+      metadata.created, metadata.label, metadata.max_uses AS maxUses
+      FROM gift_code code LEFT JOIN gift_metadata metadata USING (hash)
+      ORDER BY metadata.created DESC, code.hash LIMIT 21 OFFSET ?`, offset).toArray();
+    return {codes: records.slice(0, 20), next: records.length > 20 ? offset + 20 : null};
+  }
+
+  adminGiftUses(id, offset) {
+    if (!this.row('SELECT 1 FROM gift_code WHERE hash = ?', id)) throw new LedgerError('code_invalid', 404);
+    const records = this.sql.exec(`SELECT metadata.email, metadata.used
+      FROM gift_use LEFT JOIN gift_use_metadata metadata USING (hash, account)
+      WHERE gift_use.hash = ? ORDER BY metadata.used DESC, gift_use.account LIMIT 21 OFFSET ?`, id, offset).toArray();
+    return {uses: records.slice(0, 20), next: records.length > 20 ? offset + 20 : null};
   }
 
   gift(hash, account, now) {
@@ -678,12 +704,15 @@ export class PlusLedger {
     return this.gift(await digest(normalizedCode(value)), account, now);
   }
 
-  async redeem(account, value, now, created) {
+  async redeem(account, value, now, created, email) {
     const hash = await digest(normalizedCode(value));
     return this.transaction(() => {
       const gift = this.gift(hash, account, now);
       this.member(account, now, created);
       this.sql.exec('INSERT INTO gift_use VALUES (?, ?)', hash, account);
+      if (typeof email === 'string' && email.length <= 254) {
+        this.sql.exec('INSERT INTO gift_use_metadata VALUES (?, ?, ?, ?)', hash, account, email, now);
+      }
       this.sql.exec('UPDATE gift_code SET uses_left = uses_left - 1 WHERE hash = ?', hash);
       this.sql.exec('UPDATE member SET gift_until = ?, gift_lifetime = ? WHERE account = ?', gift.until, Number(gift.lifetime), account);
       return this.status(account, now);
