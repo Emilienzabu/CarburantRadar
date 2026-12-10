@@ -152,8 +152,15 @@ Le responsable du projet accepte une mise en ligne avant la fin des vérificatio
 
 Le Worker historique `carburant-proxy` reste en service. Son déclencheur quotidien à 05 h 10 UTC réécrit le champ `historique` des abonnements KV tout en conservant leurs paramètres. La migration ignore uniquement ce champ dans l’empreinte des alertes nouvellement vérifiées. Le test confirme qu’une mise à jour des prix conserve l’attribution et qu’une modification du rayon la bloque.
 
-Avant de remplacer le proxy, répéter le passage d’une alerte témoin sans notification en double, confirmer la réception et conserver la possibilité de revenir à la version historique. Le candidat actuel contient le calcul des alertes Plus, mais son point d’entrée ne déclenche aucun envoi planifié. Le changer seul couperait la transmission des notifications existantes.
+Avant de remplacer le proxy, répéter le passage d’une alerte témoin sans notification en double, confirmer la réception et conserver la possibilité de revenir à la version historique. Le candidat contient le transport Web Push issu du proxy historique et un gestionnaire planifié protégé par le réglage de livraison Plus. La configuration de recette ne programme aucun envoi. Le proxy historique continue à traiter les abonnements existants jusqu’à la mise en place d’un relais vérifié.
 
 ### Contrôle de l’expéditeur Brevo de production
 
 Le 10 décembre 2026, le Worker privé a utilisé le secret de production pour lire la liste des expéditeurs Brevo. L’API a répondu HTTP 200 et a confirmé que `contact@carburantradar.fr` est actif. L’envoi était désactivé et aucun message n’a été généré. L’accès temporaire utilisé pour le contrôle a été fermé après vérification.
+
+
+### Recette d’une alerte sur un appareil
+
+Un Worker de recette isolé vérifie la liaison `VERIFICATION_MAIL` avec une lecture de l’expéditeur Brevo. Les envois d’e-mails restent désactivés. L’essai utilise des clés VAPID neuves et un profil fictif. Il importe l’alerte en pause, la réactive avec l’abonnement Web Push de la page de recette, puis exécute deux fois le calcul avec les mêmes stations fictives. La réservation quotidienne doit autoriser un seul envoi. Le test efface l’abonnement de son stockage après le calcul.
+
+Vérifier la réception sur le téléphone. Aucune ressource KV ou D1 de production et aucun déclencheur du proxy historique ne sont reliés à cette recette.

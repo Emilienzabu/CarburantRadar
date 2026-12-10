@@ -918,3 +918,32 @@ test('Checkout terminé libère sa tentative précise, puis la suppression reste
   await eraseBillingAccount(store, env, account, start);
   assert.equal(store.isErased(account), true);
 });
+
+test('le transport Web Push chiffre le message et refuse les domaines hors liste', async t => {
+  const {sendNotification} = await import('../src/web-push.mjs');
+  const pair = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, true, ['sign', 'verify']);
+  const subscriber = await crypto.subtle.generateKey({name: 'ECDH', namedCurve: 'P-256'}, true, ['deriveBits']);
+  const base64 = buffer => Buffer.from(buffer).toString('base64url');
+  const env = {
+    VAPID_PRIVATE_KEY: (await crypto.subtle.exportKey('jwk', pair.privateKey)).d,
+    VAPID_PUBLIC_KEY: base64(await crypto.subtle.exportKey('raw', pair.publicKey)),
+  };
+  const sub = {
+    endpoint: 'https://fcm.googleapis.com/fcm/send/fixture',
+    keys: {p256dh: base64(await crypto.subtle.exportKey('raw', subscriber.publicKey)), auth: base64(new Uint8Array(16))},
+  };
+  const transport = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, sub.endpoint);
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.headers['Content-Encoding'], 'aes128gcm');
+    assert.match(options.headers.Authorization, /^vapid t=[\w.-]+, k=/);
+    assert.ok(options.body instanceof Uint8Array);
+    assert.doesNotMatch(Buffer.from(options.body).toString(), /notification fictive/);
+    return new Response(null, {status: 201});
+  });
+  assert.deepEqual(await sendNotification({...sub, endpoint: 'https://example.invalid/'}, 'test', 'notification fictive', env),
+    {ok: false, expire: false});
+  assert.equal(transport.mock.callCount(), 0);
+  assert.deepEqual(await sendNotification(sub, 'test', 'notification fictive', env), {ok: true});
+  assert.equal(transport.mock.callCount(), 1);
+});

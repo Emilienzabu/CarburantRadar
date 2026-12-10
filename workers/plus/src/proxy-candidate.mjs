@@ -4,6 +4,8 @@ import {LegacyRegistry} from './legacy-registry.mjs';
 import {erasePlus} from './account-gateway.mjs';
 import {accountIdentity} from './proxy.mjs';
 import {migrationProxyFetch} from './migration-proxy.mjs';
+import {deliverExtraAlerts} from './scheduled-alerts.mjs';
+import {sendNotification} from './web-push.mjs';
 
 // Dedicated binding, never returned from a public route. Production
 // resource IDs are deliberately absent from this candidate.
@@ -95,4 +97,10 @@ export class MigrationSecureAccounts extends DurableObject {
   }
 }
 
-export default {fetch: migrationProxyFetch};
+export default {
+  fetch: migrationProxyFetch,
+  scheduled(_event, env, ctx) {
+    if (env.REHEARSAL_FIXTURE_ONLY === '1' || !env.VAPID_PRIVATE_KEY || !env.VAPID_PUBLIC_KEY) return;
+    ctx.waitUntil(deliverExtraAlerts(env, sendNotification));
+  },
+};
