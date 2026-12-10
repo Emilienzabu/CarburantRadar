@@ -19,7 +19,7 @@ const alerts = fileURLToPath(new URL('./src/alert-cutover.mjs', import.meta.url)
 const entry = `import legacy from './legacy.mjs';
 import candidate from ${JSON.stringify(candidate)};
 import {runCutoverAlerts} from ${JSON.stringify(alerts)};
-export {MigrationRegistry, MigrationSecureAccounts} from ${JSON.stringify(candidate)};
+export {MigrationInventory, MigrationRegistry, MigrationSecureAccounts} from ${JSON.stringify(candidate)};
 if (typeof legacy.scheduled !== 'function') throw new Error('Legacy cron unavailable');
 export default {
   fetch: candidate.fetch,

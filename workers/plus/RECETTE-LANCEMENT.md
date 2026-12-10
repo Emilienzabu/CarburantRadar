@@ -166,3 +166,9 @@ Un Worker de recette isolé vérifie la liaison `VERIFICATION_MAIL` avec une lec
 Vérifier la réception sur le téléphone. Aucune ressource KV ou D1 de production et aucun déclencheur du proxy historique ne sont reliés à cette recette.
 
 Résultat sur téléphone du 10 décembre 2026. L’alerte fictive a été importée en pause puis réactivée. Deux exécutions du traitement ont donné une seule réservation et un seul envoi, accepté par le service push avec HTTP 201. Le destinataire a confirmé la réception. L’abonnement a été retiré du stockage d’essai et l’adresse du Worker de recette a été fermée. Les abonnements du site public restent gérés par le proxy historique.
+
+### Inventaire avant ouverture des comptes
+
+Après le gel des anciennes écritures et la sauvegarde finale, appeler `step()` depuis un Worker opérateur privé via une liaison de service vers le point d’entrée nommé `MigrationInventory` du candidat. Répéter jusqu’à obtenir `complete: true`. Chaque appel traite jusqu’à 20 profils et renvoie uniquement l’état d’avancement. En cas d’erreur, conserver la fermeture des inscriptions et vérifier le registre avant toute reprise.
+
+Vérifier ensuite que `GET /release-ready` répond HTTP 200 avec `ready: true` avant de publier les pages de compte. Garder Checkout désactivé pendant ce lancement.

@@ -1,4 +1,4 @@
-import {DurableObject} from 'cloudflare:workers';
+import {DurableObject, WorkerEntrypoint} from 'cloudflare:workers';
 import {Accounts} from './accounts.mjs';
 import {LegacyRegistry} from './legacy-registry.mjs';
 import {erasePlus} from './account-gateway.mjs';
@@ -6,6 +6,14 @@ import {accountIdentity} from './proxy.mjs';
 import {migrationProxyFetch} from './migration-proxy.mjs';
 import {deliverExtraAlerts} from './scheduled-alerts.mjs';
 import {sendNotification} from './web-push.mjs';
+
+// Bind this named entrypoint from a private operator Worker.
+export class MigrationInventory extends WorkerEntrypoint {
+  async step() {
+    const registry = this.env.MIGRATION_REGISTRY.getByName('independent-registry');
+    return {complete: await registry.inventoryStep()};
+  }
+}
 
 // Dedicated binding, never returned from a public route. Production
 // resource IDs are deliberately absent from this candidate.

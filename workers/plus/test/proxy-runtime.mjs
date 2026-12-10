@@ -1,5 +1,5 @@
 import {DurableObject} from 'cloudflare:workers';
-import {MigrationRegistry, MigrationSecureAccounts} from '../src/proxy-candidate.mjs';
+import {MigrationInventory, MigrationRegistry, MigrationSecureAccounts} from '../src/proxy-candidate.mjs';
 import {migrationProxyFetch} from '../src/migration-proxy.mjs';
 import {PlusState} from '../src/index.mjs';
 import {legacyFingerprint} from '../src/legacy-registry.mjs';
@@ -7,7 +7,7 @@ import {sealKvBackup, restoreKvBackup} from '../src/kv-backup.mjs';
 import {ItalyRefresh} from '../src/italy-refresh-state.mjs';
 import {ItalyImport, runDailyItalyImport, italyManifest, italyReadSnapshot} from '../src/italy-import.mjs';
 
-export {PlusState};
+export {MigrationInventory, PlusState};
 const localEnv = env => ({...env, PLUS: {fetch: (url, options) =>
   env.PLUS_STATE.getByName('fixture-plus').fetch(url, options)}, VERIFICATION_MAIL: {fetch: (url, options) =>
   env.FIXTURE_MAIL.getByName('fixture-mail').fetch(url, options)}});
@@ -58,7 +58,7 @@ export async function exercise(env, ctx) {
   await env.LEGACY_USERS.put(oldSession, erased);
   for (const id of [oldPush, ambiguous]) await env.LEGACY_SUBS.put(id, push);
   check(!await register.signupAllowed('new@example.invalid'), 'closed before inventory');
-  check(await register.inventoryStep(), 'inventory complete');
+  check((await ctx.exports.MigrationInventory.step()).complete, 'inventory complete via service RPC');
   check(await register.signupAllowed('new@example.invalid') && !await register.signupAllowed(kept), 'reserved historical address');
   const source = {USERS: env.LEGACY_USERS, SUBS: env.LEGACY_SUBS};
   const secret = crypto.getRandomValues(new Uint8Array(32));
