@@ -52,6 +52,23 @@ async function stripe(method, path, env, fields, key) {
   return response.json();
 }
 
+async function validatePrice(env, mode, plan) {
+  const id = configuredPrices(env)[plan];
+  const price = await stripe('GET', '/prices/' + id, env);
+  if (price.livemode !== (mode === 'live') || price.currency !== 'eur' || price.unit_amount !== billingAmounts(mode)[plan] ||
+      price.recurring?.interval !== plan || price.recurring.interval_count !== 1 || !price.active) {
+    throw new LedgerError('billing_unavailable', 503);
+  }
+  return price.unit_amount;
+}
+
+export async function verifyBillingPrices(env) {
+  const mode = billingMode(env);
+  if (!mode) throw new LedgerError('billing_unavailable', 503);
+  const [month, year] = await Promise.all(['month', 'year'].map(plan => validatePrice(env, mode, plan)));
+  return {mode, currency: 'eur', amounts: {month, year}, checkoutEnabled: checkoutEnabled(env, mode)};
+}
+
 export async function beginCheckout(ledger, env, account, plan, now, created) {
   return ledger.withCheckoutLock(account, () => createCheckout(ledger, env, account, plan, now, created));
 }
@@ -64,11 +81,7 @@ async function createCheckout(ledger, env, account, plan, now, created) {
   if (ledger.status(account, now, created).plus.active) {
     throw new LedgerError('plus_already_active', 409);
   }
-  const price = await stripe('GET', '/prices/' + prices[plan], env);
-  if (price.livemode !== (mode === 'live') || price.currency !== 'eur' || price.unit_amount !== billingAmounts(mode)[plan] ||
-      price.recurring?.interval !== plan || price.recurring.interval_count !== 1 || !price.active) {
-    throw new LedgerError('billing_unavailable', 503);
-  }
+  await validatePrice(env, mode, plan);
 
   const stripeCustomer = ledger.customer(account) || (await stripe('POST', '/customers', env,
     {'metadata[carburantradar_account]': account}, 'plus-customer-' + account)).id;

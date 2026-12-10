@@ -6,7 +6,7 @@ import {PlusLedger} from '../src/ledger.mjs';
 import {handleRequest} from '../src/http.mjs';
 import stripeIngress from '../src/stripe-ingress.mjs';
 import {migrationProxyFetch} from '../src/migration-proxy.mjs';
-import {eraseBillingAccount} from '../src/billing.mjs';
+import {eraseBillingAccount, verifyBillingPrices} from '../src/billing.mjs';
 import {forwardPlus} from '../src/proxy.mjs';
 import {deliverExtraAlerts} from '../src/scheduled-alerts.mjs';
 import {nearby} from '../src/advanced.mjs';
@@ -611,6 +611,8 @@ async function checkStripeBilling(t, liveMode) {
     assert.equal((await (await call('/status')).json()).billing.canCheckout, false);
     assert.equal((await call('/checkout', {plan: 'month'})).status, 503);
     assert.equal(calls.length, 0);
+    assert.deepEqual(await verifyBillingPrices(settings), {mode: 'live', currency: 'eur', amounts, checkoutEnabled: false});
+    assert.deepEqual(calls.map(call => call.path), ['/v1/prices/price_Month', '/v1/prices/price_Year']);
     settings.PLUS_CHECKOUT_LIVE = '1';
     assert.equal((await (await call('/status')).json()).billing.canCheckout, true);
   }
@@ -661,6 +663,7 @@ async function checkStripeBilling(t, liveMode) {
       handleRequest(new Request(input, init), store, adminToken, start, closedCheckout)}};
     assert.equal((await stripeIngress.fetch(new Request('https://webhook.example.test/plus/checkout', {method: 'POST'}), ingress)).status, 404);
     assert.equal((await stripeIngress.fetch(new Request(signed.url), ingress)).status, 405);
+    assert.equal((await stripeIngress.fetch(new Request('https://webhook.example.test/internal/billing-prices'), ingress)).status, 404);
     assert.equal((await stripeIngress.fetch(event('customer.subscription.created', subscription), ingress)).status, 200);
 
   }

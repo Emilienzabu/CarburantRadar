@@ -138,3 +138,9 @@ Avant l’ouverture, finaliser le raccordement des comptes et alertes au proxy, 
 Le 9 décembre 2026, un Worker temporaire protégé sur `workers.dev` a exécuté le proxy et le gestionnaire Plus du candidat. Un webhook fictif conforme au mode production a reçu HTTP 200. Un événement de l’autre mode et un corps modifié après signature ont reçu HTTP 400. L’accès sans autorisation et la mauvaise méthode ont reçu HTTP 404. Le test SQLite a confirmé la persistance de l’abonnement mensuel fictif lorsque Cloudflare compte trois écritures pour une insertion.
 
 Cette vérification utilise une clé Stripe fictive et ne contacte pas Stripe. Elle complète la recette de migration distante du 4 décembre. Le Worker temporaire utilise un objet durable isolé. Aucune base D1 ni liaison de production n’a été ajoutée au test. L’adresse publique de recette et les aperçus ont été désactivés après vérification.
+
+### Vérification des tarifs Stripe réels le 10 décembre 2026
+
+Le Worker privé a lu les deux tarifs avec la clé Stripe restreinte. Stripe a confirmé des tarifs actifs et récurrents en EUR, à 99 centimes par mois et 999 centimes par an. Le contrôle utilise uniquement des requêtes GET et confirme que Checkout reste désactivé. L’accès temporaire utilisé pour la vérification a ensuite été fermé.
+
+Le point d’entrée webhook a refusé une signature invalide après raccordement des secrets. Une livraison réellement signée par Stripe reste à vérifier dans Workbench. Aucun client, abonnement ou paiement réel n’a été créé pour ce contrôle.

@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { PlusLedger } from './ledger.mjs';
 import { handleRequest } from './http.mjs';
+import { verifyBillingPrices } from './billing.mjs';
 
 export class PlusState extends DurableObject {
   constructor(ctx, env) {
@@ -16,8 +17,17 @@ export class PlusState extends DurableObject {
 }
 
 export default {
-  fetch(request, env) {
+  async fetch(request, env) {
     // Ce Worker n’a pas d’URL publique. L’identité arrive du service de connexion.
+    if (new URL(request.url).pathname === '/internal/billing-prices') {
+      const headers = {'Cache-Control': 'no-store'};
+      if (request.method !== 'GET') return new Response(null, {status: 405, headers});
+      try {
+        return Response.json(await verifyBillingPrices(env), {headers});
+      } catch {
+        return Response.json({error: 'billing_unavailable'}, {status: 503, headers});
+      }
+    }
     return env.PLUS_STATE.getByName('credits-and-gifts').fetch(request);
   },
 };
