@@ -25,166 +25,139 @@ button{background:var(--accent);color:#1a1200;font-weight:700;border:none;paddin
 .tab.active{color:var(--accent);border-color:var(--accent)}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:20px}
 canvas{width:100%!important;max-height:260px}
-.chart-hint{font-size:11px;color:var(--muted);margin-top:8px;text-align:center}
-table{width:100%;border-collapse:collapse;font-size:13px}
+[hidden]{display:none!important}
+summary{cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
 th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--border)}
-th{color:var(--muted);font-weight:600}
-.refresh{font-size:12px;color:var(--muted);margin-bottom:10px;cursor:pointer;text-decoration:underline}
-#dayDetail{display:none}
-#dayDetail .titre{font-weight:700;font-size:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
-#dayDetail .fermer{font-size:12px;color:var(--muted);cursor:pointer;text-decoration:underline;font-weight:400}
-.badge-anon{color:var(--muted);font-style:italic}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>⛽ CarburantRadar — Admin</h1>
 
-  <div class="login-box" id="loginBox">
-    <input type="password" id="adminKey" placeholder="Clé admin">
-    <button onclick="seConnecter()">Se connecter</button>
-    <div class="err" id="loginErr"></div>
-  </div>
+  <form class="login-box" id="loginBox">
+    <label for="adminKey">Clé admin</label>
+    <input type="password" id="adminKey" autocomplete="current-password" required>
+    <button id="submit" type="submit">Se connecter</button>
+    <div class="err" id="loginErr" role="status"></div>
+  </form>
 
   <div id="dashboard">
     <div class="stats-row">
-      <div class="stat-card"><div class="n" id="statToday">-</div><div class="l">Utilisateurs aujourd'hui</div></div>
-      <div class="stat-card"><div class="n" id="stat7">-</div><div class="l">Sur 7 jours</div></div>
-      <div class="stat-card"><div class="n" id="stat30">-</div><div class="l">Sur 30 jours</div></div>
-      <div class="stat-card"><div class="n" id="statTotal">-</div><div class="l">Depuis le début</div></div>
+      <div class="stat-card"><div class="n" id="statToday">–</div><div class="l">Appareils aujourd’hui</div></div>
+      <div class="stat-card"><div class="n" id="stat7">–</div><div class="l">Activité cumulée sur 7 jours</div></div>
+      <div class="stat-card"><div class="n" id="stat30">–</div><div class="l">Activité cumulée sur 30 jours</div></div>
     </div>
 
     <div class="tabs">
-      <div class="tab active" data-range="7" onclick="changerVue(7)">7 jours</div>
-      <div class="tab" data-range="30" onclick="changerVue(30)">30 jours</div>
+      <button class="tab active" type="button" data-range="7" aria-pressed="true">7 jours</button>
+      <button class="tab" type="button" data-range="30" aria-pressed="false">30 jours</button>
     </div>
 
     <div class="card">
-      <canvas id="chart"></canvas>
-      <div class="chart-hint">Clique sur un point du graphique pour voir le détail de ce jour</div>
-    </div>
-
-    <div class="card" id="dayDetail">
-      <div class="titre"><span id="dayDetailTitre"></span><span class="fermer" onclick="fermerDetailJour()">Fermer ✕</span></div>
-      <table>
-        <thead><tr><th>Email</th><th>Ville</th><th>Pays</th></tr></thead>
-        <tbody id="dayDetailBody"></tbody>
-      </table>
-    </div>
-
-    <div class="card">
-      <div class="refresh" onclick="chargerUtilisateurs()">↻ Rafraîchir la liste</div>
-      <table>
-        <thead><tr><th>Email</th><th>Ville</th><th>Créé le</th></tr></thead>
-        <tbody id="usersBody"><tr><td colspan="3">Chargement...</td></tr></tbody>
-      </table>
+      <canvas id="chart" role="img" aria-label="Appareils actifs par jour" hidden></canvas>
+      <details id="dailyStats" open>
+        <summary>Appareils actifs par jour</summary>
+        <table>
+          <thead><tr><th scope="col">Date (UTC)</th><th scope="col">Appareils</th></tr></thead>
+          <tbody id="dailyRows"></tbody>
+        </table>
+      </details>
     </div>
   </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
 <script>
-var PROXY='https://carburant-proxy.emilienzabukovec09.workers.dev';
-var adminKey='';
-var lastStats=null;
-var chartInstance=null;
+const proxy = 'https://carburant-proxy.emilienzabukovec09.workers.dev';
+const byId = id => document.getElementById(id);
+const dayFormat = new Intl.DateTimeFormat('fr-FR', {day:'2-digit', month:'2-digit', timeZone:'UTC'});
+const numberFormat = new Intl.NumberFormat('fr-FR');
+let stats;
+let chart;
 
-function seConnecter(){
-  adminKey=document.getElementById('adminKey').value.trim();
-  if(!adminKey){return;}
-  chargerStats();
-}
+const isCount = value => Number.isSafeInteger(value) && value >= 0;
+const isSeries = (points, length) => Array.isArray(points) && points.length === length &&
+  points.every(point => point && /^\d{4}-\d{2}-\d{2}$/.test(point.date) &&
+    Number.isFinite(Date.parse(point.date)) && isCount(point.count));
 
-async function appelAdmin(path){
-  var r=await fetch(PROXY+path,{headers:{'X-Admin-Key':adminKey}});
-  if(r.status===401){throw new Error('unauthorized');}
-  return r.json();
-}
+function showRange(days) {
+  for (const button of document.querySelectorAll('[data-range]')) {
+    const active = Number(button.dataset.range) === days;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  }
+  const points = days === 7 ? stats.last7 : stats.last30;
+  const labels = points.map(point => dayFormat.format(new Date(point.date)));
+  const values = points.map(point => point.count);
+  byId('dailyRows').replaceChildren(...points.map((point, index) => {
+    const row = document.createElement('tr');
+    row.insertCell().textContent = labels[index];
+    row.insertCell().textContent = numberFormat.format(point.count);
+    return row;
+  }));
 
-async function chargerStats(){
-  try{
-    var data=await appelAdmin('/admin/stats');
-    lastStats=data;
-    document.getElementById('loginBox').style.display='none';
-    document.getElementById('dashboard').style.display='block';
-    document.getElementById('statToday').textContent=data.today;
-    var sum7=data.last7.reduce(function(a,d){return a+d.count;},0);
-    var sum30=data.last30.reduce(function(a,d){return a+d.count;},0);
-    document.getElementById('stat7').textContent=sum7;
-    document.getElementById('stat30').textContent=sum30;
-    document.getElementById('statTotal').textContent=data.totalUniqueSince;
-    changerVue(7);
-    chargerUtilisateurs();
-  }catch(e){
-    document.getElementById('loginErr').textContent='Clé incorrecte ou serveur indisponible.';
+  if (typeof Chart !== 'function') return;
+  const canvas = byId('chart');
+  try {
+    chart?.destroy();
+    canvas.hidden = false;
+    chart = new Chart(canvas, {
+      type:'line',
+      data:{labels,datasets:[{data:values,borderColor:'#f5a623',tension:0.3}]},
+      options:{scales:{y:{beginAtZero:true,ticks:{precision:0}}},plugins:{legend:{display:false}}}
+    });
+    byId('dailyStats').open = false;
+  } catch {
+    canvas.hidden = true;
+    byId('dailyStats').open = true;
   }
 }
 
-function changerVue(n){
-  document.querySelectorAll('.tab').forEach(function(t){t.classList.toggle('active',t.dataset.range==String(n));});
-  fermerDetailJour();
-  if(!lastStats)return;
-  var points = n===7 ? lastStats.last7 : lastStats.last30;
-  var labels = points.map(function(p){return p.date.slice(5);});
-  var valeurs = points.map(function(p){return p.count;});
-  var dates = points.map(function(p){return p.date;});
-  var ctx=document.getElementById('chart').getContext('2d');
-  if(chartInstance)chartInstance.destroy();
-  chartInstance=new Chart(ctx,{
-    type:'line',
-    data:{labels:labels,datasets:[{label:'Utilisateurs actifs',data:valeurs,borderColor:'#f5a623',backgroundColor:'rgba(245,166,35,0.15)',fill:true,tension:0.3,pointRadius:3,pointHoverRadius:6}]},
-    options:{
-      responsive:true,
-      interaction:{mode:'index',intersect:false},
-      scales:{x:{ticks:{color:'#6b6b8a'},grid:{color:'#252535'}},y:{beginAtZero:true,ticks:{color:'#6b6b8a'},grid:{color:'#252535'}}},
-      plugins:{legend:{display:false}},
-      onClick:function(evt, elements){
-        if(!elements.length)return;
-        var idx=elements[0].index;
-        chargerDetailJour(dates[idx], labels[idx]);
-      }
-    }
-  });
+for (const button of document.querySelectorAll('[data-range]')) {
+  button.addEventListener('click', () => showRange(Number(button.dataset.range)));
 }
 
-async function chargerDetailJour(jourIso, labelAffiche){
-  var carte=document.getElementById('dayDetail');
-  var corps=document.getElementById('dayDetailBody');
-  document.getElementById('dayDetailTitre').textContent='Connexions du ' + labelAffiche;
-  carte.style.display='block';
-  corps.innerHTML='<tr><td colspan="3">Chargement...</td></tr>';
-  try{
-    var data=await appelAdmin('/admin/day-users?jour=' + encodeURIComponent(jourIso));
-    if(!data.utilisateurs.length){
-      corps.innerHTML='<tr><td colspan="3">Aucune connexion ce jour-là.</td></tr>';
+byId('loginBox').addEventListener('submit', async event => {
+  event.preventDefault();
+  const field = byId('adminKey');
+  const key = field.value.trim();
+  if (!key) return;
+  const error = byId('loginErr');
+  error.textContent = '';
+  byId('submit').disabled = true;
+  try {
+    const response = await fetch(proxy + '/admin/stats', {
+      headers:{'X-Admin-Key':key}, cache:'no-store', signal:AbortSignal.timeout(10000)
+    });
+    if (response.status === 401 || response.status === 403) {
+      error.textContent = 'Accès refusé. Vérifie la clé admin.';
       return;
     }
-    corps.innerHTML=data.utilisateurs.map(function(u){
-      var email=u.email ? u.email : '<span class="badge-anon">anonyme</span>';
-      return '<tr><td>'+email+'</td><td>'+(u.ville||'-')+'</td><td>'+(u.pays||'-')+'</td></tr>';
-    }).join('');
-  }catch(e){
-    corps.innerHTML='<tr><td colspan="3">Erreur de chargement.</td></tr>';
+    if (response.status === 429) {
+      error.textContent = 'Trop de tentatives. Réessaie dans quelques minutes.';
+      return;
+    }
+    if (!response.ok) throw new Error('Statistiques indisponibles');
+    const data = await response.json();
+    if (!isCount(data.today) || !isSeries(data.last7, 7) || !isSeries(data.last30, 30)) {
+      throw new Error('Statistiques incomplètes');
+    }
+    stats = data;
+    byId('statToday').textContent = numberFormat.format(data.today);
+    byId('stat7').textContent = numberFormat.format(data.last7.reduce((sum, day) => sum + day.count, 0));
+    byId('stat30').textContent = numberFormat.format(data.last30.reduce((sum, day) => sum + day.count, 0));
+    byId('dashboard').style.display = 'block';
+    showRange(7);
+    byId('loginBox').hidden = true;
+  } catch {
+    byId('dashboard').style.display = 'none';
+    error.textContent = 'Les statistiques sont indisponibles. Réessaie dans un instant.';
+  } finally {
+    field.value = '';
+    byId('submit').disabled = false;
   }
-}
-
-function fermerDetailJour(){
-  document.getElementById('dayDetail').style.display='none';
-}
-
-async function chargerUtilisateurs(){
-  try{
-    var data=await appelAdmin('/admin/users');
-    var body=document.getElementById('usersBody');
-    if(!data.utilisateurs.length){body.innerHTML='<tr><td colspan="3">Aucun compte pour l\'instant.</td></tr>';return;}
-    body.innerHTML=data.utilisateurs.map(function(u){
-      var date=u.cree?new Date(u.cree).toLocaleDateString('fr-FR'):'-';
-      return '<tr><td>'+u.email+'</td><td>'+(u.derniereVille||'-')+'</td><td>'+date+'</td></tr>';
-    }).join('');
-  }catch(e){
-    document.getElementById('usersBody').innerHTML='<tr><td colspan="3">Erreur de chargement.</td></tr>';
-  }
-}
+});
 </script>
 </body>
 </html>
