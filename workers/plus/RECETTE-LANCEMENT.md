@@ -164,3 +164,5 @@ Le 10 décembre 2026, le Worker privé a utilisé le secret de production pour l
 Un Worker de recette isolé vérifie la liaison `VERIFICATION_MAIL` avec une lecture de l’expéditeur Brevo. Les envois d’e-mails restent désactivés. L’essai utilise des clés VAPID neuves et un profil fictif. Il importe l’alerte en pause, la réactive avec l’abonnement Web Push de la page de recette, puis exécute deux fois le calcul avec les mêmes stations fictives. La réservation quotidienne doit autoriser un seul envoi. Le test efface l’abonnement de son stockage après le calcul.
 
 Vérifier la réception sur le téléphone. Aucune ressource KV ou D1 de production et aucun déclencheur du proxy historique ne sont reliés à cette recette.
+
+Résultat sur téléphone du 10 décembre 2026. L’alerte fictive a été importée en pause puis réactivée. Deux exécutions du traitement ont donné une seule réservation et un seul envoi, accepté par le service push avec HTTP 201. Le destinataire a confirmé la réception. L’abonnement a été retiré du stockage d’essai et l’adresse du Worker de recette a été fermée. Les abonnements du site public restent gérés par le proxy historique.
