@@ -395,3 +395,21 @@ test('prix FR ES IT à partir du code intégré, limites et refus d’origine, s
   for (const path of ['/?lat=48.85&lon=2.35&dist=99999', '/es?lat=99&lon=2', '/it?lat=41&lon=12&limit=999', '/es?lat=&lon=2']) assert.equal((await h.call(path)).status, 400);
   assert.equal(calls, before);
 });
+
+test('la publication des nouveaux comptes exige les liaisons et un inventaire terminé', async () => {
+  let inventoried = false;
+  const env = {
+    PROXY_RELEASE_READY: '1', SECURE_ACCOUNTS: {}, LEGACY_USERS: {}, LEGACY_SUBS: {},
+    DB_STATS: {}, DB_ITALIE: {}, PLUS: {}, VERIFICATION_MAIL: {},
+    MIGRATION_REGISTRY: {getByName: () => ({inventoryReady: async () => inventoried})},
+  };
+  const readiness = overrides => migrationProxyFetch(new Request(fixtureOrigin + '/release-ready'), {...env, ...overrides});
+  assert.equal((await readiness()).status, 503);
+  inventoried = true;
+  assert.equal((await readiness({VERIFICATION_MAIL: undefined})).status, 503);
+  assert.equal((await readiness({REHEARSAL_FIXTURE_ONLY: '1'})).status, 503);
+  assert.equal((await readiness({PROXY_RELEASE_READY: '0'})).status, 503);
+  const ready = await readiness();
+  assert.equal(ready.status, 200);
+  assert.deepEqual(await ready.json(), {ready: true});
+});

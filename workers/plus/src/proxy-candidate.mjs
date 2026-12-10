@@ -21,6 +21,7 @@ export class MigrationRegistry extends DurableObject {
   requestReview(email, kind, parent) { return this.registry.requestReview(email, kind, parent); }
   resolveReview(email, id, decision) { return this.registry.resolveReview(email, id, decision); }
   inventoryStep() { return this.registry.inventoryStep(); }
+  inventoryReady() { return this.registry.inventoryReady(); }
   signupAllowed(email) { return this.registry.signupAllowed(email); }
   claim(email, token) {
     return this.registry.claim(email, token, (email, record, fingerprint) =>

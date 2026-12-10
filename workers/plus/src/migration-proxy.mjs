@@ -81,6 +81,14 @@ export async function migrationProxyFetch(request, env, ctx) {
     ...headers, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Key',
   }});
   try {
+    if (pathname === '/release-ready') {
+      if (request.method !== 'GET') return reply({error: 'method_not_allowed'}, 405);
+      const configured = env.PROXY_RELEASE_READY === '1' && env.REHEARSAL_FIXTURE_ONLY !== '1' &&
+        env.SECURE_ACCOUNTS && env.MIGRATION_REGISTRY && env.LEGACY_USERS && env.LEGACY_SUBS &&
+        env.DB_STATS && env.DB_ITALIE && env.PLUS && env.VERIFICATION_MAIL;
+      const ready = Boolean(configured && await registry(env).inventoryReady());
+      return reply({ready}, ready ? 200 : 503);
+    }
     if (publicPricePaths.has(pathname)) {
       if (request.method !== 'GET') return reply({error: 'method_not_allowed'}, 405);
       const input = validPriceInput(url);

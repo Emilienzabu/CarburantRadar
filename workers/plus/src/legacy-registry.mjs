@@ -109,8 +109,12 @@ export class LegacyRegistry {
       return page.list_complete;
     });
   }
+  inventoryReady() {
+    return this.row("SELECT value FROM migration_state WHERE name = 'inventory'")?.value === 'complete';
+  }
+
   async signupAllowed(email) {
-    if (!emailValid(email) || this.row("SELECT value FROM migration_state WHERE name = 'inventory'")?.value !== 'complete') return false;
+    if (!emailValid(email) || !this.inventoryReady()) return false;
     const key = await this.pseudonym('email', email);
     return !this.row('SELECT 1 FROM reserved_email WHERE email_key = ?', key) ||
       !!this.row('SELECT 1 FROM retired_email WHERE email_key = ?', key);
