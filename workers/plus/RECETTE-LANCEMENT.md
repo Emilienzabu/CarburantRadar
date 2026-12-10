@@ -169,6 +169,8 @@ Résultat sur téléphone du 10 décembre 2026. L’alerte fictive a été impor
 
 ### Inventaire avant ouverture des comptes
 
+Préparer le Worker de maintenance avec la commande de bascule et l’option `--freeze`, à partir de la configuration du proxy historique. Les lectures continuent, les requêtes d’écriture répondent HTTP 503 et le traitement planifié est suspendu pendant cette étape. Conserver la version historique à 100 % comme point de retour et éviter la fenêtre du déclencheur des alertes.
+
 Après le gel des anciennes écritures et la sauvegarde finale, appeler `step()` depuis un Worker opérateur privé via une liaison de service vers le point d’entrée nommé `MigrationInventory` du candidat. Répéter jusqu’à obtenir `complete: true`. Chaque appel traite jusqu’à 20 profils et renvoie uniquement l’état d’avancement. En cas d’erreur, conserver la fermeture des inscriptions et vérifier le registre avant toute reprise.
 
 Vérifier ensuite que `GET /release-ready` répond HTTP 200 avec `ready: true` avant de publier les pages de compte. Garder Checkout désactivé pendant ce lancement.
