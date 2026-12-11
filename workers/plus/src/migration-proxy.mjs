@@ -3,7 +3,7 @@ import {forwardPlus, accountIdentity} from './proxy.mjs';
 import {nearby} from './advanced.mjs';
 import {handleEspagne, handleItalie} from './legacy-prices.mjs';
 import {countryValid} from './country-profile.mjs';
-import {adminActivityDevices, adminActivityPeople, adminOverview} from './admin-activity.mjs';
+import {adminActivityDevices, adminActivityPeople, adminActivityRanking, adminOverview} from './admin-activity.mjs';
 
 const encoder = new TextEncoder();
 const oldAccountRoutes = new Set(['/register', '/verify-email']);
@@ -202,11 +202,18 @@ export async function migrationProxyFetch(request, env, ctx) {
         if (body.visit !== true && body.identify !== true) return reply({ok: true});
         const owner = await identity(request, env);
         if (body.visit !== true && !owner) return reply({ok: true});
-        await env.DB_STATS.prepare(`INSERT INTO admin_activity(jour, pays, uid, connections, email)
+        const activity = env.DB_STATS.prepare(`INSERT INTO admin_activity(jour, pays, uid, connections, email)
           VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(jour, pays, uid) DO UPDATE SET
           connections = admin_activity.connections + excluded.connections,
           email = COALESCE(excluded.email, admin_activity.email)`)
-          .bind(day, country, uid, Number(body.visit === true), owner?.email ?? null).run();
+          .bind(day, country, uid, Number(body.visit === true), owner?.email ?? null);
+        if (owner && env.ADMIN_ACTIVITY_HISTORY === '1') {
+          await env.DB_STATS.batch([activity, env.DB_STATS.prepare(
+            'INSERT OR IGNORE INTO admin_account_days(email, jour, pays) VALUES (?1, ?2, ?3)'
+          ).bind(owner.email, day, country)]);
+        } else {
+          await activity.run();
+        }
         return reply({ok: true});
       }
       // Daily pseudonymous unique devices. Ignore client-provided email and
@@ -221,10 +228,18 @@ export async function migrationProxyFetch(request, env, ctx) {
         if (!await registry(env).limit('admin-invalid-key', ip, 12)) return reply({error: 'rate_limited'}, 429);
         return reply({error: 'admin_required'}, 403);
       }
-      if (['/admin/overview', '/admin/activity-users'].includes(pathname)) {
+      if (['/admin/overview', '/admin/activity-users', '/admin/activity-ranking'].includes(pathname)) {
         const scope = url.searchParams.get('scope') ?? 'france';
         if (scope !== 'total' && !countryNames.has(scope)) return reply({error: 'invalid_request'}, 400);
         if (env.ADMIN_ACTIVITY !== '1') return reply({error: 'service_unavailable'}, 503);
+        if (pathname === '/admin/activity-ranking') {
+          if (env.ADMIN_ACTIVITY_HISTORY !== '1') return reply({error: 'service_unavailable'}, 503);
+          const now = new Date();
+          const currentYear = now.getUTCFullYear();
+          const year = Number(url.searchParams.get('year') ?? currentYear);
+          if (year !== currentYear && year !== currentYear - 1) return reply({error: 'invalid_request'}, 400);
+          return reply(await adminActivityRanking(env.DB_STATS, scope, year, now));
+        }
         const deviceRows = url.searchParams.get('rows') === 'devices';
         if (pathname === '/admin/activity-users') {
           const offset = Number(url.searchParams.get('offset'));

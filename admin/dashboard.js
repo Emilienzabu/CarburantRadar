@@ -6,6 +6,7 @@ const fmt = value => value == null ? '–' : number.format(value);
 const day = value => date.format(new Date(value));
 let key, overview, overviewRequest, giftOffset;
 let chartPoints = [], selectedDay, dayRequest;
+let rankingRequest;
 const directory = new Map();
 const accountPages = {current:'', legacy:''};
 let range = '30';
@@ -93,6 +94,11 @@ function renderChart() {
 }
 
 function renderOverview() {
+  const years = byId('rankingYear');
+  const currentYear = Number(overview.today.slice(0, 4));
+  if (!years.options.length || Number(years.options[0].value) !== currentYear) {
+    years.replaceChildren(new Option(currentYear, currentYear), new Option(currentYear - 1, currentYear - 1));
+  }
   for (const button of document.querySelectorAll('[data-metric]')) {
     const metric = overview[button.dataset.metric];
     const connections = button.getAttribute('aria-pressed') === 'true';
@@ -109,6 +115,25 @@ function renderOverview() {
   trend.title = 'Par rapport aux mêmes jours du mois précédent';
   renderDay();
   renderChart();
+}
+
+async function loadRanking() {
+  rankingRequest?.abort();
+  const request = new AbortController();
+  rankingRequest = request;
+  const status = byId('rankingStatus');
+  const rows = byId('rankingRows');
+  rows.replaceChildren();
+  status.textContent = 'Chargement…';
+  const query = new URLSearchParams({scope:byId('scope').value, year:byId('rankingYear').value});
+  try {
+    const data = await api('/admin/activity-ranking?' + query, undefined, request.signal);
+    if (request.signal.aborted) return;
+    rows.replaceChildren(...data.accounts.map(account => row([fmt(account.rank), account.email, fmt(account.days)])));
+    status.textContent = data.accounts.length ? 'Classement établi sur les jours enregistrés depuis l’activation du suivi.' : 'Aucune activité de compte enregistrée sur cette période.';
+  } catch (error) {
+    if (!request.signal.aborted) status.textContent = error.message;
+  }
 }
 
 function renderDay() {
@@ -296,7 +321,12 @@ for (const button of document.querySelectorAll('[data-metric]')) button.addEvent
   button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
   renderOverview();
 });
-byId('scope').addEventListener('change', refreshOverview);
+byId('scope').addEventListener('change', () => {
+  refreshOverview();
+  if (byId('activityRanking').open) loadRanking();
+});
+byId('activityRanking').addEventListener('toggle', event => { if (event.currentTarget.open) loadRanking(); });
+byId('rankingYear').addEventListener('change', loadRanking);
 byId('accountDirectory').addEventListener('toggle', event => {
   if (event.currentTarget.open && !directory.size && !byId('nextAccounts').disabled) loadAccounts();
 });

@@ -20,6 +20,7 @@ await mkdir(output, {recursive: true});
 await copyFile(legacyPath, resolve(output, 'legacy.mjs'));
 const candidate = fileURLToPath(new URL('./src/proxy-candidate.mjs', import.meta.url));
 const alerts = fileURLToPath(new URL('./src/alert-cutover.mjs', import.meta.url));
+const activity = fileURLToPath(new URL('./src/admin-activity.mjs', import.meta.url));
 const freeze = `import legacy from './legacy.mjs';
 const readMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
 export default {
@@ -37,6 +38,7 @@ export default {
 const entry = mode === '--freeze' ? freeze : `import legacy from './legacy.mjs';
 import candidate from ${JSON.stringify(candidate)};
 import {runCutoverAlerts} from ${JSON.stringify(alerts)};
+import {activityRetentionStart} from ${JSON.stringify(activity)};
 export {MigrationInventory, MigrationRegistry, MigrationReviews, MigrationSecureAccounts} from ${JSON.stringify(candidate)};
 if (typeof legacy.scheduled !== 'function') throw new Error('Legacy cron unavailable');
 export default {
@@ -44,8 +46,11 @@ export default {
   scheduled(event, env, ctx) {
     ctx.waitUntil(runCutoverAlerts(event, env, ctx, legacy.scheduled.bind(legacy)));
     if (env.ADMIN_ACTIVITY === '1') {
+      const history = env.ADMIN_ACTIVITY_HISTORY === '1';
+      const oldest = activityRetentionStart(event.scheduledTime, history);
       ctx.waitUntil(env.DB_STATS.prepare('UPDATE admin_activity SET email = NULL WHERE jour < ?1 AND email IS NOT NULL')
-        .bind(new Date(event.scheduledTime).toISOString().slice(0, 10)).run());
+        .bind(oldest).run());
+      if (history) ctx.waitUntil(env.DB_STATS.prepare('DELETE FROM admin_account_days WHERE jour < ?1').bind(oldest).run());
     }
   },
 };
