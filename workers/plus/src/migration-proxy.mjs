@@ -114,8 +114,14 @@ export async function migrationProxyFetch(request, env, ctx) {
       }
       if (request.method !== 'POST') return reply({error: 'method_not_allowed'}, 405);
       if (['/plus/issue', '/plus/gifts', '/plus/gifts/uses'].includes(pathname)) {
-        if (!network || !await registry(env).limit('admin-issue-network', ip, 12)) return reply({error: 'rate_limited'}, 429);
-        if (!await isAdmin()) return reply({error: 'admin_required'}, 403);
+        if (!network) return reply({error: 'rate_limited'}, 429);
+        if (!await isAdmin()) {
+          if (!await registry(env).limit('admin-invalid-key', ip, 12)) return reply({error: 'rate_limited'}, 429);
+          return reply({error: 'admin_required'}, 403);
+        }
+        if (pathname === '/plus/issue' && !await registry(env).limit('admin-issue-network', ip, 12)) {
+          return reply({error: 'rate_limited'}, 429);
+        }
         const body = await boundedJson(request, 2000);
         if (!body) return reply({error: 'invalid_request'}, 400);
         const safe = new Request(request.url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
@@ -208,16 +214,25 @@ export async function migrationProxyFetch(request, env, ctx) {
     }
     if (pathname.startsWith('/admin/')) {
       if (request.method !== (pathname === '/admin/users' ? 'POST' : 'GET')) return reply({error: 'method_not_allowed'}, 405);
-      if (!network || !await registry(env).limit('admin-network', ip, 12)) return reply({error: 'rate_limited'}, 429);
-      if (!await isAdmin()) return reply({error: 'admin_required'}, 403);
+      if (!network) return reply({error: 'rate_limited'}, 429);
+      if (!await isAdmin()) {
+        if (!await registry(env).limit('admin-invalid-key', ip, 12)) return reply({error: 'rate_limited'}, 429);
+        return reply({error: 'admin_required'}, 403);
+      }
       if (['/admin/overview', '/admin/activity-users'].includes(pathname)) {
         const scope = url.searchParams.get('scope') ?? 'france';
         if (scope !== 'total' && !countryNames.has(scope)) return reply({error: 'invalid_request'}, 400);
         if (env.ADMIN_ACTIVITY !== '1') return reply({error: 'service_unavailable'}, 503);
         if (pathname === '/admin/activity-users') {
           const offset = Number(url.searchParams.get('offset'));
-          if (!Number.isSafeInteger(offset) || offset < 0 || offset > 10000) return reply({error: 'invalid_request'}, 400);
-          return reply(await adminActivityPeople(env.DB_STATS, scope, new Date().toISOString().slice(0,10), offset));
+          const today = new Date();
+          const day = url.searchParams.get('day') ?? today.toISOString().slice(0, 10);
+          const selected = Date.parse(day + 'T00:00:00Z');
+          if (!Number.isSafeInteger(offset) || offset < 0 || offset > 10000 ||
+              !/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(selected) ||
+              new Date(selected).toISOString().slice(0, 10) !== day || selected > today.getTime() ||
+              selected < today.getTime() - 366 * 86400000) return reply({error: 'invalid_request'}, 400);
+          return reply(await adminActivityPeople(env.DB_STATS, scope, day, offset));
         }
         return reply(await adminOverview(env.DB_STATS, scope));
       }

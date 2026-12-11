@@ -4,7 +4,10 @@ const number = new Intl.NumberFormat('fr-FR');
 const date = new Intl.DateTimeFormat('fr-FR', {dateStyle:'medium', timeZone:'UTC'});
 const fmt = value => value == null ? '–' : number.format(value);
 const day = value => date.format(new Date(value));
-let key, overview, overviewRequest, giftOffset, accountCursor;
+let key, overview, overviewRequest, giftOffset;
+let chartPoints = [], selectedDay, dayRequest;
+const directory = new Map();
+const accountPages = {current:'', legacy:''};
 let range = '30';
 
 async function api(path, body, signal) {
@@ -52,6 +55,9 @@ function renderChart() {
   } else {
     points = overview.days.slice(-Number(range));
   }
+  chartPoints = points.map((point,index) => ({
+    ...point, x:32 + (width-40)*index/Math.max(1,points.length-1)
+  }));
   if (!points.length) return;
   const max = Math.max(1, ...points.map(point => point.devices));
   const baseline = height - 12, top = 14, left = 32, right = width - 8;
@@ -64,14 +70,24 @@ function renderChart() {
     ctx.strokeStyle = '#333e51';
     ctx.beginPath(); ctx.moveTo(left,y); ctx.lineTo(right,y); ctx.stroke();
   }
+  const accent = getComputedStyle(canvas).getPropertyValue('--accent').trim();
+  const coordinates = chartPoints.map(point => ({...point,
+    y:baseline - (baseline-top)*point.devices/max}));
   ctx.beginPath();
-  points.forEach((point,index) => {
-    const x = left + (right-left)*index/Math.max(1,points.length-1);
-    const y = baseline - (baseline-top)*point.devices/max;
-    if (index === 0) ctx.moveTo(x,y);
-    else ctx.lineTo(x,y);
-  });
-  ctx.strokeStyle = '#ffce75'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.moveTo(coordinates[0].x, coordinates[0].y);
+  for (let i=1;i<coordinates.length;i++) {
+    const a=coordinates[i-1], b=coordinates[i], middle=(a.x+b.x)/2;
+    ctx.bezierCurveTo(middle,a.y,middle,b.y,b.x,b.y);
+  }
+  ctx.strokeStyle = accent; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.fillStyle = accent;
+  for (const point of coordinates) {
+    const active = point.date === selectedDay?.date;
+    if (range !== '7' && !active) continue;
+    ctx.beginPath();
+    ctx.arc(point.x,point.y,active?5:3,0,Math.PI*2);
+    ctx.fill();
+  }
   byId('chartStart').textContent = day(points[0].date);
   byId('chartEnd').textContent = day(points.at(-1).date);
 }
@@ -91,17 +107,48 @@ function renderOverview() {
   trend.textContent = change == null ? '' : (change > 0 ? '+' : '') + change + ' %';
   trend.className = change > 0 ? 'positive' : change < 0 ? 'negative' : '';
   trend.title = 'Par rapport aux mêmes jours du mois précédent';
-  byId('todayDate').textContent = day(overview.today);
-  const rows = overview.people.map(person => row([person.email, fmt(person.devices), fmt(person.connections)]));
-  if (overview.daily.anonymous) rows.push(row(['Anonyme', fmt(overview.daily.anonymous), fmt(overview.daily.anonymousConnections)]));
-  if (!rows.length) rows.push(row(['Aucune activité aujourd’hui', '–', '–']));
-  byId('todayRows').replaceChildren(...rows);
-  byId('nextPeople').hidden = overview.peopleNext == null;
+  renderDay();
   renderChart();
+}
+
+function renderDay() {
+  const view = selectedDay || {...overview.daily, people:overview.people, peopleNext:overview.peopleNext};
+  const isToday = view.date === overview.today;
+  byId('activityDayTitle').textContent = isToday ? 'Utilisateurs d’aujourd’hui' : 'Utilisateurs du jour sélectionné';
+  byId('todayDate').textContent = day(view.date);
+  const rows = view.people.map(person => row([person.email, fmt(person.devices), fmt(person.connections)]));
+  if (view.anonymous) rows.push(row(['Anonyme', fmt(view.anonymous), fmt(view.anonymousConnections)]));
+  if (!rows.length) rows.push(row(['Aucune activité ce jour-là', '–', '–']));
+  byId('todayRows').replaceChildren(...rows);
+  byId('nextPeople').hidden = view.peopleNext == null;
+  byId('dayStatus').textContent = !isToday && view.anonymous && !view.people.length
+    ? 'Seuls les visiteurs anonymisés restent disponibles pour cette date.' : '';
+}
+
+async function selectDay(point) {
+  dayRequest?.abort();
+  const request = new AbortController();
+  dayRequest = request;
+  const scope = byId('scope').value;
+  selectedDay = point.date === overview.today ? null : {...point, people:[], peopleNext:null};
+  renderDay();
+  renderChart();
+  if (!selectedDay || point.devices === 0 || point.devices === point.anonymous) return;
+  byId('dayStatus').textContent = 'Chargement…';
+  try {
+    const data = await api('/admin/activity-users?scope=' + scope + '&day=' + point.date, undefined, request.signal);
+    if (request.signal.aborted) return;
+    Object.assign(selectedDay, data);
+    renderDay();
+  } catch (error) {
+    if (!request.signal.aborted) byId('dayStatus').textContent = error.message;
+  }
 }
 
 async function refreshOverview() {
   overviewRequest?.abort();
+  dayRequest?.abort();
+  selectedDay = null;
   const request = new AbortController();
   overviewRequest = request;
   byId('activityError').textContent = '';
@@ -113,21 +160,34 @@ async function refreshOverview() {
   }
 }
 
-async function loadAccounts(cursor = '') {
-  const source = byId('accountSource').value;
-  const scope = byId('scope').value;
-  byId('accountStatus').textContent = 'Chargement…';
-  byId('nextAccounts').hidden = true;
+async function loadAccounts() {
+  const status = byId('accountStatus');
+  const next = byId('nextAccounts');
+  status.textContent = 'Chargement…';
+  next.disabled = true;
   try {
-    const list = await api('/admin/users', {source, cursor, country:scope});
-    if (source !== byId('accountSource').value || scope !== byId('scope').value) return;
-    byId('accountRows').replaceChildren(...list.accounts.map(account =>
+    await Promise.all(Object.entries(accountPages).filter(([,cursor]) => cursor !== null).map(async ([source,cursor]) => {
+      const list = await api('/admin/users', {source, cursor});
+      for (const account of list.accounts) {
+        const earlier = directory.get(account.email);
+        directory.set(account.email, {
+          ...account,
+          created: Math.min(account.created, earlier?.created ?? account.created),
+          historicalCity: account.historicalCity || earlier?.historicalCity,
+        });
+      }
+      accountPages[source] = list.cursor;
+    }));
+    const accounts = [...directory.values()].sort((a,b) => b.created-a.created || a.email.localeCompare(b.email));
+    byId('accountRows').replaceChildren(...accounts.map(account =>
       row([account.email, day(account.created), account.historicalCity || '–'])));
-    accountCursor = list.cursor;
-    byId('nextAccounts').hidden = !accountCursor;
-    byId('accountStatus').textContent = list.accounts.length ? '' : 'Aucun compte sur cette page.';
+    next.hidden = !Object.values(accountPages).some(cursor => cursor !== null);
+    status.textContent = accounts.length ? '' : 'Aucun compte.';
   } catch (error) {
-    byId('accountStatus').textContent = error.message;
+    status.textContent = error.message;
+    next.hidden = false;
+  } finally {
+    next.disabled = false;
   }
 }
 
@@ -237,26 +297,41 @@ for (const button of document.querySelectorAll('[data-metric]')) button.addEvent
   button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
   renderOverview();
 });
-byId('scope').addEventListener('change', () => {
-  refreshOverview();
-  if (byId('accountDirectory').open) loadAccounts();
+byId('scope').addEventListener('change', refreshOverview);
+byId('accountDirectory').addEventListener('toggle', event => {
+  if (event.currentTarget.open && !directory.size && !byId('nextAccounts').disabled) loadAccounts();
 });
-byId('accountDirectory').addEventListener('toggle', event => { if (event.currentTarget.open) loadAccounts(); });
-byId('accountSource').addEventListener('change', () => loadAccounts());
-byId('nextAccounts').addEventListener('click', () => loadAccounts(accountCursor));
+byId('nextAccounts').addEventListener('click', loadAccounts);
+const chart = byId('trendChart');
+chart.addEventListener('click', event => {
+  if (!chartPoints.length || overviewRequest?.signal.aborted) return;
+  const x = event.clientX - chart.getBoundingClientRect().left;
+  const nearest = chartPoints.reduce((best, point) => Math.abs(point.x-x) < Math.abs(best.x-x) ? point : best);
+  selectDay(nearest);
+});
+chart.addEventListener('keydown', event => {
+  if (!['ArrowLeft','ArrowRight'].includes(event.key) || !chartPoints.length) return;
+  event.preventDefault();
+  const index = chartPoints.findIndex(point => point.date === (selectedDay?.date || overview.today));
+  const next = Math.max(0, Math.min(chartPoints.length-1, (index < 0 ? chartPoints.length-1 : index) +
+    (event.key === 'ArrowLeft' ? -1 : 1)));
+  selectDay(chartPoints[next]);
+});
 byId('nextPeople').addEventListener('click', async event => {
   const button = event.currentTarget;
-  const current = overview;
+  const current = selectedDay || overview;
+  const date = selectedDay?.date || overview.today;
   const scope = byId('scope').value;
   button.disabled = true;
   try {
-    const data = await api('/admin/activity-users?scope=' + scope + '&offset=' + current.peopleNext);
-    if (overview !== current || scope !== byId('scope').value) return;
+    const query = new URLSearchParams({scope, day:date, offset:current.peopleNext});
+    const data = await api('/admin/activity-users?' + query);
+    if ((selectedDay || overview) !== current || scope !== byId('scope').value) return;
     current.people.push(...data.people);
     current.peopleNext = data.peopleNext;
-    renderOverview();
+    renderDay();
   } catch (error) {
-    byId('activityError').textContent = error.message;
+    byId('dayStatus').textContent = error.message;
   } finally {
     button.disabled = false;
   }

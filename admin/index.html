@@ -56,11 +56,13 @@
             <button type="button" data-range="1y" aria-pressed="false">1 an</button>
           </div>
         </header>
-        <canvas id="trendChart" role="img" aria-label="Graphique du nombre d’appareils actifs par jour"></canvas>
+        <canvas id="trendChart" tabindex="0" role="img" aria-describedby="chartHelp" aria-label="Graphique du nombre d’appareils actifs par jour"></canvas>
+        <span id="chartHelp" class="visually-hidden">Clique sur le graphique ou utilise les flèches pour sélectionner un jour.</span>
         <div class="chart-dates"><span id="chartStart"></span><span id="chartEnd"></span></div>
       </article>
       <article class="card">
-        <header class="section-head"><h3>Utilisateurs d’aujourd’hui</h3><span id="todayDate"></span></header>
+        <header class="section-head"><h3 id="activityDayTitle">Utilisateurs d’aujourd’hui</h3><span id="todayDate" aria-live="polite"></span></header>
+        <p id="dayStatus" role="status"></p>
         <div class="table-wrap">
           <table><thead><tr><th scope="col">Utilisateur</th><th scope="col">Appareils</th><th scope="col">Connexions</th></tr></thead>
           <tbody id="todayRows"></tbody></table>
@@ -69,10 +71,8 @@
       </article>
       <details class="card" id="accountDirectory">
         <summary>Annuaire des comptes</summary>
-        <label for="accountSource">Afficher</label>
-        <select id="accountSource"><option value="current">Confirmés</option><option value="legacy">Historiques</option></select>
         <div class="table-wrap">
-          <table><thead><tr><th scope="col">E-mail</th><th scope="col">Création</th><th scope="col">Ville historique non vérifiée</th></tr></thead><tbody id="accountRows"></tbody></table>
+          <table><thead><tr><th scope="col">Compte</th><th scope="col">Créé le</th><th scope="col" title="Dernière ville historique disponible, non vérifiée">Dernière position</th></tr></thead><tbody id="accountRows"></tbody></table>
         </div>
         <p id="accountStatus" role="status"></p><button id="nextAccounts" type="button" hidden>Page suivante</button>
       </details>
