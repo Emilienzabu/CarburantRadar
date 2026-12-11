@@ -116,8 +116,8 @@ function renderDay() {
   const isToday = view.date === overview.today;
   byId('activityDayTitle').textContent = isToday ? 'Utilisateurs d’aujourd’hui' : 'Utilisateurs du jour sélectionné';
   byId('todayDate').textContent = day(view.date);
-  const rows = view.people.map((person,index) => row([person.email || 'Anonyme', fmt(index + 1), fmt(person.connections)]));
-  if (!rows.length) rows.push(row(['Aucune activité ce jour-là', '–', '–']));
+  const rows = view.people.map(person => row([person.email || 'Anonyme', fmt(person.connections)]));
+  if (!rows.length) rows.push(row(['Aucune activité ce jour-là', '–']));
   byId('todayRows').replaceChildren(...rows);
   byId('nextPeople').hidden = view.peopleNext == null;
   byId('dayStatus').textContent = !isToday && view.people.length && view.people.every(person => !person.email)
