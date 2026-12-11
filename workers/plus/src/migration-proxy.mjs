@@ -3,7 +3,7 @@ import {forwardPlus, accountIdentity} from './proxy.mjs';
 import {nearby} from './advanced.mjs';
 import {handleEspagne, handleItalie} from './legacy-prices.mjs';
 import {countryValid} from './country-profile.mjs';
-import {adminActivityPeople, adminOverview} from './admin-activity.mjs';
+import {adminActivityDevices, adminActivityPeople, adminOverview} from './admin-activity.mjs';
 
 const encoder = new TextEncoder();
 const oldAccountRoutes = new Set(['/register', '/verify-email']);
@@ -199,12 +199,14 @@ export async function migrationProxyFetch(request, env, ctx) {
       const day = new Date().toISOString().slice(0, 10);
       const uid = await registry(env).dailyUid(body.uid, day);
       if (env.ADMIN_ACTIVITY === '1' && country) {
-        if (body.visit !== true) return reply({ok: true});
+        if (body.visit !== true && body.identify !== true) return reply({ok: true});
         const owner = await identity(request, env);
+        if (body.visit !== true && !owner) return reply({ok: true});
         await env.DB_STATS.prepare(`INSERT INTO admin_activity(jour, pays, uid, connections, email)
-          VALUES (?1, ?2, ?3, 1, ?4) ON CONFLICT(jour, pays, uid) DO UPDATE SET
-          connections = connections + 1, email = COALESCE(excluded.email, admin_activity.email)`)
-          .bind(day, country, uid, owner?.email ?? null).run();
+          VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(jour, pays, uid) DO UPDATE SET
+          connections = admin_activity.connections + excluded.connections,
+          email = COALESCE(excluded.email, admin_activity.email)`)
+          .bind(day, country, uid, Number(body.visit === true), owner?.email ?? null).run();
         return reply({ok: true});
       }
       // Daily pseudonymous unique devices. Ignore client-provided email and
@@ -223,6 +225,7 @@ export async function migrationProxyFetch(request, env, ctx) {
         const scope = url.searchParams.get('scope') ?? 'france';
         if (scope !== 'total' && !countryNames.has(scope)) return reply({error: 'invalid_request'}, 400);
         if (env.ADMIN_ACTIVITY !== '1') return reply({error: 'service_unavailable'}, 503);
+        const deviceRows = url.searchParams.get('rows') === 'devices';
         if (pathname === '/admin/activity-users') {
           const offset = Number(url.searchParams.get('offset'));
           const today = new Date();
@@ -232,9 +235,9 @@ export async function migrationProxyFetch(request, env, ctx) {
               !/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(selected) ||
               new Date(selected).toISOString().slice(0, 10) !== day || selected > today.getTime() ||
               selected < today.getTime() - 366 * 86400000) return reply({error: 'invalid_request'}, 400);
-          return reply(await adminActivityPeople(env.DB_STATS, scope, day, offset));
+          return reply(await (deviceRows ? adminActivityDevices : adminActivityPeople)(env.DB_STATS, scope, day, offset));
         }
-        return reply(await adminOverview(env.DB_STATS, scope));
+        return reply(await adminOverview(env.DB_STATS, scope, new Date(), deviceRows));
       }
       if (pathname === '/admin/day-users') return reply({error: 'personal_export_disabled'}, 410);
       if (pathname === '/admin/users') {

@@ -1389,7 +1389,7 @@ function creerCompte(email,mdp){
   .then(function(res){
     btn.disabled=false;btn.textContent='Créer un compte';
     if(!res.body.ok){afficherErreurCompte(res.body.error||'Error al crear la cuenta.');return;}
-    localStorage.setItem(CR_TOKEN_KEY,res.body.token);localStorage.setItem(CR_EMAIL_KEY,email);
+    localStorage.setItem(CR_TOKEN_KEY,res.body.token);localStorage.setItem(CR_EMAIL_KEY,email);window.dispatchEvent(new Event('cr-activity-sign-in'));
     document.getElementById('compteEmail').value='';document.getElementById('compteMdp').value='';document.getElementById('compteMdpConfirm').value='';
     updateCompteUI();fermerOnboarding();
   }).catch(function(){btn.disabled=false;btn.textContent='Crear cuenta';afficherErreurCompte('Error de red, inténtalo de nuevo.');});
@@ -1401,7 +1401,7 @@ function seConnecter(email,mdp){
   .then(function(res){
     btn.disabled=false;btn.textContent='Se connecter';
     if(!res.body.ok){afficherErreurCompte(res.body.error||'No se pudo iniciar sesión.');return;}
-    localStorage.setItem(CR_TOKEN_KEY,res.body.token);localStorage.setItem(CR_EMAIL_KEY,email);
+    localStorage.setItem(CR_TOKEN_KEY,res.body.token);localStorage.setItem(CR_EMAIL_KEY,email);window.dispatchEvent(new Event('cr-activity-sign-in'));
     appliquerDonneesServeur(res.body.data);
     document.getElementById('compteEmail').value='';document.getElementById('compteMdp').value='';
     updateCompteUI();rafraichirApresSync();fermerOnboarding();
