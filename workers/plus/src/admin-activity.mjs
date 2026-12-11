@@ -1,6 +1,17 @@
 const dayMs = 86400000;
 const cutoverDay = '2026-12-10';
 const dateKey = date => date.toISOString().slice(0, 10);
+export function activityRetentionStart(now, historyEnabled) {
+  const date = new Date(now);
+  if (historyEnabled) {
+    const originalDay = date.getUTCDate();
+    date.setUTCDate(1);
+    date.setUTCFullYear(date.getUTCFullYear() - 1);
+    const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+    date.setUTCDate(Math.min(originalDay, lastDay) + 1);
+  }
+  return dateKey(date);
+}
 const union = `
   SELECT uid, jour, pays, connections, email FROM admin_activity
   UNION ALL
@@ -22,6 +33,20 @@ export async function adminActivityDevices(db, scope, today, offset = 0) {
     WHERE jour = ?1 AND (?2 = 'total' OR pays = ?2) AND pays IN ('france','espagne','italie')
     ORDER BY email IS NULL, email, pays, uid LIMIT 31 OFFSET ?3`).bind(today, scope, offset).all();
   return {people: results.slice(0, 30), peopleNext: results.length > 30 ? offset + 30 : null};
+}
+
+export async function adminActivityRanking(db, scope, year, now = new Date()) {
+  const oldest = activityRetentionStart(now, true);
+  const today = dateKey(now);
+  const start = year + '-01-01' > oldest ? year + '-01-01' : oldest;
+  const end = year + '-12-31' < today ? year + '-12-31' : today;
+  const {results} = await db.prepare(`WITH active AS (
+    SELECT email, COUNT(DISTINCT jour) AS days FROM admin_account_days
+    WHERE jour BETWEEN ?1 AND ?2 AND (?3 = 'total' OR pays = ?3)
+    GROUP BY email
+  ) SELECT email, days, RANK() OVER (ORDER BY days DESC) AS rank
+    FROM active ORDER BY days DESC, email LIMIT 30`).bind(start, end, scope).all();
+  return {accounts: results, start, end};
 }
 
 export async function adminOverview(db, scope, now = new Date(), deviceRows = false) {

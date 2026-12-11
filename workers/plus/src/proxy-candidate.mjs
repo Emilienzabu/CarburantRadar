@@ -34,6 +34,7 @@ export class MigrationRegistry extends DurableObject {
       users: env.LEGACY_USERS, subscriptions: env.LEGACY_SUBS, stats: env.DB_STATS,
       secret: env.MIGRATION_REGISTRY_SECRET,
       adminActivity: env.ADMIN_ACTIVITY === '1',
+      adminActivityHistory: env.ADMIN_ACTIVITY_HISTORY === '1',
     });
   }
   issueClaim(email, evidence) { return this.registry.issueClaim(email, evidence); }

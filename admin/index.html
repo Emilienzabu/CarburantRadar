@@ -69,6 +69,15 @@
         </div>
         <button id="nextPeople" type="button" hidden>Utilisateurs suivants</button>
       </article>
+      <details class="card" id="activityRanking">
+        <summary>Comptes les plus actifs</summary>
+        <label for="rankingYear">Année</label>
+        <select id="rankingYear"></select>
+        <div class="table-wrap">
+          <table><thead><tr><th scope="col">Rang</th><th scope="col">Compte</th><th scope="col">Jours actifs</th></tr></thead><tbody id="rankingRows"></tbody></table>
+        </div>
+        <p id="rankingStatus" role="status"></p>
+      </details>
       <details class="card" id="accountDirectory">
         <summary>Annuaire des comptes</summary>
         <div class="table-wrap">

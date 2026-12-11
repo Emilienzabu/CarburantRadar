@@ -9,6 +9,7 @@ import {PlusLedger} from '../src/ledger.mjs';
 import {handleRequest} from '../src/http.mjs';
 import {accountIdentity} from '../src/proxy.mjs';
 import {sealKvBackup, restoreKvBackup} from '../src/kv-backup.mjs';
+import {activityRetentionStart} from '../src/admin-activity.mjs';
 
 const fixtureOrigin = 'https://rehearsal.example.invalid';
 const accountA = 'keep@example.invalid', accountB = 'erase@example.invalid', ambiguous = 'unknown@example.invalid';
@@ -33,7 +34,7 @@ function sqlite() {
   }};
 }
 function d1(db) {
-  return {prepare(query) {
+  return {batch: statements => Promise.all(statements.map(statement => statement.run())), prepare(query) {
     const stmt = db.prepare(query);
     const wrap = args => {
       const binding = Object.fromEntries(args.map((value, index) => [String(index + 1), value]));
@@ -279,6 +280,35 @@ test('le tableau distingue le filtre France, les anonymes et les connexions rép
   assert.deepEqual(attributed.people.map(row => row.email), [accountA,accountA]);
   const old = await (await fetchOverview('/admin/activity-users?rows=devices&day=2026-11-01')).json();
   assert.deepEqual(old.people, [{email:null,connections:null}, {email:null,connections:null}]);
+});
+
+test('le classement annuel additionne les jours par compte et non les appareils ou les versions', async () => {
+  const h = harness(true);
+  h.stats.db.exec(readFileSync(new URL('../admin-activity.sql', import.meta.url), 'utf8'));
+  h.env.ADMIN_ACTIVITY = h.env.ADMIN_ACTIVITY_HISTORY = '1';
+  await inventory(h);
+  const tokenA = await activate(h, accountA, '198.51.100.41');
+  const tokenB = await activate(h, accountB, '198.51.100.42');
+  for (const [uid, pays, token] of [
+    ['shared-fixture','france',tokenA], ['shared-fixture','france',tokenB],
+    ['separate-fixture','espagne',tokenA], ['anonymous-fixture','france',undefined],
+  ]) assert.equal((await h.call('/track', {uid,pays,visit:true}, {token})).status, 200);
+  const year = new Date().getUTCFullYear();
+  const insert = h.stats.db.prepare('INSERT INTO admin_account_days VALUES (?, ?, ?)');
+  const previousDay = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  insert.run(accountA, previousDay, 'france');
+  insert.run(accountA, previousDay, 'espagne');
+  insert.run(accountA, (year - 2) + '-01-01', 'france');
+  const ranking = '/admin/activity-ranking?scope=total';
+  assert.equal((await h.call(ranking)).status, 403);
+  assert.equal((await h.call(ranking+'&year='+(year-2),undefined,{admin:adminSecret})).status, 400);
+  const result = await (await h.call(ranking,undefined,{admin:adminSecret})).json();
+  const daysA = previousDay.startsWith(String(year)) ? 2 : 1;
+  assert.deepEqual(result.accounts, [{email:accountB,rank:daysA,days:1},{email:accountA,rank:1,days:daysA}]
+    .sort((a,b) => a.rank-b.rank || a.email.localeCompare(b.email)));
+  const spain = await (await h.call('/admin/activity-ranking?scope=espagne',undefined,{admin:adminSecret})).json();
+  assert.deepEqual(spain.accounts, [{email:accountA,rank:1,days:daysA}]);
+  assert.equal(activityRetentionStart(Date.parse('2024-02-29T05:10:00Z'),true),'2023-03-01');
 });
 
 test('le registre des codes expose les dates, les avantages et les activations uniquement à l’admin', async () => {
