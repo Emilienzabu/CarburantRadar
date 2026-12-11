@@ -1663,7 +1663,7 @@ function creerCompte(email,mdp){
   .then(function(r){return r.json().then(function(d){return {status:r.status,body:d};});})
   .then(function(res){
     if(!res.body.ok){afficherErreurCompte(res.body.error||'Erreur lors de la création du compte.');return;}
-    localStorage.setItem(CR_TOKEN_KEY,res.body.token);localStorage.setItem(CR_EMAIL_KEY,email);
+    localStorage.setItem(CR_TOKEN_KEY,res.body.token);localStorage.setItem(CR_EMAIL_KEY,email);window.dispatchEvent(new Event('cr-activity-sign-in'));
     document.getElementById('compteEmail').value='';document.getElementById('compteMdp').value='';document.getElementById('compteMdpConfirm').value='';
     updateCompteUI();fermerOnboarding();
   }).catch(function(){afficherErreurCompte('La création du compte est momentanément indisponible. Réessaie dans un instant.');}).finally(restaure);
@@ -1674,7 +1674,7 @@ function seConnecter(email,mdp){
   .then(function(r){return r.json().then(function(d){return {status:r.status,body:d};});})
   .then(function(res){
     if(!res.body.ok){afficherErreurCompte(res.body.error||'Connexion impossible.');return;}
-    localStorage.setItem(CR_TOKEN_KEY,res.body.token);localStorage.setItem(CR_EMAIL_KEY,email);
+    localStorage.setItem(CR_TOKEN_KEY,res.body.token);localStorage.setItem(CR_EMAIL_KEY,email);window.dispatchEvent(new Event('cr-activity-sign-in'));
     appliquerDonneesServeur(res.body.data);
     document.getElementById('compteEmail').value='';document.getElementById('compteMdp').value='';
     updateCompteUI();rafraichirApresSync();fermerOnboarding();

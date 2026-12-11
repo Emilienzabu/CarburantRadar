@@ -116,12 +116,11 @@ function renderDay() {
   const isToday = view.date === overview.today;
   byId('activityDayTitle').textContent = isToday ? 'Utilisateurs d’aujourd’hui' : 'Utilisateurs du jour sélectionné';
   byId('todayDate').textContent = day(view.date);
-  const rows = view.people.map(person => row([person.email, fmt(person.devices), fmt(person.connections)]));
-  if (view.anonymous) rows.push(row(['Anonyme', fmt(view.anonymous), fmt(view.anonymousConnections)]));
+  const rows = view.people.map((person,index) => row([person.email || 'Anonyme', fmt(index + 1), fmt(person.connections)]));
   if (!rows.length) rows.push(row(['Aucune activité ce jour-là', '–', '–']));
   byId('todayRows').replaceChildren(...rows);
   byId('nextPeople').hidden = view.peopleNext == null;
-  byId('dayStatus').textContent = !isToday && view.anonymous && !view.people.length
+  byId('dayStatus').textContent = !isToday && view.people.length && view.people.every(person => !person.email)
     ? 'Seuls les visiteurs anonymisés restent disponibles pour cette date.' : '';
 }
 
@@ -133,10 +132,10 @@ async function selectDay(point) {
   selectedDay = point.date === overview.today ? null : {...point, people:[], peopleNext:null};
   renderDay();
   renderChart();
-  if (!selectedDay || point.devices === 0 || point.devices === point.anonymous) return;
+  if (!selectedDay || point.devices === 0) return;
   byId('dayStatus').textContent = 'Chargement…';
   try {
-    const data = await api('/admin/activity-users?scope=' + scope + '&day=' + point.date, undefined, request.signal);
+    const data = await api('/admin/activity-users?rows=devices&scope=' + scope + '&day=' + point.date, undefined, request.signal);
     if (request.signal.aborted) return;
     Object.assign(selectedDay, data);
     renderDay();
@@ -153,7 +152,7 @@ async function refreshOverview() {
   overviewRequest = request;
   byId('activityError').textContent = '';
   try {
-    overview = await api('/admin/overview?scope=' + byId('scope').value, undefined, request.signal);
+    overview = await api('/admin/overview?rows=devices&scope=' + byId('scope').value, undefined, request.signal);
     renderOverview();
   } catch (error) {
     if (!request.signal.aborted) byId('activityError').textContent = error.message;
@@ -261,7 +260,7 @@ byId('loginBox').addEventListener('submit', async event => {
   byId('submit').disabled = true;
   byId('loginErr').textContent = '';
   try {
-    overview = await api('/admin/overview?scope=france');
+    overview = await api('/admin/overview?rows=devices&scope=france');
     byId('scope').value = 'france';
     byId('dashboard').hidden = false;
     byId('scopeControl').hidden = false;
@@ -324,7 +323,7 @@ byId('nextPeople').addEventListener('click', async event => {
   const scope = byId('scope').value;
   button.disabled = true;
   try {
-    const query = new URLSearchParams({scope, day:date, offset:current.peopleNext});
+    const query = new URLSearchParams({rows:'devices', scope, day:date, offset:current.peopleNext});
     const data = await api('/admin/activity-users?' + query);
     if ((selectedDay || overview) !== current || scope !== byId('scope').value) return;
     current.people.push(...data.people);

@@ -271,6 +271,14 @@ test('le tableau distingue le filtre France, les anonymes et les connexions rép
     assert.equal((await response.json()).people[0].email, accountA);
   }
   assert.equal((await fetchOverview('/admin/activity-users?day=2026-02-31')).status, 400);
+  const anonymous = await (await fetchOverview('/admin/overview?rows=devices')).json();
+  assert.deepEqual(anonymous.people, [{email:accountA,connections:1}, {email:null,connections:2}]);
+  assert.equal((await h.call('/track', {uid:'anonymous-fixture',pays:'france',identify:true}, {token})).status, 200);
+  const attributed = await (await fetchOverview('/admin/overview?rows=devices')).json();
+  assert.equal(attributed.daily.connections, 3);
+  assert.deepEqual(attributed.people.map(row => row.email), [accountA,accountA]);
+  const old = await (await fetchOverview('/admin/activity-users?rows=devices&day=2026-11-01')).json();
+  assert.deepEqual(old.people, [{email:null,connections:null}, {email:null,connections:null}]);
 });
 
 test('le registre des codes expose les dates, les avantages et les activations uniquement à l’admin', async () => {

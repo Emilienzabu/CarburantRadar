@@ -16,7 +16,15 @@ export async function adminActivityPeople(db, scope, today, offset = 0) {
   return {people: results.slice(0, 30), peopleNext: results.length > 30 ? offset + 30 : null};
 }
 
-export async function adminOverview(db, scope, now = new Date()) {
+export async function adminActivityDevices(db, scope, today, offset = 0) {
+  const {results} = await db.prepare(`WITH activity AS (${union})
+    SELECT email, connections FROM activity
+    WHERE jour = ?1 AND (?2 = 'total' OR pays = ?2) AND pays IN ('france','espagne','italie')
+    ORDER BY email IS NULL, email, pays, uid LIMIT 31 OFFSET ?3`).bind(today, scope, offset).all();
+  return {people: results.slice(0, 30), peopleNext: results.length > 30 ? offset + 30 : null};
+}
+
+export async function adminOverview(db, scope, now = new Date(), deviceRows = false) {
   const today = dateKey(now);
   const yearAgo = new Date(today + 'T00:00:00Z');
   yearAgo.setUTCDate(yearAgo.getUTCDate() - 365);
@@ -31,7 +39,7 @@ export async function adminOverview(db, scope, now = new Date()) {
       SELECT COUNT(*) AS devices, SUM(connections) AS connections,
         COUNT(DISTINCT CASE WHEN jour < ?1 THEN pays || ':' || uid END) AS historicDevices
       FROM activity WHERE (?2 = 'total' OR pays = ?2) AND pays IN ('france','espagne','italie')`).bind(cutoverDay, scope).first(),
-    adminActivityPeople(db, scope, today),
+    (deviceRows ? adminActivityDevices : adminActivityPeople)(db, scope, today),
   ]);
   const byDay = new Map(history.results.map(row => [row.jour, row]));
   const days = Array.from({length: 366}, (_, i) => {
