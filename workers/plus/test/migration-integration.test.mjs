@@ -265,6 +265,12 @@ test('le tableau distingue le filtre France, les anonymes et les connexions rép
   const total = await (await fetchOverview('/admin/overview?scope=total')).json();
   assert.equal(total.daily.devices, 3);
   assert.equal(total.daily.connections, 4);
+  for (let i = 0; i < 16; i++) {
+    const response = await fetchOverview('/admin/activity-users?scope=france&day=' + france.today);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).people[0].email, accountA);
+  }
+  assert.equal((await fetchOverview('/admin/activity-users?day=2026-02-31')).status, 400);
 });
 
 test('le registre des codes expose les dates, les avantages et les activations uniquement à l’admin', async () => {
