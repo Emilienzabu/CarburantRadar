@@ -3034,106 +3034,77 @@ function chargerAnalyseItem(id){
   });
 }
 
-// Récupère les enregistrements bruts d'une zone (rayon en km autour de lat/lon), avec pagination
-// pour ne pas se limiter à une seule page de résultats sur les longues périodes. Le filtrage
-// géographique se fait maintenant CÔTÉ SERVEUR (comparaisons lat/lon dans le where), car filtrer
-// après coup sur des résultats déjà limités au niveau national ne laissait quasiment aucune donnée
-// pour une petite zone sur une longue période (des milliers de stations mettent à jour leur prix
-// chaque jour en France, donc les X résultats "les plus récents" nationaux ne couvraient en
-// pratique que les tout derniers jours). Un filtrage circulaire précis est encore appliqué
-// côté client ensuite, pour affiner les coins de la zone rectangulaire.
-// Récupère l'historique des stations d'une zone en passant par le Radar (qui, lui, sait déjà
-// trouver géographiquement les stations d'une zone via le dataset "temps réel" — le dataset
-// HISTORIQUE (prix-des-carburants-j-1) n'a pas de coordonnées GPS exploitables (champ geo_point
-// systématiquement vide), donc impossible d'y filtrer par zone directement. On récupère donc
-// d'abord les identifiants des stations du coin via le Radar, puis on interroge l'historique
-// pour CES identifiants précis.
-function fetchZoneBrut(lat,lon,rayonKm,dateStr,champHist){
-  return fetch(PROXY+'?lat='+lat+'&lon='+lon+'&dist='+rayonKm+'&limit=100')
-    .then(function(r){return r.json();})
-    .then(function(raw){
-      if(!raw||!Array.isArray(raw.results)||!raw.results.length)return [];
-      var ids=raw.results.map(function(r){return String(r.id);}).slice(0,60); // borne raisonnable pour la taille de la requête
-      var whereId='('+ids.map(function(id){return 'id%3D%22'+id+'%22';}).join('%20OR%20')+')';
-      var whereClause=whereId+'%20AND%20update%3E%3D%22'+dateStr+'%22';
-      var joursDepuisDebut=Math.ceil((new Date()-new Date(dateStr))/86400000);
-      var nbPages=1;
-      if(joursDepuisDebut>90)nbPages=5;else if(joursDepuisDebut>30)nbPages=3;else if(joursDepuisDebut>7)nbPages=2;
-      var promesses=[];
-      for(var p=0;p<nbPages;p++){
-        var url=ANALYSE_BASE+'?limit=100&offset='+(p*100)+
-          '&where='+whereClause+'&order_by=update%20DESC&select=update%2Cid%2C'+champHist;
-        promesses.push(fetch(url).then(function(r){return r.json();}).catch(function(){return null;}));
-      }
-      return Promise.all(promesses).then(function(pages){
-        var enregistrements=[];
-        pages.forEach(function(d){if(d&&d.results)enregistrements=enregistrements.concat(d.results);});
-        return enregistrements;
-      });
-    }).catch(function(){return [];});
+// Le fournisseur regroupe les relevés avant de paginer les résultats.
+function stationsAnalyseZone(lat,lon,rayonKm){
+  var url=new URL(PROXY);
+  url.search=new URLSearchParams({lat:lat,lon:lon,dist:rayonKm,limit:100});
+  return fetch(url).then(function(r){
+    if(!r.ok)throw new Error('Stations indisponibles');
+    return r.json();
+  }).then(function(data){
+    if(!Array.isArray(data.results))throw new Error('Stations indisponibles');
+    return [...new Set(data.results.map(function(r){return String(r.id);}).filter(function(id){return /^\d{1,20}$/.test(id);}))].slice(0,60);
+  });
 }
-function moyParJour(enregistrements,champHist){
-  var parDate={};
-  enregistrements.forEach(function(r){
-    var d=r.update?r.update.split('T')[0]:null,p=parseFloat(r[champHist]);
-    if(d&&!isNaN(p)&&p>0){if(!parDate[d])parDate[d]=[];parDate[d].push(p);}
+
+async function historiqueAnalyse(ids,champ,dateStr,parStation){
+  var stations=ids.filter(function(id){return /^\d{1,20}$/.test(id);});
+  if(!stations.length)return [];
+  var query=new URLSearchParams({
+    limit:100,
+    where:'id IN ('+stations.map(function(id){return '"'+id+'"';}).join(',')+') AND update >= "'+dateStr+'" AND '+champ+' > 0',
+    select:'avg('+champ+') AS price',
+    group_by:parStation?'id':"date_format(update,'yyyy-MM-dd') AS date",
+    order_by:parStation?'price ASC, id ASC':'date ASC'
   });
-  var moyPrix={};Object.keys(parDate).forEach(function(d){var arr=parDate[d];moyPrix[d]=arr.reduce(function(a,b){return a+b;},0)/arr.length;});
-  return moyPrix;
+  var rows=[];
+  for(var offset=0;offset<(parStation?100:400);offset+=100){
+    query.set('offset',offset);
+    var response=await fetch(ANALYSE_BASE+'?'+query.toString());
+    if(!response.ok)throw new Error('Historique indisponible');
+    var page=(await response.json()).results;
+    if(!Array.isArray(page))throw new Error('Historique indisponible');
+    rows.push(...page.filter(function(row){return Number.isFinite(row.price)&&row.price>0;}));
+    if(page.length<100)break;
+  }
+  return rows;
 }
-function classementParStation(enregistrements,champHist,stationId){
-  var parStation={};
-  enregistrements.forEach(function(r){
-    var p=parseFloat(r[champHist]);
-    if(r.id!==undefined&&r.id!==null&&!isNaN(p)&&p>0){
-      var sid=String(r.id);
-      if(!parStation[sid])parStation[sid]=[];
-      parStation[sid].push(p);
-    }
-  });
-  var moyennes=Object.keys(parStation).map(function(sid){
-    var arr=parStation[sid];
-    return {id:sid,moyenne:arr.reduce(function(a,b){return a+b;},0)/arr.length};
-  });
-  moyennes.sort(function(a,b){return a.moyenne-b.moyenne;});
-  var rang=null;
-  for(var i=0;i<moyennes.length;i++){if(moyennes[i].id===String(stationId)){rang=i+1;break;}}
-  return {rang:rang,total:moyennes.length};
+
+function analysePeriode(periode){
+  var fin=new Date(), debut=new Date(fin);
+  debut.setUTCDate(debut.getUTCDate()-periode+1);
+  var dates=[];
+  for(var d=debut;d<=fin;d.setUTCDate(d.getUTCDate()+1))dates.push(d.toISOString().slice(0,10));
+  return dates;
+}
+
+function serieAnalyse(dates,rows){
+  var prix=new Map(rows.map(function(row){return [row.date,row.price];}));
+  return dates.map(function(date){return prix.get(date)??null;});
+}
+
+function erreurAnalyse(reqId){
+  if(reqId!==analyseReqId)return;
+  var c=document.getElementById('analyseLoading');
+  if(c)c.textContent='Historique indisponible. Réessaie dans un instant.';
 }
 
 function chargerSerieStation(s,periode,carburant,reqId){
-  var dateDebut=new Date();dateDebut.setDate(dateDebut.getDate()-periode);
-  var dateStr=dateDebut.toISOString().split('T')[0];
-  var champHist=pkHist[carburant]||'price_gazole';
-  var nbPagesStation=1;
-  if(periode>90)nbPagesStation=5;else if(periode>30)nbPagesStation=3;else if(periode>7)nbPagesStation=2;
-  var promessesStation=[];
-  for(var p=0;p<nbPagesStation;p++){
-    var url=ANALYSE_BASE+'?limit=100&offset='+(p*100)+'&where=id%3D%22'+s.id+'%22%20AND%20update%3E%3D%22'+dateStr+'%22&order_by=update%20DESC&select=update%2C'+champHist;
-    promessesStation.push(fetch(url).then(function(r){return r.json();}).catch(function(){return null;}));
-  }
-  Promise.all([Promise.all(promessesStation),fetchZoneBrut(s.lat,s.lon,STATION_ZONE_RAYON_KM,dateStr,champHist)])
-  .then(function(results){
-    if(reqId!==analyseReqId)return;
-    var stationPrix={};
-    results[0].forEach(function(page){
-      if(page&&page.results){page.results.forEach(function(r){
-        var d=r.update?r.update.split('T')[0]:null,p=parseFloat(r[champHist]);
-        if(d&&!isNaN(p)&&p>0)stationPrix[d]=p;
-      });}
-    });
-    var enregistrementsZone=results[1];
-    var moyPrix=moyParJour(enregistrementsZone,champHist);
-    var classement=classementParStation(enregistrementsZone,champHist,s.id);
-    var dates=[],serieStation=[],serieMoy=[];
-    var d=new Date(dateStr),fin=new Date();
-    while(d<=fin){var ds=d.toISOString().split('T')[0];dates.push(ds);serieStation.push(stationPrix[ds]||null);serieMoy.push(moyPrix[ds]||null);d.setDate(d.getDate()+1);}
-    afficherResultatStation(dates,serieStation,serieMoy,periode,classement);
-  }).catch(function(){
-    if(reqId!==analyseReqId)return;
-    var c=document.getElementById('analyseLoading');
-    if(c)c.outerHTML='<div style="text-align:center;color:var(--danger);padding:20px;font-size:12px">Erreur de chargement</div>';
-  });
+  var dates=analysePeriode(periode), champ=pkHist[carburant]||'price_gazole';
+  var voisinage=stationsAnalyseZone(s.lat,s.lon,STATION_ZONE_RAYON_KM).then(function(ids){
+    return Promise.all([
+      historiqueAnalyse(ids,champ,dates[0],false).catch(function(){return [];}),
+      historiqueAnalyse(ids,champ,dates[0],true).catch(function(){return [];})
+    ]);
+  }).catch(function(){return [[],[]];});
+  return Promise.all([historiqueAnalyse([String(s.id)],champ,dates[0],false),voisinage])
+    .then(function(results){
+      if(reqId!==analyseReqId)return;
+      var classement=results[1][1];
+      var index=classement.findIndex(function(row){return String(row.id)===String(s.id);});
+      afficherResultatStation(dates,serieAnalyse(dates,results[0]),serieAnalyse(dates,results[1][0]),periode,
+        {rang:index<0?null:index+1,total:classement.length});
+    }).catch(function(){erreurAnalyse(reqId);});
 }
 
 function afficherResultatStation(dates,serieStation,serieMoy,periode,classement){
@@ -3148,21 +3119,13 @@ function afficherResultatStation(dates,serieStation,serieMoy,periode,classement)
 }
 
 function chargerSerieZone(lat,lon,rayon,periode,carburant,reqId){
-  var dateDebut=new Date();dateDebut.setDate(dateDebut.getDate()-periode);
-  var dateStr=dateDebut.toISOString().split('T')[0];
-  var champHist=pkHist[carburant]||'price_gazole';
-  fetchZoneBrut(lat,lon,rayon,dateStr,champHist).then(function(enregistrements){
+  var dates=analysePeriode(periode), champ=pkHist[carburant]||'price_gazole';
+  return stationsAnalyseZone(lat,lon,rayon).then(function(ids){
+    return historiqueAnalyse(ids,champ,dates[0],false);
+  }).then(function(rows){
     if(reqId!==analyseReqId)return;
-    var moyPrix=moyParJour(enregistrements,champHist);
-    var dates=[],serie=[];
-    var d2=new Date(dateStr),fin=new Date();
-    while(d2<=fin){var ds=d2.toISOString().split('T')[0];dates.push(ds);serie.push(moyPrix[ds]||null);d2.setDate(d2.getDate()+1);}
-    afficherResultatZone(dates,serie,periode);
-  }).catch(function(){
-    if(reqId!==analyseReqId)return;
-    var c=document.getElementById('analyseLoading');
-    if(c)c.outerHTML='<div style="text-align:center;color:var(--danger);padding:20px;font-size:12px">Erreur de chargement</div>';
-  });
+    afficherResultatZone(dates,serieAnalyse(dates,rows),periode);
+  }).catch(function(){erreurAnalyse(reqId);});
 }
 
 function afficherResultatZone(dates,serie,periode){
