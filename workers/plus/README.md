@@ -150,3 +150,9 @@ node --test workers/plus/test/plus.test.mjs
 
 Les tests exercent SQL avec une base SQLite en mémoire, les routes du proxy et du service Plus, et des réponses simulées de Stripe, de l’historique, des stations et d’OSRM. Relier les Workers dans un environnement Cloudflare séparé permet ensuite de vérifier les services réels, Stripe avec une carte de test et la réception des notifications sur un téléphone.
 - `PLUS_RADAR_PREVIEW=1` autorise le serveur à ouvrir une session Radar de dix minutes pour un crédit après la première recherche exploitable. Les recherches suivantes utilisent la session du compte sur tous ses appareils. Un clic explicite est requis pour ouvrir une nouvelle session sur un compte gratuit. Avec Plus, les recherches sont illimitées et incluses.
+
+### Crédits invités en France
+
+Le solde invité démarre à cinq crédits sur un navigateur. Son jeton signé est distinct de la session d’un compte. Une connexion utilise le solde du compte et une déconnexion permet de retrouver le solde invité.
+
+Pour la mise en service, déployer le Worker Plus privé avec le Radar et le Trajet actifs, puis le proxy de production avec `PLUS_GUEST_CREDITS=1` et le secret existant `MIGRATION_REGISTRY_SECRET`. Vérifier le point d’entrée invité avant de publier les pages générées. La simulation publicitaire reste réservée à la préproduction. Une intégration publicitaire réelle doit confirmer la récompense côté serveur avant d’appeler le point d’entrée privé `/reward`.

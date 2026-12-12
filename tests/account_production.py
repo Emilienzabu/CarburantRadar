@@ -40,10 +40,19 @@ def mock(route):
     if route.request.method == 'OPTIONS':
         route.fulfill(status=204, headers=cors)
         return
-    if url.path == "/" and route.request.method == "GET":
-        requests.append(("radar-public", url.query))
-        route.fulfill(json={"results":[{"id":"75001001","adresse":"12 rue de Rivoli","ville":"Paris",
-            "geom":{"lat":48.858,"lon":2.35},"horaires_automate_24_24":"Oui","e10_prix":1.72}]},headers=cors)
+    if url.path == "/plus/guest":
+        assert route.request.method == "POST"
+        requests.append(("guest-issued", None))
+        route.fulfill(json={"token": "guest.fixture"}, headers=cors)
+        return
+    if url.path in ("/plus/status", "/plus/radar") and route.request.headers.get("authorization") == "Bearer guest.fixture":
+        radar = url.path == "/plus/radar"
+        requests.append((url.path, route.request.post_data_json))
+        result = {"credits": 4 if radar else 5, "guest": True, "plus": {"active": False}}
+        if radar:
+            result["results"] = [{"id":"75001001","adresse":"12 rue de Rivoli","ville":"Paris",
+                "geom":{"lat":48.858,"lon":2.35},"horaires_automate_24_24":"Oui","e10_prix":1.72}]
+        route.fulfill(json=result, headers=cors)
         return
     if url.path == "/account" and route.request.headers.get("authorization") == "Bearer " + "c" * 64:
         startup_requests.append(route)
@@ -114,10 +123,21 @@ with sync_playwright() as pw:
                 }
                 page.evaluate("localStorage.removeItem('cr_account_token'); localStorage.removeItem('cr_account_email')")
             page.goto(f"{host}/france/")
-            with page.expect_response(lambda response: response.url.startswith(proxy + "/?") and response.status == 200):
-                page.evaluate("radarSetLocation({lat:48.8566,lon:2.3522},'Paris')")
-            assert any(path == "radar-public" for path,_ in requests)
-            expect(page.locator("#crRadarCost")).to_be_hidden()
+            page.evaluate("window.crPlusAccess.openCredits()")
+            expect(page.locator("[data-credit-number]")).to_have_text("5")
+            assert page.evaluate("getToken()") is None
+            expect(page.locator("[data-guest-credit-note]")).to_be_visible()
+            page.evaluate("showPage('radar'); radarSetLocation({lat:48.8566,lon:2.3522},'Paris')")
+            expect(page.locator("#crRadarCost")).to_be_visible()
+            with page.expect_response(lambda response: response.url == proxy + "/plus/radar" and response.status == 200) as radar:
+                page.evaluate("locate(true)")
+            assert radar.value.request.post_data_json["activate"] is True
+            expect(page.locator("[data-credit-number]")).to_have_text("4")
+            page.reload()
+            assert page.evaluate("window.crPlusAccess.creditToken()") == "guest.fixture"
+            page.evaluate("doFav('75001001')")
+            expect(page.locator("#compteEmail")).to_be_visible()
+            assert page.evaluate("Object.keys(getFavs()).length") == 0
             page.evaluate("localStorage.setItem('cr_account_token', 'c'.repeat(64))")
             page.goto(f"{host}/france/?compte=connexion",wait_until="domcontentloaded")
             page.wait_for_load_state("load")

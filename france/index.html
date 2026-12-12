@@ -2065,17 +2065,10 @@ function radarPlusActive(now){
 }
 function radarClock(){return radarServerTime+performance.now()-radarLocalTime;}
 function radarCanSearch(){
-  if(window.CR_FREE_PUBLIC_TOOLS)return true;
   var now=radarClock();
   return Boolean(radarPlusActive(now)||radarState?.radar?.expires>now);
 }
 function radarUpdateAccess(){
-  if(window.CR_FREE_PUBLIC_TOOLS){
-    document.getElementById('crRadarCost').hidden=true;
-    document.getElementById('crRadarNote').hidden=true;
-    document.getElementById('locBtn').removeAttribute('aria-describedby');
-    return;
-  }
   var now=radarClock(),plus=radarPlusActive(now);
   var remaining=Math.max(0,Math.ceil(((radarState?.radar?.expires||0)-now)/1000));
   var active=!plus&&remaining>0;
@@ -2179,11 +2172,21 @@ function radarShowCredits(){
   window.crPlusAccess?.askCredit({credits:0,plus:{active:false}},1,'Plus de crédits',
     'Une session Radar donne accès à 10 minutes de recherches.','compass');
 }
-function locate(explicit){
+async function locate(explicit){
   var preview=window.CR_PLUS_PREVIEW;
-  var creditRadar=preview&&!window.CR_FREE_PUBLIC_TOOLS;
+  var creditRadar=preview;
   var activate=creditRadar&&explicit===true&&!radarCanSearch();
-  if(creditRadar&&explicit===true&&!getToken()){window.crPlusAccess?.openCredits();return;}
+  if(creditRadar&&explicit===true&&!window.crPlusAccess?.creditToken()){
+    try {
+      if(!await window.crPlusAccess?.ensureCreditToken()){
+        window.crPlusAccess?.openCredits();
+        return;
+      }
+    } catch {
+      sstat('Le solde de crédits est indisponible. Réessaie dans un instant.');
+      return;
+    }
+  }
   if(preview&&radarSource==='address'&&explicit===true){
     if(!radarSelectedAddress){sstat('Sélectionne une adresse dans les suggestions.');document.getElementById('crRadarAddressInput').focus();return;}
     la=radarSelectedAddress.lat;lo=radarSelectedAddress.lon;
@@ -2287,9 +2290,9 @@ function radarProgressFinish(id){
   if(el){el.style.whiteSpace='';el.className='';}
 }
 function load(activate){
-  var preview=window.CR_PLUS_PREVIEW&&!window.CR_FREE_PUBLIC_TOOLS;
+  var preview=window.CR_PLUS_PREVIEW;
   if(preview&&!activate&&!radarCanSearch())return;
-  var token=preview&&getToken();
+  var token=preview&&window.crPlusAccess?.creditToken();
   if(preview&&!token){if(activate)window.crPlusAccess?.openCredits();return;}
   var point=preview?(radarSource==='address'?radarSelectedAddress:radarGpsPosition):{lat:la,lon:lo};
   if(!point)return;
@@ -2305,7 +2308,7 @@ function load(activate){
   return search
   .then(function(raw){
     if(!raw||!Array.isArray(raw.results))throw new Error();
-    if(requestId!==radarRequestId||(preview&&token!==getToken()))return;
+    if(requestId!==radarRequestId||(preview&&token!==window.crPlusAccess.creditToken()))return;
     // Le proxy historique plafonne la réponse à 100 stations : ne pas
     // présenter le classement comme exhaustif pour tout le rayon.
     radarDataCoverage=raw._v2?'Snapshot V2 paginé intégralement. ':'Proxy historique : au plus 100 stations reçues, couverture non garantie. ';
@@ -2347,7 +2350,7 @@ function load(activate){
     }else if(preview&&error.message==='radar_activation_required'){
       radarState=null;radarUpdateAccess();message='Lance une nouvelle session pour actualiser les stations.';
     }else if(preview&&error.status===401){
-      window.crPlusAccess.openCredits();message='Reconnecte-toi pour rechercher les stations.';
+      window.crPlusAccess.openCredits();message='Le solde de crédits est indisponible.';
     }
     sstat(message);
     if(!radarQuery)scontent('<div class="empty">Une recherche réussie affichera les stations ici.</div>');
@@ -2759,7 +2762,7 @@ async function crTripExecute(dest,departure,destCoords,run){
     if(!destination||!crTripCoordValid(destination.lat,destination.lon))throw Error('destination');
     var dLat=destination.lat,dLon=destination.lon;
     trajetDestLat=dLat;trajetDestLon=dLon;
-    if(window.CR_PLUS_PREVIEW&&!window.CR_FREE_PUBLIC_TOOLS&&window.crRunCreditTrip){
+    if(window.CR_PLUS_PREVIEW&&window.crRunCreditTrip){
       await window.crRunCreditTrip({origin:origin,destination:destination,destinationName:dest,fuel:fuel},run);
       return;
     }

@@ -13,6 +13,17 @@
   }
   const form=document.getElementById('compteFormulaire'), connected=document.getElementById('compteConnecte');
   if(!form||!connected)return;
+  const accountActions=['doFav','openAddRepere','ouvrirAjoutRepereDepuisCarte','saveRepere',
+    'openRenameModal','saveRename','enregistrerDestinationFavorite'];
+  for(const name of accountActions){
+    const action=window[name];
+    if(typeof action!=='function')continue;
+    window[name]=function(...args){
+      if(getToken())return action.apply(this,args);
+      closeAllCtx();
+      openMenu('compte');
+    };
+  }
   const help=document.createElement('div');help.className='cr-migration-links';
   help.append(link(t.forgot,'recuperation'),link(t.claimLink,'historique'));
   form.append(help);

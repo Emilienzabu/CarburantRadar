@@ -3,6 +3,7 @@ import {forwardPlus, accountIdentity} from './proxy.mjs';
 import {nearby} from './advanced.mjs';
 import {handleEspagne, handleItalie} from './legacy-prices.mjs';
 import {countryValid} from './country-profile.mjs';
+import {issueGuest, verifyGuest} from './guest-credits.mjs';
 import {adminActivityDevices, adminActivityPeople, adminActivityRanking, adminOverview} from './admin-activity.mjs';
 
 const encoder = new TextEncoder();
@@ -107,6 +108,14 @@ export async function migrationProxyFetch(request, env, ctx) {
     const isAdmin = async () => keyMatches(request.headers.get('X-Admin-Key'), env.ADMIN_SECRET);
 
     if (pathname.startsWith('/plus/')) {
+      if (pathname === '/plus/guest') {
+        if (env.PLUS_GUEST_CREDITS !== '1') return reply({error:'not_found'},404);
+        if (request.method !== 'POST') return reply({error:'method_not_allowed'},405);
+        if (!network || !await registry(env).limit('guest-credit-network',ip,40,3600000)) {
+          return reply({error:'rate_limited'},429);
+        }
+        return reply({token:await issueGuest(env.MIGRATION_REGISTRY_SECRET)},201);
+      }
       const billingEnabled = env.PLUS_BILLING_LIVE === '1' && env.REHEARSAL_FIXTURE_ONLY !== '1';
       if (pathname.startsWith('/plus/simulation/') ||
           (!billingEnabled && ['/plus/checkout', '/plus/portal', '/plus/stripe/webhook'].includes(pathname))) {
@@ -134,7 +143,13 @@ export async function migrationProxyFetch(request, env, ctx) {
       if (!body) return reply({error: 'invalid_request'}, 400);
       const safe = new Request(request.url, {method: 'POST', headers: {'Content-Type': 'application/json',
         Authorization: request.headers.get('Authorization') || ''}, body: JSON.stringify(body)});
-      return await forwardPlus(safe, env, headers, identity, () => false);
+      const creditIdentity = async (request, env) => {
+        if (env.PLUS_GUEST_CREDITS === '1' && request.headers.get('Authorization')?.startsWith('Bearer guest.')) {
+          return verifyGuest(request.headers.get('Authorization'), env.MIGRATION_REGISTRY_SECRET);
+        }
+        return identity(request, env);
+      };
+      return await forwardPlus(safe, env, headers, creditIdentity, () => false);
     }
     if (oldAccountRoutes.has(pathname) && request.method === 'POST') {
       // Existing addresses are reserved until ownership review. Never import

@@ -526,3 +526,70 @@ test('la publication des nouveaux comptes exige les liaisons et un inventaire te
   assert.equal(ready.status, 200);
   assert.deepEqual(await ready.json(), {ready: true});
 });
+
+test('un invité retrouve ses crédits et peut ouvrir un Radar sans droits de compte', async t => {
+  const h = harness();
+  assert.equal((await h.call('/plus/guest', {})).status, 404);
+  h.env.PLUS_GUEST_CREDITS = '1';
+  h.env.MIGRATION_REGISTRY_SECRET = 'c'.repeat(64);
+  h.env.PLUS_BILLING_LIVE = '1';
+  const flags = {PLUS_RADAR_PREVIEW: '1', PLUS_TRIP_PREVIEW: '1', PLUS_REWARD_SIMULATION: '1', PLUS_BILLING_TEST: '1'};
+  let now = Date.now();
+  const privateCall = (action, data, auth, preview = false) => handleRequest(new Request(fixtureOrigin + action, {
+    method: 'POST', headers: auth ? {Authorization: 'Bearer ' + auth} : {}, body: JSON.stringify(data),
+  }), h.ledger, adminSecret, now, flags, () => now, preview);
+  h.env.PLUS = {fetch: (input, init) => handleRequest(new Request(input, init), h.ledger, adminSecret, now, flags)};
+  const issue = await h.call('/plus/guest', {});
+  assert.equal(issue.status, 201);
+  const {token} = await issue.json();
+  const use = (action, data = {}) => h.call('/plus/' + action, data, {token});
+  const getBalance = async () => (await (await use('status')).json()).credits;
+  assert.equal(await getBalance(), 5);
+  assert.equal((await h.call('/plus/status', {}, {token: token.slice(0, -1) + (token.endsWith('0') ? '1' : '0')})).status, 401);
+  for (const action of ['preview', 'redeem', 'checkout', 'portal', 'alerts/add', 'analysis']) {
+    assert.equal((await use(action)).status, 401);
+  }
+  assert.equal((await use('simulation/start')).status, 404);
+  assert.equal((await h.call('/account', undefined, {token})).status, 401);
+
+  const params = {lat: 48.8566, lon: 2.3522, radius: 5, fuel: 'E10'};
+  t.mock.method(globalThis, 'fetch', async input => {
+    const url = new URL(input);
+    if (url.hostname === 'data.economie.gouv.fr') return Response.json({results: [
+      {id: '94160001', geom: {lat: 48.81, lon: 2.31}, e10_prix: 1.65},
+      {id: '94160002', geom: {lat: 48.85, lon: 2.35}, e10_prix: 1.75},
+    ]});
+    const route = {distance: 5000, duration: 600, geometry: {coordinates: [[2.3, 48.8], [2.4, 48.9]]}};
+    return Response.json(url.hostname === 'data.geopf.fr' ? route : {routes: [route]});
+  });
+  assert.equal((await use('radar', {params})).status, 409);
+  const firstSearch = await use('radar', {params, activate: true});
+  assert.equal(firstSearch.status, 200);
+  assert.equal((await firstSearch.json()).credits, 4);
+  assert.equal((await (await use('radar', {params})).json()).credits, 4);
+  assert.equal(await getBalance(), 4);
+
+  const tripParams = {origin: {lat: 48.8, lon: 2.3}, destination: {lat: 48.9, lon: 2.4},
+    fuel: 'E10', liters: 42, consumption: 6};
+  const trip = {id: crypto.randomUUID(), params: tripParams, confirm: false};
+  assert.equal((await use('trip/available', {params: tripParams})).status, 200);
+  assert.equal((await use('trip', trip)).status, 409);
+  trip.confirm = true;
+  const computed = await use('trip', trip);
+  assert.equal(computed.status, 200);
+  assert.equal((await computed.json()).credits, 3);
+  assert.equal((await (await use('trip', trip)).json()).credits, 3);
+
+  const account = 'guest:' + token.split('.')[1];
+  const event = {account, event: 'verified-fixture-ad'};
+  assert.equal((await privateCall('/reward', event)).status, 403);
+  assert.equal((await (await privateCall('/reward', event, adminSecret)).json()).rewarded, true);
+  assert.equal((await (await privateCall('/reward', event, adminSecret)).json()).rewarded, false);
+  assert.equal(await getBalance(), 4);
+  const ad = await (await privateCall('/simulation/start', {account}, null, true)).json();
+  assert.ok(ad.id);
+  now += 60_000;
+  const demo = await (await privateCall('/simulation/finish', {account, id: ad.id}, null, true)).json();
+  assert.equal(demo.rewarded, true);
+  assert.equal(await getBalance(), 5);
+});

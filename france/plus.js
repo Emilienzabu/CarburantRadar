@@ -97,6 +97,7 @@
       </div>
       <p class="cr-money-notice">Les crédits donnent accès aux fonctionnalités avancées. Ils ne sont pas de l’argent.</p>
       <details data-plus-history hidden><summary>Historique des crédits</summary><ul></ul></details>
+      <p class="cr-money-notice" data-guest-credit-note hidden>Ton solde invité est lié à ce navigateur.</p>
       <p class="cr-money-notice" data-credit-message role="status"></p>
       <div class="cr-money-bottom">
         <button type="button" class="cr-money-outline" data-credit-plus>${icon('crown')} Passer à CarburantRadar Plus ›</button>
@@ -164,6 +165,7 @@
         </section>
       </div>`);
     const alertSection = alertsPage.querySelector('[data-plus-alerts]');
+    const guestNote = creditPage.querySelector('[data-guest-credit-note]');
     const creditsMessage = creditPage.querySelector('[data-credit-message]');
     const alertsMessage = alertsPage.querySelector('[data-alert-message]');
     const creditActions = creditPage.querySelector('[data-credit-actions]');
@@ -316,6 +318,7 @@
 
     function showState(data) {
       const {credits, plus} = data;
+      guestNote.hidden = !data.guest;
       const subscriptionInfo = data.billing?.subscription;
       testBilling = data.billing?.test === true;
       const amounts = data.billing?.amounts ?? (testBilling ? {month: 100, year: 1000} : null);
@@ -334,7 +337,7 @@
       status.textContent = plus.lifetime ? 'Ton accès Plus est actif à vie.'
         : plus.active ? 'Ton accès Plus est actif jusqu’au ' + date(plus.until) + '.'
         : !waiting.hidden ? 'Confirmation Stripe en cours'
-        : 'Ton compte est en offre gratuite.';
+        : data.guest ? 'Crédits disponibles sur ce navigateur.' : 'Ton compte est en offre gratuite.';
       subscription.hidden = !subscriptionInfo?.plan || subscriptionInfo.status === 'canceled';
       if (!subscription.hidden) {
         const plan = subscriptionInfo.plan === 'year' ? 'Offre annuelle' : 'Offre mensuelle';
@@ -429,6 +432,26 @@
     }
     let nextAdCheck = 0;
     setInterval(() => { if (pageActuelle() === 'credits') renderClocks(); }, 1000);
+    const guestKey = 'cr_guest_credit_token';
+    let guestRequest;
+    const creditToken = () => getToken() || (window.CR_GUEST_CREDITS ? localStorage.getItem(guestKey) : null);
+    async function ensureCreditToken() {
+      const current = creditToken();
+      if (current || !window.CR_GUEST_CREDITS) return current;
+      guestRequest ??= fetch(PROXY + '/plus/guest', {
+        method: 'POST',
+        signal: AbortSignal.timeout(10000),
+      }).then(async response => {
+        if (!response.ok) throw new Error('guest_unavailable');
+        const {token} = await response.json();
+        if (typeof token !== 'string' || !token.startsWith('guest.')) throw new Error('guest_unavailable');
+        if (!localStorage.getItem(guestKey)) localStorage.setItem(guestKey, token);
+        refreshHeader(false);
+        return creditToken();
+      }).finally(() => { guestRequest = undefined; });
+      return guestRequest;
+    }
+
     async function requestPlus(action, token, data = {}, timeout = 10000) {
       const revision = balanceRevision;
       const response = await fetch(PROXY + '/plus/' + action, {
@@ -439,7 +462,8 @@
       });
       const payload = await response.json();
       if (!response.ok) throw Object.assign(new Error(payload.error), {status: response.status});
-      if (token === getToken() && Number.isSafeInteger(payload.credits) && payload.plus) {
+      if (token === creditToken() && Number.isSafeInteger(payload.credits) && payload.plus) {
+        if (observedToken !== token) refreshHeader(false);
         const inquiry = action === 'status' || action === 'trip/available';
         if (!inquiry) balanceRevision++;
         const serverTime = payload.serverTime ?? Date.now();
@@ -463,7 +487,7 @@
     }
 
     function refreshHeader(force = false) {
-      const token = getToken();
+      const token = creditToken();
       if (token !== observedToken) {
         if (observedToken && window.CR_PLUS_PREVIEW) {
           document.getElementById('crTripAlternatives')?.dispatchEvent(new Event('cr-trip-reset'));
@@ -487,17 +511,18 @@
       const task = {token};
       headerRefresh = task;
       void requestPlus('status', token).catch(error => {
-        if (error.status === 401 && token === getToken()) showHeader();
+        if (error.status === 401 && token === creditToken()) showHeader();
       }).finally(() => { if (headerRefresh === task) headerRefresh = undefined; });
     }
-    window.addEventListener('cr-account-updated', () => refreshHeader(getToken() !== observedToken));
+    window.addEventListener('cr-account-updated', () => refreshHeader(creditToken() !== observedToken));
     window.addEventListener('storage', event => {
-      if (event.key === CR_TOKEN_KEY) refreshHeader(true);
+      if ([CR_TOKEN_KEY, guestKey].includes(event.key)) refreshHeader(true);
     });
 
     async function act(action, data = {}) {
       if (busy) return null;
-      const token = getToken();
+      const currentToken = action === 'claim' ? creditToken : getToken;
+      const token = currentToken();
       if (!token) {
         status.textContent = errors.account_required;
         login.hidden = false;
@@ -509,11 +534,11 @@
       currentMessage('');
       try {
         const payload = await requestPlus(action, token, data, action === 'analysis' ? 35000 : 10000);
-        if (token !== getToken() || run !== panelRun) return null;
+        if (token !== currentToken() || run !== panelRun) return null;
         return payload;
       } catch (error) {
-        if (token === getToken() && run === panelRun) {
-          if (error.status === 401) login.hidden = false;
+        if (token === currentToken() && run === panelRun) {
+          if (error.status === 401 && action !== 'claim') login.hidden = false;
           currentMessage(errors[error.message] || 'Le service Plus est indisponible. Réessaie dans un instant.');
           if (action === 'status') status.textContent = 'Solde indisponible.';
           if (action === 'checkout' && ['plus_already_active', 'stripe_subscription_pending'].includes(error.message)) {
@@ -561,8 +586,8 @@
     startAd.addEventListener('click', async () => {
       if (startAd.disabled) return;
       const run = ++rewardRun;
-      const token = getToken();
-      const current = () => run === rewardRun && adDialog.open && getToken() === token;
+      const token = creditToken();
+      const current = () => run === rewardRun && adDialog.open && creditToken() === token;
       const available = !adUnavailable.checked;
       startAd.disabled = true;
       skipAd.textContent = 'Fermer la publicité';
@@ -657,17 +682,27 @@
     });
 
     let statusRefresh;
-    function refreshStatus(returned) {
+    async function refreshStatus(returned) {
       if (statusRefresh) return statusRefresh;
-      const token = getToken();
+      const run = panelRun;
+      const guestPage = pageActuelle() === 'credits' && window.CR_GUEST_CREDITS;
+      const currentToken = guestPage ? creditToken : getToken;
+      let token = currentToken();
+      if (guestPage && !token) {
+        try { token = await ensureCreditToken(); }
+        catch {
+          if (run === panelRun) status.textContent = 'Solde indisponible. Réessaie dans un instant.';
+          return;
+        }
+      }
+      if (run !== panelRun) return;
       if (!token) {
         status.textContent = errors.account_required;
         login.hidden = false;
         return;
       }
-      const run = panelRun;
       const payment = returned === 'retour';
-      const isCurrent = () => run === panelRun && token === getToken();
+      const isCurrent = () => run === panelRun && token === currentToken();
       if (payment) {
         waiting.hidden = false;
         billing.hidden = true;
@@ -714,6 +749,7 @@
       statusRefresh = null;
       form.hidden = true;
       code.value = '';
+      toggle.hidden = !getToken();
       toggle.setAttribute('aria-expanded', 'false');
       clearPreview();
       [login, creditLogin, alertsLogin].forEach(button => { button.hidden = !!getToken(); });
@@ -722,15 +758,16 @@
         countdown.hidden = true;
         rewards.hidden = true;
       }
+      guestNote.hidden = true;
       creditHistory.hidden = true;
       alertSection.hidden = true;
       billing.hidden = true;
       portal.hidden = true;
       subscription.hidden = true;
       waiting.hidden = true;
-      status.textContent = 'Chargement de ton compte…';
+      status.textContent = page === 'credits' ? 'Chargement du solde…' : 'Chargement de ton compte…';
       currentMessage('');
-      if (accountState && getToken()) showState(accountState);
+      if (accountState && (getToken() || page === 'credits')) showState(accountState);
       const returned = page === 'plus' ? billingReturn : null;
       if (page === 'plus' && getToken()) billingReturn = null;
       void refreshStatus(returned || (page === 'plus' ? 'gestion' : undefined));
@@ -1302,8 +1339,13 @@
     }
 
     window.crRunCreditTrip = async function (trip, run) {
-      const token = getToken();
-      const current = () => run === crTripRun && token === getToken();
+      let token;
+      try { token = await ensureCreditToken(); }
+      catch {
+        if (run === crTripRun && pageActuelle() === 'trajet') crTripStatus('Solde indisponible. Réessaie dans un instant.');
+        return;
+      }
+      const current = () => run === crTripRun && token === creditToken();
       if (!current() || pageActuelle() !== 'trajet') {
         if (current()) crTripStatus('');
         return;
@@ -1489,7 +1531,7 @@
       return protectAnalysis(analyzeStation, arguments, {center: {lat: station.lat, lon: station.lon}, radius: 5,
         period, fuel, stationId: String(station.id)}, req);
     };
-    window.crPlusAccess = {request: requestPlus, status: () => accountState, showState,
+    window.crPlusAccess = {request: requestPlus, creditToken, ensureCreditToken, status: () => accountState, showState,
       openCredits: () => openMoney('credits'), askCredit};
     if (['retour', 'annule', 'gestion'].includes(billingReturn)) {
       back.searchParams.delete('plus');

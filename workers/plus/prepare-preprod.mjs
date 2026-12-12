@@ -36,7 +36,7 @@ await writeFile(resolve(out, 'france/index.html'), html
   .replace("localStorage.setItem(CR_EMAIL_KEY,email);", "localStorage.setItem(CR_EMAIL_KEY,email.trim().toLowerCase());")
   .replace("localStorage.setItem(CR_EMAIL_KEY,email);", "localStorage.setItem(CR_EMAIL_KEY,email.trim().toLowerCase());")
   .replace(/<title>/, '<title>Préproduction · ')
-  .replace('</head>', '<script src="./compte-errors.js"></script><script>window.CR_PLUS_PREVIEW=true;\nwindow.addEventListener("load",function(){var url=new URL(location.href);if(url.searchParams.get("compte")==="connexion"){url.searchParams.delete("compte");history.replaceState(null,"",url);onboardingOuvrirCompte("login");}});</script></head>'));
+  .replace('</head>', '<script src="./compte-errors.js"></script><script>window.CR_PLUS_PREVIEW=true;window.CR_GUEST_CREDITS=true;\nwindow.addEventListener("load",function(){var url=new URL(location.href);if(url.searchParams.get("compte")==="connexion"){url.searchParams.delete("compte");history.replaceState(null,"",url);onboardingOuvrirCompte("login");}});</script></head>'));
 const manifest = JSON.parse(await readFile(resolve(root, 'manifest.json'), 'utf8'));
 Object.assign(manifest, {name: 'CarburantRadar Plus · Préproduction', short_name: 'CR Test', start_url: './france/'});
 await writeFile(resolve(out, 'manifest.json'), JSON.stringify(manifest));
