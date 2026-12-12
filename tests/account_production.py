@@ -18,6 +18,8 @@ proxy = "https://carburant-proxy.emilienzabukovec09.workers.dev"
 token = "a" * 48
 email = "account@example.invalid"
 requests = []
+startup_requests = []
+login_errors = []
 response_keys = {"/verify-email": "verified", "/account/reset": "reset", "/account/confirm-delete": "deleted"}
 def mock(route):
     url = urlparse(route.request.url)
@@ -34,13 +36,24 @@ def mock(route):
     if origin != proxy:
         route.abort()
         return
-    cors = {"Access-Control-Allow-Origin": host, "Access-Control-Allow-Headers": "content-type", "Access-Control-Allow-Methods": "POST, OPTIONS"}
+    cors = {"Access-Control-Allow-Origin": host, "Access-Control-Allow-Headers": "content-type, authorization", "Access-Control-Allow-Methods": "GET, POST, OPTIONS"}
     if route.request.method == 'OPTIONS':
         route.fulfill(status=204, headers=cors)
+        return
+    if url.path == "/" and route.request.method == "GET":
+        requests.append(("radar-public", url.query))
+        route.fulfill(json={"results":[{"id":"75001001","adresse":"12 rue de Rivoli","ville":"Paris",
+            "geom":{"lat":48.858,"lon":2.35},"horaires_automate_24_24":"Oui","e10_prix":1.72}]},headers=cors)
+        return
+    if url.path == "/account" and route.request.headers.get("authorization") == "Bearer " + "c" * 64:
+        startup_requests.append(route)
         return
     if url.path == "/login":
         assert route.request.method == "POST"
         requests.append((url.path, route.request.post_data_json))
+        if login_errors:
+            route.fulfill(status=503,json={"error":login_errors.pop(0)},headers=cors)
+            return
         route.fulfill(json={"ok": True, "token": "b" * 64, "data": {"favs": {}, "names": {}, "reps": [], "prefs": {}}}, headers=cors)
         return
     if url.path not in response_keys:
@@ -100,5 +113,25 @@ with sync_playwright() as pw:
                     "email": email, "password": "synthetic-browser-password", "country": country,
                 }
                 page.evaluate("localStorage.removeItem('cr_account_token'); localStorage.removeItem('cr_account_email')")
+            page.goto(f"{host}/france/")
+            with page.expect_response(lambda response: response.url.startswith(proxy + "/?") and response.status == 200):
+                page.evaluate("radarSetLocation({lat:48.8566,lon:2.3522},'Paris')")
+            assert any(path == "radar-public" for path,_ in requests)
+            expect(page.locator("#crRadarCost")).to_be_hidden()
+            page.evaluate("localStorage.setItem('cr_account_token', 'c'.repeat(64))")
+            page.goto(f"{host}/france/?compte=connexion",wait_until="domcontentloaded")
+            page.wait_for_load_state("load")
+            login_errors.append("service_unavailable")
+            page.evaluate("email => seConnecter(email,'synthetic-browser-password')",email)
+            assert page.get_by_text("Service momentanément indisponible. Réessaie plus tard.",exact=True).count() == 1
+            page.evaluate("email => seConnecter(email,'synthetic-browser-password')",email)
+            expect(page.locator("#compteEmailAffiche")).to_have_text(email)
+            assert startup_requests
+            with page.expect_response(lambda response: "/account?country=france" in response.url and response.status == 401):
+                startup_requests.pop().fulfill(status=401,json={"error":"authentication_required"},
+                    headers={"Access-Control-Allow-Origin":host})
+            page.wait_for_function("getToken() === 'b'.repeat(64)")
+            expect(page.locator("#compteEmailAffiche")).to_have_text(email)
+            assert page.evaluate("localStorage.getItem('cr_account_token')") == "b"*64
             page.close()
 print("Trois confirmations explicites et lien invalide vérifiés sur mobile et ordinateur. Inscriptions ES et IT vérifiées.")

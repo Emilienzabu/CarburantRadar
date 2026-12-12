@@ -2065,10 +2065,17 @@ function radarPlusActive(now){
 }
 function radarClock(){return radarServerTime+performance.now()-radarLocalTime;}
 function radarCanSearch(){
+  if(window.CR_FREE_PUBLIC_TOOLS)return true;
   var now=radarClock();
   return Boolean(radarPlusActive(now)||radarState?.radar?.expires>now);
 }
 function radarUpdateAccess(){
+  if(window.CR_FREE_PUBLIC_TOOLS){
+    document.getElementById('crRadarCost').hidden=true;
+    document.getElementById('crRadarNote').hidden=true;
+    document.getElementById('locBtn').removeAttribute('aria-describedby');
+    return;
+  }
   var now=radarClock(),plus=radarPlusActive(now);
   var remaining=Math.max(0,Math.ceil(((radarState?.radar?.expires||0)-now)/1000));
   var active=!plus&&remaining>0;
@@ -2174,8 +2181,9 @@ function radarShowCredits(){
 }
 function locate(explicit){
   var preview=window.CR_PLUS_PREVIEW;
-  var activate=preview&&explicit===true&&!radarCanSearch();
-  if(preview&&explicit===true&&!getToken()){window.crPlusAccess?.openCredits();return;}
+  var creditRadar=preview&&!window.CR_FREE_PUBLIC_TOOLS;
+  var activate=creditRadar&&explicit===true&&!radarCanSearch();
+  if(creditRadar&&explicit===true&&!getToken()){window.crPlusAccess?.openCredits();return;}
   if(preview&&radarSource==='address'&&explicit===true){
     if(!radarSelectedAddress){sstat('Sélectionne une adresse dans les suggestions.');document.getElementById('crRadarAddressInput').focus();return;}
     la=radarSelectedAddress.lat;lo=radarSelectedAddress.lon;
@@ -2279,7 +2287,7 @@ function radarProgressFinish(id){
   if(el){el.style.whiteSpace='';el.className='';}
 }
 function load(activate){
-  var preview=window.CR_PLUS_PREVIEW;
+  var preview=window.CR_PLUS_PREVIEW&&!window.CR_FREE_PUBLIC_TOOLS;
   if(preview&&!activate&&!radarCanSearch())return;
   var token=preview&&getToken();
   if(preview&&!token){if(activate)window.crPlusAccess?.openCredits();return;}
@@ -2751,7 +2759,7 @@ async function crTripExecute(dest,departure,destCoords,run){
     if(!destination||!crTripCoordValid(destination.lat,destination.lon))throw Error('destination');
     var dLat=destination.lat,dLon=destination.lon;
     trajetDestLat=dLat;trajetDestLon=dLon;
-    if(window.CR_PLUS_PREVIEW&&window.crRunCreditTrip){
+    if(window.CR_PLUS_PREVIEW&&!window.CR_FREE_PUBLIC_TOOLS&&window.crRunCreditTrip){
       await window.crRunCreditTrip({origin:origin,destination:destination,destinationName:dest,fuel:fuel},run);
       return;
     }
