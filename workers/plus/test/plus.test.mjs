@@ -109,6 +109,11 @@ test('la dernière utilisation ne peut servir qu’une fois, même en parallèle
 test('les codes respectent date limite, durée et accès à vie', async () => {
   const store = ledger();
   await assert.rejects(store.issue({months: 0, maxUses: 2}, start), {code: 'gift_settings_invalid'});
+  const oneMonth = await store.issue({months: 1, maxUses: 1}, start);
+  const activated = await store.redeem('one-month', oneMonth.code, start);
+  const expectedEnd = new Date(start);
+  expectedEnd.setUTCMonth(expectedEnd.getUTCMonth() + 1);
+  assert.equal(activated.plus.until, expectedEnd.getTime());
   const timed = await store.issue({months: 12, maxUses: 2, deadline: tomorrow}, start);
   await assert.rejects(store.redeem('a', timed.code, tomorrow), {code: 'code_expired'});
   const other = await store.issue({months: 6, maxUses: 2}, start);
