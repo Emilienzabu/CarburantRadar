@@ -178,14 +178,13 @@ def specifier(sujet, captures):
     categorie = sujet["categorie"]
     fiche = sujet["donnees"]
     if categorie == "ville_du_jour":
-        _, voix = CARBURANTS[sujet["carburant"]]
         prix = f"{fiche['prix_litre']:.3f}".rstrip("0").replace(".", ",").rstrip(",")
         defs = [{"id": "prix_ville", "min": 2.8,
-                 "texte": f"{voix} à {prix} euros le litre."},
+                 "texte": f"{prix} euros le litre."},
                 {"id": "adresse", "min": 3.3,
                  "texte": f"{fiche['adresse'].split(',')[0]}."},
                 {"id": "stations_comparees", "min": 2.7,
-                 "texte": "Le prix le plus bas du relevé."},
+                 "texte": "Le minimum relevé."},
                 {"id": "comparaison", "min": 3.4,
                  "texte": "Compare près de chez toi. Lien en bio."}]
         return defs, partial(PrixLocal, fiche, sujet["carburant"]), (3, 8)
