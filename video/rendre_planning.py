@@ -70,13 +70,14 @@ class PrixLocal(SujetBeige):
         for y in range(self.fond.height):
             intensite = 1 - abs(y - 580) / 1340
             d.line((0, y, 1080, y), fill=(int(15 + 24 * intensite), int(14 + 9 * intensite), 22))
+        self.prix_initial = self.carte_prix()
+        self.adresse = self.carte_adresse()
         self.lien = self.carte_lien()
-        self.cartons = {
-            "prix_ville": self.carte_prix(),
-            "adresse": self.carte_adresse(),
-            "stations_comparees": self.carte_stations(),
-            "comparaison": self.carte_comparaison(),
-        }
+        self.plan = self.plan_schematique()
+        self.etiquette = Image.new("RGBA", (260, 74))
+        d = ImageDraw.Draw(self.etiquette)
+        d.rounded_rectangle((0, 0, 259, 73), radius=25, fill=self.ORANGE)
+        self.texte(d, 18, 19, self.prix + " €/L", 39)
 
     def bloc_ajuste(self, d, texte, x, y, taille, largeur, lignes, couleur):
         segments = re.split(r"(?<=-)|(?<= )", texte)
@@ -113,26 +114,25 @@ class PrixLocal(SujetBeige):
         return img
 
     def carte_adresse(self):
-        img = Image.new("RGBA", (802, 535))
+        img = Image.new("RGBA", (720, 276))
         d = ImageDraw.Draw(img)
-        d.rounded_rectangle((0, 0, 801, 534), radius=36, fill=self.PANNEAU, outline="#534032", width=3)
-        self.texte(d, 120, 72, "Où faire le plein ?", 42, self.ORANGE)
-        self.bloc_ajuste(d, self.fiche["adresse"], 48, 180, 71, 700, 4, self.BLANC)
+        d.rounded_rectangle((0, 0, 719, 275), radius=30, fill=self.PANNEAU, outline="#805636", width=3)
+        self.texte(d, 30, 25, "Adresse de la station", 36, self.ORANGE)
+        self.bloc_ajuste(d, self.fiche["adresse"], 30, 85, 49, 655, 3, self.BLANC)
         return img
 
-    def carte_stations(self):
-        img = Image.new("RGBA", (802, 418))
+    @staticmethod
+    def plan_schematique():
+        img = Image.new("RGB", (1190, 1170), "#27252a")
         d = ImageDraw.Draw(img)
-        nombre = self.fiche["stations"]
-        self.bloc_ajuste(d, str(nombre), 32, 25, 206, 715, 1, self.ORANGE)
-        self.bloc_ajuste(d, "stations comparées", 32, 274, 74, 715, 2, self.BLANC)
-        return img
-
-    def carte_comparaison(self):
-        img = Image.new("RGBA", (802, 420))
-        d = ImageDraw.Draw(img)
-        self.texte(d, 20, 63, "Compare les prix", 83, self.BLANC)
-        self.texte(d, 20, 172, "près de chez toi", 83, self.BLANC)
+        d.polygon([(0, 720), (380, 660), (560, 840), (1190, 1010), (1190, 1120),
+                   (520, 945), (350, 765), (0, 840)], fill="#263d48")
+        for origine in range(-400, 1600, 165):
+            d.line([(origine, 0), (origine - 105, 405), (origine + 180, 780),
+                    (origine + 265, 1170)], fill="#51484a", width=11, joint="curve")
+        for origine in range(-250, 1250, 139):
+            d.line([(0, origine + 130), (450, origine), (900, origine - 50),
+                    (1190, origine + 35)], fill="#403a3f", width=8, joint="curve")
         return img
 
     def carte_lien(self):
@@ -142,59 +142,64 @@ class PrixLocal(SujetBeige):
         self.texte(d, 31, 21, "carburantradar.fr · lien en bio", 37)
         return img
 
+    @staticmethod
+    def coller(img, calque, x, y, opacite=1):
+        alpha = calque.getchannel("A")
+        if opacite < 1:
+            alpha = alpha.point(lambda a: round(a * opacite))
+        img.paste(calque, (round(x), round(y)), alpha)
+
     def frame(self, t):
         img = self.fond.copy()
         d = ImageDraw.Draw(img)
-        scene = next((scene for scene in reversed(self.scenes) if scene["start"] <= t), self.scenes[0])
-        identifiant = scene["id"]
-        temps = t - scene["start"]
-        avance = min(1, max(0, temps / scene["dur"]))
-        arrivee = an.progression(temps, 0, .21)
+        _, carte, adresse, mobile = self.scenes
+        zoom = an.progression(t, carte["start"], .66)
+        ouverture = an.progression(t, adresse["start"], .30)
+        recul = an.progression(t, mobile["start"], .48)
+        derive = an.progression(t, carte["start"], mobile["start"] - carte["start"])
 
-        d.rounded_rectangle((76, 222, 113, 231), radius=4, fill=self.ORANGE)
-        self.texte(d, 132, 204, "CarburantRadar", 39, self.BLANC)
-        if identifiant == "prix_ville":
-            self.bloc_ajuste(d, self.fiche["commune"], 76, 355, 106, 795, 2, self.BLANC)
+        self.texte(d, 76, 207, "CarburantRadar", 42, self.BLANC)
+        self.bloc_ajuste(d, self.fiche["commune"], 76, 351, 82, 795, 2, self.BLANC)
 
-        if identifiant != "prix_ville" and temps < .32:
-            # Un volet diagonal or ponctue la coupe derrière le carton.
-            angle = round(-470 + 1940 * an.progression(temps, 0, .32))
-            d.polygon([(angle, 300), (angle + 88, 300),
-                       (angle - 200, 1450), (angle - 288, 1450)], fill="#80501e")
+        if zoom:
+            x, y = round(76 + 82 * recul), round(570 + 14 * recul)
+            largeur, hauteur = round(804 - 166 * recul), round(790 - 110 * recul)
+            sx, sy = round(46 + 215 * derive), round(40 + 132 * derive)
+            plan = self.plan.crop((sx, sy, sx + 804, sy + 790))
+            plan = plan.resize((largeur, hauteur), Image.Resampling.BICUBIC)
+            fond_plan = img.crop((x, y, x + largeur, y + hauteur))
+            img.paste(Image.blend(fond_plan, plan, zoom), (x, y))
+            d.rounded_rectangle((x, y, x + largeur, y + hauteur), radius=21, outline="#64514a", width=3)
+            if zoom > .8:
+                self.texte(d, x + 24, y + hauteur - 55, "Carte schématique", 29, self.GRIS_CLAIR)
 
-        # Quatre entrées distinctes. Un seul carton reste dans le champ à chaque coupe.
-        carton = self.cartons[identifiant]
-        dx = dy = 0
-        if identifiant == "prix_ville":
-            rappel = an.progression(temps, .9, .18) - an.progression(temps, 1.08, .27)
-            echelle = .92 + .16 * arrivee - .065 * an.progression(temps, .21, .22) + .032 * rappel
-        elif identifiant == "adresse":
-            dx = round(292 * (1 - arrivee))
-            echelle = .97 + .05 * avance
-        elif identifiant == "stations_comparees":
-            dx = -round(280 * (1 - arrivee))
-            echelle = .93 + .07 * arrivee + .03 * avance
-        else:
-            dy = round(145 * (1 - arrivee))
-            echelle = .96 + .09 * arrivee - .035 * an.progression(temps, .21, .22)
+        # Le prix reste centré sur le futur repère pendant sa transformation.
+        cx, cy = 478, 850 - 90 * zoom - 20 * recul
+        if zoom < 1:
+            impulsion = .04 * (an.progression(t, 0, .17) - an.progression(t, .17, .24))
+            echelle = 1 + impulsion - .67 * zoom
+            prix = self.prix_initial.resize((round(802 * echelle), round(440 * echelle)),
+                                             Image.Resampling.BICUBIC)
+            self.coller(img, prix, cx - prix.width / 2, cy - prix.height / 2, 1 - zoom ** 2)
+        if zoom > .37:
+            epingle = an.progression(zoom, .37, .63)
+            halo = an.progression(t, carte["start"] + .4, .45)
+            if 0 < halo < 1:
+                rayon = round(20 + 70 * halo)
+                d.ellipse((cx-rayon, cy+46-rayon, cx+rayon, cy+46+rayon),
+                          outline="#a86a33", width=4)
+            self.coller(img, self.etiquette, cx - 130, cy - 37, epingle)
+            an.epingle(img, (cx, cy + 112), epingle, 23)
 
-        carton = carton.resize(
-            (round(carton.width * echelle), round(carton.height * echelle)), Image.Resampling.BICUBIC)
-        centre_y = 840 if identifiant == "prix_ville" else 906
-        debut_y = centre_y - carton.height // 2 + dy - round(69 * avance)
-        debut_x = 477 - carton.width // 2 + dx
-        img.paste(carton, (debut_x, debut_y), carton)
-        if identifiant == "adresse":
-            impact = an.progression(temps, .19, .23)
-            an.epingle(img, (debut_x + round(74 * echelle), debut_y + round(145 * echelle)),
-                       impact, 25 * echelle)
-        if identifiant == "comparaison":
-            arrivee_lien = an.progression(temps, .24, .24)
-            y = debut_y + 318 + round(62 * (1 - arrivee_lien))
-            if arrivee_lien:
-                lien = self.lien.resize((round(760 * (.84 + .16 * arrivee_lien)), 94),
-                                         Image.Resampling.BICUBIC)
-                img.paste(lien, (debut_x + 20, y), lien)
+        if ouverture:
+            y = cy + 126 + 38 * (1 - ouverture) - 25 * recul
+            largeur = round(self.adresse.width * (1 - .16 * recul))
+            hauteur = round(self.adresse.height * (1 - .16 * recul))
+            panneau = self.adresse.resize((largeur, hauteur), Image.Resampling.BICUBIC)
+            self.coller(img, panneau, cx - largeur / 2, y, ouverture)
+        if recul:
+            self.texte(d, 92, 1308, "Trouve les prix près de toi", 48, self.BLANC)
+            self.coller(img, self.lien, 76, 1395 + 65 * (1 - recul), recul)
         return img
 
 
@@ -205,10 +210,10 @@ def specifier(sujet, captures):
         prix = f"{fiche['prix_litre']:.3f}".rstrip("0").replace(".", ",").rstrip(",")
         defs = [{"id": "prix_ville", "min": 2.8,
                  "texte": f"{prix} euros le litre."},
-                {"id": "adresse", "min": 3.3,
+                {"id": "repere", "min": 2.4,
+                 "texte": "Voici la station."},
+                {"id": "adresse", "min": 3.4,
                  "texte": f"{fiche['adresse'].split(',')[0]}."},
-                {"id": "stations_comparees", "min": 2.7,
-                 "texte": "Le minimum relevé."},
                 {"id": "comparaison", "min": 3.4,
                  "texte": "Compare près de chez toi. Lien en bio."}]
         return defs, partial(PrixLocal, fiche, sujet["carburant"]), (3, 8)
@@ -266,7 +271,7 @@ def rendre(sujet, slot, destination, captures=None, voix_locale=False, decisions
         raise RuntimeError(f"{slot} : " + ", ".join(resultat.erreurs))
     ecrire_fiche(destination, id_video=slot, categorie=categorie, villes=sujet["villes"],
                   sujet=sujet["sujet"], carburant=sujet["carburant"], musique=musique,
-                  voix="espeak-ng" if voix_locale else voix_utilisee, identite_visuelle="prix-local-v6" if categorie == "ville_du_jour" else "beige-v1",
+                  voix="espeak-ng" if voix_locale else voix_utilisee, identite_visuelle="prix-local-v7" if categorie == "ville_du_jour" else "beige-v1",
                   experience=experience)
 
 
