@@ -217,10 +217,10 @@ def specifier(sujet, captures, *, ouverture="prix"):
     fiche = sujet["donnees"]
     if categorie == "ville_du_jour":
         prix = f"{fiche['prix_litre']:.3f}".rstrip("0").replace(".", ",").rstrip(",")
-        accroche = f"{prix} euros le litre."
+        accroche = f"{prix}."
         station = f"{fiche['adresse'].split(',')[0]}."
         if ouverture == "enjeu":
-            accroche, station = "Où faire le plein ?", accroche
+            accroche, station = "Où faire le plein ?", f"{prix} euros le litre."
         defs = [{"id": "prix_ville", "min": 1.75, "texte": accroche},
                 {"id": "adresse", "min": 3.25, "texte": station},
                 {"id": "comparaison", "min": 2.45, "texte": "Compare près de toi. Lien en bio."}]
