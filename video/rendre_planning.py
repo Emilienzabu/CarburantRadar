@@ -1,11 +1,14 @@
 """Génère les vidéos verticales du planning en mode aperçu."""
 import argparse
 import json
+import re
 from datetime import date, datetime
 from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zoneinfo import ZoneInfo
+
+from PIL import Image, ImageDraw
 
 import animations as an
 import audio
@@ -15,7 +18,7 @@ from metadonnees_video import ecrire_fiche
 from performance import choisir_musique
 from planning_quotidien import CRENEAUX
 from pilotes_beige import GRIS, MUSIQUES, ORANGE_TEXTE, SCENARIOS, Pilote, RenduBeige
-from rendu import wrap
+from rendu import truncate, wrap
 from vitrine import attacher_mots
 
 POLICES = Path(__file__).with_name("fonts")
@@ -30,26 +33,6 @@ class SujetBeige(RenduBeige):
     def bloc(self, d, texte, x, y, taille, largeur, couleur=an.NOIR):
         for i, ligne in enumerate(wrap(texte, self.fonts.get("bold", taille), largeur)):
             self.texte(d, x, y + i * (taille + 12), ligne, taille, couleur)
-
-    def prix_ville(self, img, d, a, t):
-        f = self.fiche
-        self.bloc(d, f["commune"], 88, 288, 94, 875)
-        self.texte(d, 90, 540, CARBURANTS[self.carburant][0], 56)
-        self.panneau(d, (88, 650, 968, 1120))
-        an.reveler(a, (142, 738), f"{f['prix_litre']:.3f}".replace(".", ",") + " €/L",
-                   self.fonts.get("bold", 128), an.progression(t, .08, .38), ORANGE_TEXTE)
-        self.texte(d, 145, 945, f"Minimum sur {f['stations']} stations", 45)
-        self.bloc(d, "D’après les derniers prix officiels", 90, 1285, 43, 850, GRIS)
-
-    def adresse(self, img, d, a, t):
-        f = self.fiche
-        self.texte(d, 88, 300, "Où faire le plein ?", 78)
-        an.epingle(a, (150, 610), an.progression(t, .12, .48), 37)
-        self.panneau(d, (88, 640, 968, 1200))
-        self.bloc(d, f["adresse"], 139, 745, 63, 770)
-        jour = datetime.fromisoformat(f["prix_releve_le"]).astimezone(ZoneInfo("Europe/Paris")).strftime("%d/%m/%Y")
-        self.texte(d, 141, 1070, f"Prix signalé le {jour}", 43, GRIS)
-        self.texte(d, 90, 1410, "carburantradar.fr", 58, ORANGE_TEXTE)
 
     def accroche(self, img, d, a, t):
         self.bloc(d, self.fiche["titre"], 88, 352, 86, 855)
@@ -69,17 +52,90 @@ class SujetBeige(RenduBeige):
             super().afficher_scene(scene, img, d, calque, t)
 
 
+class PrixLocal(SujetBeige):
+    """Carton dès la première image, dans la zone lisible de Reels et Shorts."""
+
+    ORANGE = "#ffae25"
+    BLANC = "#fff9ec"
+    GRIS_CLAIR = "#cbc5be"
+    PANNEAU = "#231e21"
+
+    def __init__(self, fiche, carburant, scenes):
+        super().__init__(fiche, carburant, scenes)
+        self.prix = f"{fiche['prix_litre']:.3f}".replace(".", ",")
+        self.jour = datetime.fromisoformat(fiche["prix_releve_le"]).astimezone(
+            ZoneInfo("Europe/Paris")).strftime("%d/%m/%Y")
+        self.fond = Image.new("RGB", (1080, 1920))
+        d = ImageDraw.Draw(self.fond)
+        for y in range(self.fond.height):
+            intensite = 1 - abs(y - 580) / 1340
+            d.line((0, y, 1080, y), fill=(int(15 + 24 * intensite), int(14 + 9 * intensite), 22))
+
+    def bloc_ajuste(self, d, texte, x, y, taille, largeur, lignes, couleur):
+        segments = re.split(r"(?<=-)|(?<= )", texte)
+        while True:
+            police = self.fonts.get("bold", taille)
+            lignes_texte = [""]
+            for segment in segments:
+                ligne = lignes_texte[-1] + segment
+                if lignes_texte[-1] and police.getlength(ligne.rstrip()) > largeur:
+                    lignes_texte.append(segment.lstrip())
+                else:
+                    lignes_texte[-1] = ligne
+            if taille <= 27 or (len(lignes_texte) <= lignes and
+                                all(police.getlength(l.rstrip()) <= largeur for l in lignes_texte)):
+                break
+            taille -= 3
+        for i, ligne in enumerate(lignes_texte[:lignes]):
+            if i == lignes - 1 and len(lignes_texte) > lignes:
+                ligne = " ".join(lignes_texte[i:])
+            self.texte(d, x, y + i * (taille + 12), truncate(ligne.rstrip(), police, largeur), taille, couleur)
+
+    def frame(self, t):
+        img = self.fond.copy()
+        d = ImageDraw.Draw(img)
+        scene = next((s for s in reversed(self.scenes) if s["start"] <= t), self.scenes[0])
+        adresse = scene["id"] == "adresse"
+
+        d.rounded_rectangle((76, 222, 113, 231), radius=4, fill=self.ORANGE)
+        self.texte(d, 132, 204, "CarburantRadar", 39, self.BLANC)
+        self.bloc_ajuste(d, self.fiche["commune"], 76, 338, 106, 795, 2, self.BLANC)
+
+        d.rounded_rectangle((76, 615, 878, 1055), radius=36, fill=self.PANNEAU, outline="#534032", width=3)
+        self.texte(d, 120, 668, CARBURANTS[self.carburant][0], 51, self.BLANC)
+        taille_prix = 182
+        while self.fonts.get("bold", taille_prix).getlength(self.prix) > 603:
+            taille_prix -= 4
+        self.texte(d, 111, 937 - taille_prix, self.prix, taille_prix, self.ORANGE)
+        largeur_prix = round(self.fonts.get("bold", taille_prix).getlength(self.prix))
+        self.texte(d, 133 + largeur_prix, 870, "€/L", 57, self.ORANGE)
+        self.texte(d, 121, 969, f"Minimum sur {self.fiche['stations']} stations", 41, self.GRIS_CLAIR)
+
+        if adresse:
+            self.texte(d, 76, 1104, "Où faire le plein ?", 42, self.ORANGE)
+            self.bloc_ajuste(d, self.fiche["adresse"], 76, 1167, 62, 800, 3, self.BLANC)
+        else:
+            self.texte(d, 76, 1117, f"Prix signalé le {self.jour}", 42, self.GRIS_CLAIR)
+        self.texte(d, 76, 1455, "Compare près de chez toi", 48, self.BLANC)
+        self.texte(d, 76, 1520, "carburantradar.fr · lien en bio", 38, self.ORANGE)
+        d.rounded_rectangle((76, 1595, 878, 1603), radius=4, fill="#554139")
+        avance = round(802 * min(1, max(0, t / self.total)))
+        if avance:
+            d.rounded_rectangle((76, 1595, 76 + avance, 1603), radius=4, fill=self.ORANGE)
+        return img
+
+
 def specifier(sujet, captures):
     categorie = sujet["categorie"]
     fiche = sujet["donnees"]
     if categorie == "ville_du_jour":
         _, voix = CARBURANTS[sujet["carburant"]]
         prix = f"{fiche['prix_litre']:.3f}".rstrip("0").replace(".", ",").rstrip(",")
-        defs = [{"id": "prix_ville", "min": 5.2,
-                 "texte": f"À {fiche['commune']}, {voix} à {prix} euros le litre. Voici où."},
-                {"id": "adresse", "min": 7.3,
-                 "texte": f"Voici l’adresse. {fiche['adresse'].split(',')[0]}."}]
-        return defs, partial(SujetBeige, fiche, sujet["carburant"]), (3, 8)
+        defs = [{"id": "prix_ville", "min": 3.8,
+                 "texte": f"{voix} à {prix} euros le litre, à {fiche['commune']}."},
+                {"id": "adresse", "min": 8.7,
+                 "texte": f"{fiche['adresse'].split(',')[0]}. Compare près de chez toi sur CarburantRadar."}]
+        return defs, partial(PrixLocal, fiche, sujet["carburant"]), (3, 8)
     if categorie == "astuce":
         defs = [{"id": "accroche", "min": 3.2, "texte": fiche["titre"]}]
         defs += [{"id": "conseil", "min": 3.2, "idx": i, "texte": texte}
@@ -134,7 +190,7 @@ def rendre(sujet, slot, destination, captures=None, voix_locale=False, decisions
         raise RuntimeError(f"{slot} : " + ", ".join(resultat.erreurs))
     ecrire_fiche(destination, id_video=slot, categorie=categorie, villes=sujet["villes"],
                   sujet=sujet["sujet"], carburant=sujet["carburant"], musique=musique,
-                  voix="espeak-ng" if voix_locale else voix_utilisee, identite_visuelle="beige-v1",
+                  voix="espeak-ng" if voix_locale else voix_utilisee, identite_visuelle="prix-local-v2" if categorie == "ville_du_jour" else "beige-v1",
                   experience=experience)
 
 
