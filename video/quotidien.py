@@ -110,7 +110,8 @@ def executer(session, cle, jour, creneau, sortie, maintenant, *, apercu=False):
     with etape_publication("Lecture du registre"):
         reservations = list(pages(session, "editorial"))
         lignes = reservations + list(pages(session, "publications"))
-    _, occupes = historique_editorial(lignes, jour)
+    with etape_publication("Lecture de l’historique éditorial"):
+        _, occupes = historique_editorial(lignes, jour)
     if creneau in occupes:
         print(f"Créneau {identifiant} déjà enregistré.")
         return
@@ -160,6 +161,9 @@ def executer(session, cle, jour, creneau, sortie, maintenant, *, apercu=False):
             except (OSError, RuntimeError) as err:
                 print(f"::warning::Archivage différé vers GitHub Actions ({type(err).__name__})")
     if resultat["etat"] != "complet":
+        detail = resultat.get("detail")
+        if isinstance(detail, str) and detail.isascii() and detail.replace("_", "").isalnum() and len(detail) < 70:
+            print(f"::error title=Réponse du Worker::{identifiant} · {detail}", flush=True)
         raise RuntimeError(f"Publication {identifiant} : {resultat['etat']}. Sujet conservé dans le registre.")
 
 

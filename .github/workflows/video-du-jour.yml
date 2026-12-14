@@ -80,6 +80,13 @@ jobs:
             exec python video/quotidien.py --apercu --creneau "$CRENEAU" --declenche-le "$DECLENCHE_LE" \
               --sortie video/sortie/video-du-jour.mp4
           fi
+          if [ "$EVENEMENT" = "workflow_dispatch" ] && [ "$PUBLIER" = "true" ] && [ "$FORMAT" = "planning" ]; then
+            case "$CRENEAU" in matin|soir) ;; *) echo "::error::Choisir matin ou soir pour publier un créneau éditorial"; exit 1 ;; esac
+            DECLENCHE_LE=$(date --iso-8601=seconds)
+            python -m pip install playwright==1.65.2
+            exec python video/quotidien.py --creneau "$CRENEAU" --declenche-le "$DECLENCHE_LE" \
+              --sortie video/sortie/video-du-jour.mp4
+          fi
           if [ "$EVENEMENT" = "schedule" ]; then
             case "$HORAIRE_PREVU" in
               "40 6 * * *") CRENEAU=matin ;;
