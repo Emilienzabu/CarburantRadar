@@ -1,6 +1,6 @@
 # SEO_REPORT — pages générées
 
-Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 14/12/2026 21:45 UTC. Rapport déterministe (aucun horodatage de génération).
+Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 14/12/2026 22:15 UTC. Rapport déterministe (aucun horodatage de génération).
 
 ## Volumétrie
 
@@ -35,7 +35,7 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 ## IndexNow (Bing, Yandex, Naver, Seznam)
 
-- 797 URLs signalées ; réponses HTTP : api.indexnow.org 200 (200 ou 202 = accepté).
+- En production, la soumission suit le déploiement et la vérification du sitemap public. Résultat dans GitHub Actions.
 
 ## Correctifs appliqués aux applications
 
@@ -92,10 +92,6 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 ## Validation
 
-- Erreurs : 0 ; avertissements : 4
-  - avertissement / : lien racine absolu (cassé sur un site de projet GitHub Pages) : /manifest.json
-  - avertissement /espagne/ : 5 balises H1
-  - avertissement /france/ : 5 balises H1
-  - avertissement /italie/ : 5 balises H1
+- Erreurs : 0 ; avertissements : 0
 - Test lien France : `/france/prix-carburant/avignon/` + `../../` → `/france/` (OK)
 
