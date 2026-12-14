@@ -25,14 +25,17 @@ for(const country of countries){
     .replace(/^[ \t]*fetch\(PROXY\+'\/track'[^\n]+$/gm,'');
   let html=base
     .replace(/function synchroniserVersServeur\(\)\{/,'function synchroniserVersServeur(){if(window.CR_ACCOUNT_MIGRATION)return;')
-    .replace(/fetch\(PROXY\+'\/account',\{headers:/g,"fetch(PROXY+'/account?country="+country+"',{headers:")
-    .replace(/if\(d\.ok\)\{appliquerDonneesServeur\(d\.data\);rafraichirApresSync\(\);\}/g,'if(d.ok){window.crMigrationProfile(d);}')
+    .replace("fetch(PROXY+'/account',{headers:{'Authorization':'Bearer '+getToken()}})",
+      "var crStartupToken=getToken();fetch(PROXY+'/account?country="+country+"',{headers:{'Authorization':'Bearer '+crStartupToken},cache:'no-store'})")
+    .replace(/if\(d\.ok\)\{appliquerDonneesServeur\(d\.data\);rafraichirApresSync\(\);\}/g,
+      'if(crStartupToken!==getToken())return;if(d.ok){window.crMigrationProfile(d);}')
     .replace(/else if\(d\.error==='Non authentifié'\|\|d\.error==='Compte introuvable'\)\{localStorage\.removeItem\(CR_TOKEN_KEY\);localStorage\.removeItem\(CR_EMAIL_KEY\);\}/g,
       "else if(d.error==='authentication_required'||d.error==='Non authentifié'||d.error==='Compte introuvable'){window.crMigrationExpire();}")
     .replace(/(id="compteAvertRecup"[^>]*>)[^<]*/,'$1')
     .replace(/<title>/,production?'<title>':'<title>Recette isolée · ')
     .replace('</head>', '<link rel="stylesheet" href="./migration-ui.css">'+(country==='france'?'':'<link rel="stylesheet" href="../france/plus.css">')+
-      '<script src="./migration-locales.js"></script><script>window.CR_ACCOUNT_MIGRATION=true;'+(country==='france'?'window.CR_PLUS_PREVIEW=true;':'')+'</script></head>')
+      '<script src="./migration-locales.js"></script><script>window.CR_ACCOUNT_MIGRATION=true;'+(country==='france'?
+        'window.CR_PLUS_PREVIEW=true;window.CR_GUEST_CREDITS=true;':'')+'</script></head>')
     .replace('</body>','<script src="./migration-account-bridge.js"></script>'+(country==='france'?'':'<script src="./migration-international.js"></script>')+'</body>');
   for(const key of profileKeys)html=html.replaceAll("'"+key+"'","'cr_migration_profile_"+country+"_"+key+"'").replaceAll('"'+key+'"','"cr_migration_profile_'+country+'_'+key+'"');
   if(production){

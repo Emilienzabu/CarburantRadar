@@ -2,6 +2,7 @@ import {DurableObject} from 'cloudflare:workers';
 import plus, {PlusState as BasePlusState} from './index.mjs';
 import {nearby} from './advanced.mjs';
 import {accountIdentity, forwardPlus} from './proxy.mjs';
+import {issueGuest, verifyGuest} from './guest-credits.mjs';
 import {Accounts} from './accounts.mjs';
 import {accountGateway, accountRequest} from './account-gateway.mjs';
 import {allowedTestRecipient, sendBrevo} from './brevo.mjs';
@@ -178,6 +179,11 @@ export async function servePreview(request, env) {
   }
   const call = (path, body) => env.PREVIEW_ACCOUNTS.getByName('test-only').fetch('https://accounts.internal' + path,
     {method: 'POST', body: JSON.stringify(body)});
+  if (pathname === '/plus/guest') {
+    if (request.method !== 'POST') return json({error: 'method_not_allowed'}, 405);
+    if (!env.PLUS_ADMIN_TOKEN || env.PLUS_ADMIN_TOKEN.length < 32) return json({error: 'plus_unavailable'}, 503);
+    return json({token: await issueGuest(env.PLUS_ADMIN_TOKEN)}, 201);
+  }
   if (pathname.startsWith('/plus/')) {
     const bindings = {
       PLUS_ADMIN_TOKEN: env.PLUS_ADMIN_TOKEN,
@@ -192,6 +198,7 @@ export async function servePreview(request, env) {
     };
     const authenticate = async request => {
       const token = tokenFrom(request);
+      if (token?.startsWith('guest.')) return verifyGuest(request.headers.get('Authorization'), env.PLUS_ADMIN_TOKEN);
       const response = await (secureToken(token) ? accountRequest(env, '/identity', {token}) : call('/identity', {token}));
       return (await response.json()).email || null;
     };

@@ -119,12 +119,12 @@ export async function exercise(env, ctx, inventoryStep, reviewOperator) {
   const account = await (await call('/account', undefined, tokenA)).json();
   check(account.data?.vehicles?.[0]?.name === 'Car' && account.data?.names?.['1'] === 'Test', 'preserved profile');
   const beforeCredits=await call('/plus/status', {}, tokenA);
-  check(beforeCredits.status===200&&(await beforeCredits.json()).credits===5,'credits linked');
+  check(beforeCredits.status===200&&(await beforeCredits.json()).credits===10,'credits linked');
   const evidence = {method: 'verified_device_review', evidence: crypto.randomUUID(), fingerprint: await legacyFingerprint(push)};
   check(await register.approvePush(erased, created, oldPush, evidence), 'verified alert import');
   check(!await register.approvePush(kept, created, oldPush, evidence), 'alert isolation');
   let state = await (await call('/plus/status', {}, tokenB)).json();
-  check(state.credits === 5 && state.alerts.length === 1 && state.alerts[0].paused && !state.alerts[0].active, 'paused import without debit');
+  check(state.credits === 10 && state.alerts.length === 1 && state.alerts[0].paused && !state.alerts[0].active, 'paused import without debit');
   check((await call('/unsubscribe', {key: oldPush}, tokenA)).status === 404, 'unauthorized alert');
   check((await call('/account/delete', {password}, tokenB)).status === 202, 'delete link');
   const deletionCode = await mail.code(erased, 'delete');
@@ -158,7 +158,7 @@ export async function exercise(env, ctx, inventoryStep, reviewOperator) {
   check(restoredStats.length===1&&restoredStats[0].email===kept&&restoredStats[0].uid==='two', 'D1 erase replay');
   check((await call('/account', undefined, tokenB)).status === 401, 'session revoked');
   const afterCredits=await call('/plus/status', {}, tokenA);
-  check(afterCredits.status===200&&(await afterCredits.json()).credits===5,'unaffected account');
+  check(afterCredits.status===200&&(await afterCredits.json()).credits===10,'unaffected account');
   const importJob=env.ITALY_REFRESH.getByName('italy-refresh-fixture');
   await importJob.initialize();
   const day=new Date().toISOString().slice(0,10);

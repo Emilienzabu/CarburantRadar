@@ -13,6 +13,17 @@
   }
   const form=document.getElementById('compteFormulaire'), connected=document.getElementById('compteConnecte');
   if(!form||!connected)return;
+  const accountActions=['doFav','openAddRepere','ouvrirAjoutRepereDepuisCarte','saveRepere',
+    'openRenameModal','saveRename','enregistrerDestinationFavorite'];
+  for(const name of accountActions){
+    const action=window[name];
+    if(typeof action!=='function')continue;
+    window[name]=function(...args){
+      if(getToken())return action.apply(this,args);
+      closeAllCtx();
+      openMenu('compte');
+    };
+  }
   const help=document.createElement('div');help.className='cr-migration-links';
   help.append(link(t.forgot,'recuperation'),link(t.claimLink,'historique'));
   form.append(help);
@@ -70,10 +81,11 @@
       const response=await fetch(new URL('/login',proxy),{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({email:email.trim().toLowerCase(),password,country}),cache:'no-store',redirect:'error'});
       const result=await response.json();
-      if(!response.ok||!result.ok){afficherErreurCompte(t[result.error]||t.invalid_credentials);return;}
+      if(!response.ok||!result.ok){afficherErreurCompte(t[result.error]||t.unavailable);return;}
       ready=false;
       if(localStorage.getItem('cr_account_email')!==email.trim().toLowerCase())clearProfileCache();
       localStorage.setItem('cr_account_token',result.token);localStorage.setItem('cr_account_email',email.trim().toLowerCase());
+      window.dispatchEvent(new Event('cr-activity-sign-in'));
       document.getElementById('compteEmail').value='';document.getElementById('compteMdp').value='';
       window.crMigrationProfile(result);fermerOnboarding(true);
     }catch{afficherErreurCompte(t.unavailable);}

@@ -1,4 +1,5 @@
 const operationRoutes = new Set(['/trip', '/alerts/add', '/alerts/edit', '/alerts/renew', '/alerts/toggle', '/alerts/remove']);
+const guestRoutes = new Set(['/status', '/claim', '/radar', '/trip', '/trip/available']);
 const routes = new Set(['/status', '/claim', '/preview', '/redeem', '/issue', '/gifts', '/gifts/uses', '/checkout', '/portal',
   '/stripe/webhook', '/radar', '/analysis', '/trip/available', '/simulation/start', '/simulation/finish', ...operationRoutes]);
 
@@ -44,8 +45,9 @@ export async function forwardPlus(request, env, headers, authenticate, isAdmin, 
     if (!payload || Array.isArray(payload) || typeof payload !== 'object') return fail('invalid_request', 400);
   } else {
     const identity = await authenticate(request, env);
+    if (identity?.guest && !guestRoutes.has(action) && !(preview && action.startsWith('/simulation/'))) return fail('account_required', 401);
     const email = typeof identity === 'string' ? identity : identity?.email;
-    if (typeof email !== 'string' || !email) return fail('account_required', 401);
+    if (!identity?.guest && (typeof email !== 'string' || !email)) return fail('account_required', 401);
     // The integrated secure proxy provides a single authenticated identity,
     // avoiding a second lookup that might see a re-created account.
     let created;
@@ -58,7 +60,7 @@ export async function forwardPlus(request, env, headers, authenticate, isAdmin, 
       const account = JSON.parse(raw);
       created = Number.isSafeInteger(account.cree) && account.cree > 0 ? account.cree : null;
     }
-    payload = {account: await accountIdentity(email, created), created};
+    payload = {account: identity?.guest || await accountIdentity(email, created), created};
     if (action === '/status') {
       const body = await request.json().catch(() => null);
       payload.refresh = body?.refresh === true;

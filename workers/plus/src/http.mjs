@@ -29,14 +29,17 @@ function reply(payload, status = 200) {
   return Response.json(payload, {status, headers: {'cache-control': 'no-store'}});
 }
 
+const guestActions = new Set(['/status', '/claim', '/radar', '/trip', '/trip/available', '/reward', '/simulation/start', '/simulation/finish']);
+
 function accountStatus(ledger, env, account, now, created, simulation) {
   const status = ledger.status(account, now, created);
   status.history = ledger.history(account);
   if (simulation) status.rewards = ledger.previewRewards(account, now);
-  const analysis = ledger.analysis(account, now);
-  if (env.PLUS_ANALYSIS_PREVIEW === '1') status.analysis = analysis;
   if (env.PLUS_RADAR_PREVIEW === '1') status.radar = ledger.radar(account, now);
   if (env.PLUS_TRIP_PREVIEW === '1') status.trip = true;
+  if (account.startsWith('guest:')) return {...status, guest: true};
+  const analysis = ledger.analysis(account, now);
+  if (env.PLUS_ANALYSIS_PREVIEW === '1') status.analysis = analysis;
   if (env.PLUS_ALERTS_PREVIEW === '1') {
     const preview = env.PLUS_ALERTS_DELIVERY !== '1';
     status.alerts = ledger.alerts(account, now, created, preview);
@@ -94,6 +97,8 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
     if (typeof account !== 'string' || !account.trim() || account.length > 256) {
       return reply({error: 'account_required'}, 401);
     }
+    const guest = account.startsWith('guest:');
+    if (guest && !guestActions.has(pathname)) return reply({error: 'account_required'}, 401);
     if (pathname !== '/erase' && ledger.isErased(account)) return reply({error: 'account_erased'}, 410);
     const simulation = preview && billingEnv.PLUS_REWARD_SIMULATION === '1' &&
       billingEnv.PLUS_BILLING_TEST === '1' && billingEnv.PLUS_BILLING_LIVE !== '1' &&
@@ -112,7 +117,7 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
         await eraseBillingAccount(ledger, billingEnv, account, now);
         return reply({erased: true});
       case '/status': {
-        try { await reconcileBilling(ledger, billingEnv, account, now, data.refresh === true); }
+        try { if (!guest) await reconcileBilling(ledger, billingEnv, account, now, data.refresh === true); }
         catch { /* L’accès déjà confirmé reste consultable si Stripe est indisponible. */ }
         return reply(status());
       }

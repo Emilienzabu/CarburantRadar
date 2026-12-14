@@ -55,6 +55,9 @@
         get('status').textContent=({historique:t.claimAccepted,verify:t.activated,reset:t.resetDone,delete:t.deleted,adopt:t.adopted,fresh:t.freshDone})[mode]||t.accepted;
       }
       if(['verify','reset'].includes(mode)){get('login-link').hidden=false;get('login-link').focus();}
+      if(mode==='reset'&&result.email&&typeof PasswordCredential==='function'&&navigator.credentials?.store){
+        navigator.credentials.store(new PasswordCredential({id:result.email,password:body.password})).catch(()=>{});
+      }
       if(['reset','delete'].includes(mode) && localStorage.getItem('cr_account_email')===result.email){
         for(const key of Object.keys(localStorage)) if(key.startsWith('cr_migration_profile_')) localStorage.removeItem(key);
         localStorage.removeItem('cr_account_token');localStorage.removeItem('cr_account_email');

@@ -7,6 +7,8 @@
   "vars": {
     "PLUS_BILLING_LIVE": "1",
     "PLUS_CHECKOUT_LIVE": "0",
+    "PLUS_RADAR_PREVIEW": "1",
+    "PLUS_TRIP_PREVIEW": "1",
     "STRIPE_MONTHLY_PRICE": "price_1Ul97qAErX883lfuTeIxWsOg",
     "STRIPE_YEARLY_PRICE": "price_1Ul9AgAErX883lfuF3bH8yNv",
     "STRIPE_RETURN_URL": "https://carburantradar.fr/france/"
