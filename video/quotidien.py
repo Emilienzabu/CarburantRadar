@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 from collections import Counter
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -93,23 +94,35 @@ def experience_du_jour(sujet, reservations, decisions):
                                f"quotidien-{paire + 1}", ordre + 1)
 
 
+@contextmanager
+def etape_publication(nom):
+    try:
+        yield
+    except (Exception, SystemExit) as erreur:
+        print(f"::error title=Vidéo du jour::{nom} a échoué ({type(erreur).__name__}).", flush=True)
+        raise
+
+
 def executer(session, cle, jour, creneau, sortie, maintenant):
     """Un créneau déjà connu conserve son sujet, même si le premier envoi est incertain."""
     identifiant = f"{jour}:{creneau}"
     # La route éditoriale vérifie aussi la disponibilité du journal anti-doublon.
-    reservations = list(pages(session, "editorial"))
-    lignes = reservations + list(pages(session, "publications"))
+    with etape_publication("Lecture du registre"):
+        reservations = list(pages(session, "editorial"))
+        lignes = reservations + list(pages(session, "publications"))
     _, occupes = historique_editorial(lignes, jour)
     if creneau in occupes:
         print(f"Créneau {identifiant} déjà enregistré.")
         return
-    plan = preparer(jour, lignes, maintenant)
-    sujet = next((s for s in plan if s["creneau"] == creneau), None)
-    if sujet is None:
-        raise RuntimeError(f"Aucun sujet éligible pour {identifiant}")
+    with etape_publication("Sélection du sujet"):
+        plan = preparer(jour, lignes, maintenant)
+        sujet = next((s for s in plan if s["creneau"] == creneau), None)
+        if sujet is None:
+            raise RuntimeError(f"Aucun sujet éligible pour {identifiant}")
 
-    captures = (images_mobiles(sortie.parent / "captures")
-                if sujet["categorie"] in ("fonctionnement", "avantage") else None)
+    with etape_publication("Captures de l’application"):
+        captures = (images_mobiles(sortie.parent / "captures")
+                    if sujet["categorie"] in ("fonctionnement", "avantage") else None)
     decisions, experience = (), None
     try:
         decisions = appel(session, "GET", "decisions")["experiences"]
@@ -119,15 +132,19 @@ def executer(session, cle, jour, creneau, sortie, maintenant):
         decisions, experience = (), None
         textes = textes_publication(sujet)
         print("::warning::Rapport d’apprentissage indisponible. Variantes de référence utilisées.")
-    rendre(sujet, identifiant, sortie, captures, decisions=decisions, experience=experience)
-    fiche = json.loads(sortie.with_suffix(".creation.json").read_text(encoding="utf-8"))
+    with etape_publication("Rendu et contrôle de la vidéo"):
+        rendre(sujet, identifiant, sortie, captures, decisions=decisions, experience=experience)
+        fiche = json.loads(sortie.with_suffix(".creation.json").read_text(encoding="utf-8"))
     reservation = {k: fiche[k] for k in ("id_video", "categorie", "villes", "carburant", "sujet", "sha256")}
     if experience:
         reservation["experience"] = experience
-    if not appel(session, "POST", "editorial", json=reservation)["reserve"]:
+    with etape_publication("Réservation du créneau"):
+        reserve = appel(session, "POST", "editorial", json=reservation)["reserve"]
+    if not reserve:
         print(f"Créneau {identifiant} réservé par une autre exécution.")
         return
-    resultat = publier(sortie, None, cle, identifiant, textes=textes, url=URL_EDITORIALE)
+    with etape_publication("Envoi au Worker de publication"):
+        resultat = publier(sortie, None, cle, identifiant, textes=textes, url=URL_EDITORIALE)
     ecrire_resume(identifiant, {"format": sujet["categorie"]}, resultat)
     manquants = ecrire_recu(sortie, fiche, resultat.get("references", {}), datetime.now(timezone.utc))
     for plateforme in manquants:

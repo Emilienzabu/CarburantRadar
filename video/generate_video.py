@@ -170,6 +170,10 @@ def publier(chemin, info, cle, slot_id, *, textes=None, url=WORKER_URL):
 
 def ecrire_resume(slot_id, info, resultat):
     """Résumé lisible dans l'onglet de l'exécution GitHub (variable GITHUB_STEP_SUMMARY, fournie par Actions)."""
+    etat = resultat["etat"]
+    if etat in {"partiel", "incertain", "echec", "bloque", "refuse"}:
+        niveau = "warning" if etat == "partiel" else "error"
+        log(f"::{niveau} title=Publication vidéo::Créneau {slot_id} · envoi {etat}. Vérifier les plateformes avant toute relance.")
     chemin = os.environ.get("GITHUB_STEP_SUMMARY")
     if not chemin:
         return
@@ -270,6 +274,7 @@ def main():
         else:
             clips = audio.synth_clips(scenes_def, tmp, args.voix, log)
             if args.publier and any(c is None for c in clips):
+                log("::error title=Vidéo du jour::Synthèse vocale indisponible après les tentatives de rendu.")
                 raise SystemExit("Voix indisponible : rien n'est publié (une vidéo sans voix ne serait pas au niveau). "
                                  "Relance le workflow un peu plus tard.")
             scenes = audio.planifier(scenes_def, clips)
