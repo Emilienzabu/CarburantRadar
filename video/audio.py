@@ -93,7 +93,7 @@ def _moyenne_glissante(x, fenetre):
     return ((cs[fenetre:] - cs[:-fenetre]) / fenetre)[: len(x)].astype(np.float32)
 
 
-def mixer(scenes, clips, seed):
+def mixer(scenes, clips, seed, *, rythme=False):
     total = scenes[-1]["start"] + scenes[-1]["dur"]
     n = int(total * SR)
     voix = np.zeros(n, dtype=np.float32)
@@ -104,7 +104,18 @@ def mixer(scenes, clips, seed):
         e = min(n, s + len(clip))
         voix[s:e] += clip[: e - s]
 
-    musique = render_music(total, seed)
+    musique = render_music(total, seed, rythme=True) if rythme else render_music(total, seed)
+    if rythme:
+        # Accent court à chaque coupe, mixé avec la musique avant l’atténuation sous la voix.
+        t = np.arange(int(.14 * SR)) / SR
+        impact = (.23 * np.sin(2 * np.pi * (68 * t + 6 * (1 - np.exp(-32 * t)))) *
+                  np.exp(-32 * t))
+        impact *= np.minimum(1, t / .004)
+        for scene in scenes:
+            debut = round(scene["start"] * SR)
+            longueur = min(len(impact), n - debut)
+            musique[debut:debut + longueur] += impact[:longueur, None]
+
 
     if voix.any():
         env = np.sqrt(_moyenne_glissante(voix ** 2, int(0.12 * SR)))

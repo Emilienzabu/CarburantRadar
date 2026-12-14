@@ -70,6 +70,7 @@ class PrixLocal(SujetBeige):
         for y in range(self.fond.height):
             intensite = 1 - abs(y - 580) / 1340
             d.line((0, y, 1080, y), fill=(int(15 + 24 * intensite), int(14 + 9 * intensite), 22))
+        self.lien = self.carte_lien()
         self.cartons = {
             "prix_ville": self.carte_prix(),
             "adresse": self.carte_adresse(),
@@ -115,7 +116,6 @@ class PrixLocal(SujetBeige):
         img = Image.new("RGBA", (802, 535))
         d = ImageDraw.Draw(img)
         d.rounded_rectangle((0, 0, 801, 534), radius=36, fill=self.PANNEAU, outline="#534032", width=3)
-        an.epingle(img, (74, 145), 1, 25)
         self.texte(d, 120, 72, "Où faire le plein ?", 42, self.ORANGE)
         self.bloc_ajuste(d, self.fiche["adresse"], 48, 180, 71, 700, 4, self.BLANC)
         return img
@@ -133,8 +133,13 @@ class PrixLocal(SujetBeige):
         d = ImageDraw.Draw(img)
         self.texte(d, 20, 63, "Compare les prix", 83, self.BLANC)
         self.texte(d, 20, 172, "près de chez toi", 83, self.BLANC)
-        d.rounded_rectangle((20, 318, 780, 412), radius=25, fill=self.ORANGE)
-        self.texte(d, 51, 339, "carburantradar.fr · lien en bio", 37)
+        return img
+
+    def carte_lien(self):
+        img = Image.new("RGBA", (760, 94))
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle((0, 0, 759, 93), radius=25, fill=self.ORANGE)
+        self.texte(d, 31, 21, "carburantradar.fr · lien en bio", 37)
         return img
 
     def frame(self, t):
@@ -151,16 +156,23 @@ class PrixLocal(SujetBeige):
         if identifiant == "prix_ville":
             self.bloc_ajuste(d, self.fiche["commune"], 76, 355, 106, 795, 2, self.BLANC)
 
+        if identifiant != "prix_ville" and temps < .32:
+            # Un volet diagonal or ponctue la coupe derrière le carton.
+            angle = round(-470 + 1940 * an.progression(temps, 0, .32))
+            d.polygon([(angle, 300), (angle + 88, 300),
+                       (angle - 200, 1450), (angle - 288, 1450)], fill="#80501e")
+
         # Quatre entrées distinctes. Un seul carton reste dans le champ à chaque coupe.
         carton = self.cartons[identifiant]
         dx = dy = 0
         if identifiant == "prix_ville":
-            echelle = .94 + .12 * arrivee - .045 * an.progression(temps, .21, .22)
+            rappel = an.progression(temps, .9, .18) - an.progression(temps, 1.08, .27)
+            echelle = .92 + .16 * arrivee - .065 * an.progression(temps, .21, .22) + .032 * rappel
         elif identifiant == "adresse":
-            dx = round(162 * (1 - arrivee))
+            dx = round(292 * (1 - arrivee))
             echelle = .97 + .05 * avance
         elif identifiant == "stations_comparees":
-            dx = -round(146 * (1 - arrivee))
+            dx = -round(280 * (1 - arrivee))
             echelle = .93 + .07 * arrivee + .03 * avance
         else:
             dy = round(145 * (1 - arrivee))
@@ -170,7 +182,19 @@ class PrixLocal(SujetBeige):
             (round(carton.width * echelle), round(carton.height * echelle)), Image.Resampling.BICUBIC)
         centre_y = 840 if identifiant == "prix_ville" else 906
         debut_y = centre_y - carton.height // 2 + dy - round(69 * avance)
-        img.paste(carton, (477 - carton.width // 2 + dx, debut_y), carton)
+        debut_x = 477 - carton.width // 2 + dx
+        img.paste(carton, (debut_x, debut_y), carton)
+        if identifiant == "adresse":
+            impact = an.progression(temps, .19, .23)
+            an.epingle(img, (debut_x + round(74 * echelle), debut_y + round(145 * echelle)),
+                       impact, 25 * echelle)
+        if identifiant == "comparaison":
+            arrivee_lien = an.progression(temps, .24, .24)
+            y = debut_y + 318 + round(62 * (1 - arrivee_lien))
+            if arrivee_lien:
+                lien = self.lien.resize((round(760 * (.84 + .16 * arrivee_lien)), 94),
+                                         Image.Resampling.BICUBIC)
+                img.paste(lien, (debut_x + 20, y), lien)
         return img
 
 
@@ -230,7 +254,7 @@ def rendre(sujet, slot, destination, captures=None, voix_locale=False, decisions
         scenes = audio.planifier(defs, clips, debut=.2, fin=.65)
         attacher_mots(scenes, defs, mots)
         wav = str(Path(dossier) / "mix.wav")
-        audio.ecrire_wav(wav, audio.mixer(scenes, clips, seed=musique))
+        audio.ecrire_wav(wav, audio.mixer(scenes, clips, seed=musique, rythme=categorie == "ville_du_jour"))
         rendu = creer_rendu(scenes)
         rendu.encode(wav, str(destination))
 
@@ -242,7 +266,7 @@ def rendre(sujet, slot, destination, captures=None, voix_locale=False, decisions
         raise RuntimeError(f"{slot} : " + ", ".join(resultat.erreurs))
     ecrire_fiche(destination, id_video=slot, categorie=categorie, villes=sujet["villes"],
                   sujet=sujet["sujet"], carburant=sujet["carburant"], musique=musique,
-                  voix="espeak-ng" if voix_locale else voix_utilisee, identite_visuelle="prix-local-v5" if categorie == "ville_du_jour" else "beige-v1",
+                  voix="espeak-ng" if voix_locale else voix_utilisee, identite_visuelle="prix-local-v6" if categorie == "ville_du_jour" else "beige-v1",
                   experience=experience)
 
 
