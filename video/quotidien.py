@@ -121,9 +121,19 @@ def executer(session, cle, jour, creneau, sortie, maintenant, *, apercu=False):
         if sujet is None:
             raise RuntimeError(f"Aucun sujet éligible pour {identifiant}")
 
-    with etape_publication("Captures de l’application"):
-        captures = (images_mobiles(sortie.parent / "captures")
-                    if sujet["categorie"] in ("fonctionnement", "avantage") else None)
+    captures = None
+    if sujet["categorie"] in ("fonctionnement", "avantage"):
+        from playwright.sync_api import TimeoutError as CaptureTimeout
+
+        try:
+            captures = images_mobiles(sortie.parent / "captures")
+        except (CaptureTimeout, AssertionError, subprocess.CalledProcessError) as erreur:
+            print(f"::warning title=Captures mobiles::{type(erreur).__name__}. Sélection d’un sujet sans capture.", flush=True)
+            with etape_publication("Sélection du sujet de secours"):
+                plan = preparer(jour, lignes, maintenant, sans_captures=True)
+                sujet = next((s for s in plan if s["creneau"] == creneau), None)
+                if sujet is None:
+                    raise RuntimeError(f"Aucun sujet de secours pour {identifiant}") from erreur
     decisions, experience = (), None
     try:
         decisions = appel(session, "GET", "decisions")["experiences"]

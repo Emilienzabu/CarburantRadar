@@ -86,7 +86,7 @@ def fiches_comparaisons(historique, jour, villes_utilisees):
             yield Sujet(fiche["categorie"], v, carburant), fiche
 
 
-def planifier(jour, villes, stations, historique_prix, publications, maintenant):
+def planifier(jour, villes, stations, historique_prix, publications, maintenant, *, sans_captures=False):
     """Renvoie uniquement les sujets encore disponibles pour ce jour."""
     publications = list(publications)
     villes_utilisees = {identite_commune(v) for _, sujet in publications for v in sujet.villes}
@@ -94,7 +94,8 @@ def planifier(jour, villes, stations, historique_prix, publications, maintenant)
                                stations, maintenant)
     sujets = dict(communes)
     sujets.update((Sujet("astuce", sujet=a["titre"]), a) for a in ASTUCES if not a.get("app_uniquement"))
-    sujets.update((s, {"scenario": s.sujet}) for s in PROJETS_APP)
+    if not sans_captures:
+        sujets.update((s, {"scenario": s.sujet}) for s in PROJETS_APP)
     sujets.update(fiches_comparaisons(historique_prix, jour, villes_utilisees))
     choix = choisir(jour, sujets, publications)
     return [{**asdict(s), "donnees": sujets[s]} for s in choix]
@@ -133,7 +134,7 @@ def historique_editorial(lignes, jour):
     return historiques, occupes
 
 
-def preparer(jour, lignes, maintenant, historique_prix=RACINE / "france/prix-carburant/history.json", stations=None):
+def preparer(jour, lignes, maintenant, historique_prix=RACINE / "france/prix-carburant/history.json", stations=None, *, sans_captures=False):
     publications, occupes = historique_editorial(lignes, jour)
     if len(occupes) == len(CRENEAUX):
         return []
@@ -143,7 +144,7 @@ def preparer(jour, lignes, maintenant, historique_prix=RACINE / "france/prix-car
     historique = json.loads(historique_prix.read_text(encoding="utf-8"))
     releves, _ = data_fr.load(stations)
     villes += discover(releves, villes, previous_slugs(pages))
-    plan = planifier(jour, villes, releves, historique, publications, maintenant)
+    plan = planifier(jour, villes, releves, historique, publications, maintenant, sans_captures=sans_captures)
     for creneau, sujet in zip((c for c in CRENEAUX if c not in occupes), plan):
         sujet["creneau"] = creneau
     return plan
