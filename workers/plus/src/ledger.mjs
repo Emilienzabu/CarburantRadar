@@ -41,7 +41,7 @@ export class PlusLedger {
     sql.exec(`
       CREATE TABLE IF NOT EXISTS member (
         account TEXT PRIMARY KEY NOT NULL,
-        credits INTEGER NOT NULL DEFAULT 5,
+        credits INTEGER NOT NULL,
         last_claim TEXT NOT NULL,
         gift_until INTEGER,
         gift_lifetime INTEGER NOT NULL DEFAULT 0
@@ -174,7 +174,7 @@ export class PlusLedger {
     const existing = this.row('SELECT * FROM member WHERE account = ?', account);
     if (existing) return existing;
     // L’ancienne colonne reste présente pour les bases déjà déployées.
-    this.sql.exec("INSERT INTO member(account, last_claim) VALUES (?, '')", account);
+    this.sql.exec("INSERT INTO member(account, last_claim, credits) VALUES (?, '', 10)", account);
     return this.row('SELECT * FROM member WHERE account = ?', account);
   }
 

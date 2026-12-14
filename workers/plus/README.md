@@ -2,7 +2,7 @@
 
 Ce service gère les crédits, les codes offerts et les abonnements Stripe. Le compte et la session restent vérifiés par `carburant-proxy`.
 
-- Le solde démarre à cinq crédits sur chaque compte. La première récupération d’un crédit gratuit est possible immédiatement. Chaque récupération suivante est disponible 24 heures après la précédente. Les crédits réclamés s’accumulent.
+- Le solde démarre à dix crédits sur chaque nouveau compte. La première récupération d’un crédit gratuit est possible immédiatement. Chaque récupération suivante est disponible 24 heures après la précédente. Les crédits réclamés s’accumulent.
 - Les codes offrent six mois, douze mois ou un accès à vie. Une durée offerte prolonge un accès temporaire en cours. Les codes peuvent avoir une échéance et un quota global. Chaque compte peut utiliser un code une seule fois.
 - L’identifiant transmis au service Plus est dérivé de l’identité et de la date de création vérifiées par le service de compte. Les codes sont conservés sous forme d’empreintes.
 
@@ -153,6 +153,6 @@ Les tests exercent SQL avec une base SQLite en mémoire, les routes du proxy et 
 
 ### Crédits invités en France
 
-Le solde invité démarre à cinq crédits sur un navigateur. Son jeton signé est distinct de la session d’un compte. Une connexion utilise le solde du compte et une déconnexion permet de retrouver le solde invité.
+Le solde invité démarre à dix crédits sur un navigateur. Son jeton signé est distinct de la session d’un compte. Une connexion utilise le solde du compte et une déconnexion permet de retrouver le solde invité.
 
 Pour la mise en service, déployer le Worker Plus privé avec le Radar et le Trajet actifs, puis le proxy de production avec `PLUS_GUEST_CREDITS=1` et le secret existant `MIGRATION_REGISTRY_SECRET`. Vérifier le point d’entrée invité avant de publier les pages générées. La simulation publicitaire reste réservée à la préproduction. Une intégration publicitaire réelle doit confirmer la récompense côté serveur avant d’appeler le point d’entrée privé `/reward`.

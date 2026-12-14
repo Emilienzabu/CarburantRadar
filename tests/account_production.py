@@ -48,7 +48,7 @@ def mock(route):
     if url.path in ("/plus/status", "/plus/radar") and route.request.headers.get("authorization") == "Bearer guest.fixture":
         radar = url.path == "/plus/radar"
         requests.append((url.path, route.request.post_data_json))
-        result = {"credits": 4 if radar else 5, "guest": True, "plus": {"active": False}}
+        result = {"credits": 9 if radar else 10, "guest": True, "plus": {"active": False}}
         if radar:
             result["results"] = [{"id":"75001001","adresse":"12 rue de Rivoli","ville":"Paris",
                 "geom":{"lat":48.858,"lon":2.35},"horaires_automate_24_24":"Oui","e10_prix":1.72}]
@@ -124,7 +124,7 @@ with sync_playwright() as pw:
                 page.evaluate("localStorage.removeItem('cr_account_token'); localStorage.removeItem('cr_account_email')")
             page.goto(f"{host}/france/")
             page.evaluate("window.crPlusAccess.openCredits()")
-            expect(page.locator("[data-credit-number]")).to_have_text("5")
+            expect(page.locator("[data-credit-number]")).to_have_text("10")
             assert page.evaluate("getToken()") is None
             expect(page.locator("[data-guest-credit-note]")).to_be_visible()
             page.evaluate("showPage('radar'); radarSetLocation({lat:48.8566,lon:2.3522},'Paris')")
@@ -132,7 +132,7 @@ with sync_playwright() as pw:
             with page.expect_response(lambda response: response.url == proxy + "/plus/radar" and response.status == 200) as radar:
                 page.evaluate("locate(true)")
             assert radar.value.request.post_data_json["activate"] is True
-            expect(page.locator("[data-credit-number]")).to_have_text("4")
+            expect(page.locator("[data-credit-number]")).to_have_text("9")
             page.reload()
             assert page.evaluate("window.crPlusAccess.creditToken()") == "guest.fixture"
             page.evaluate("doFav('75001001')")

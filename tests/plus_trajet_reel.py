@@ -55,7 +55,7 @@ with sync_playwright() as pw:
         search = page.get_by_role("button", name="Trouver la meilleure station")
         result = page.locator("#trajetResult")
         before = comparison_state(context, token)
-        assert before["credits"] == 5 and not before["plus"]["active"]
+        assert before["credits"] == 10 and not before["plus"]["active"]
         expect(page.get_by_role("button", name="Crédits disponibles : 5")).to_be_visible()
 
         expect(gps).to_be_checked()
@@ -68,7 +68,7 @@ with sync_playwright() as pw:
         search.click()
         confirmation = page.get_by_role("dialog", name="Calculer mon trajet")
         expect(confirmation.get_by_text("Il te restera 4 crédits.")).to_be_visible()
-        assert comparison_state(context, token)["credits"] == 5
+        assert comparison_state(context, token)["credits"] == 10
         if SCREENSHOTS:
             Path(SCREENSHOTS).mkdir(parents=True, exist_ok=True)
             page.screenshot(path=Path(SCREENSHOTS, f"trajet-confirmation-{label}.png"), animations="disabled")
@@ -77,7 +77,7 @@ with sync_playwright() as pw:
         response = call.value
         assert response.ok, response.text()
         comparison = response.json()
-        assert comparison["credits"] == 4 and comparison["result"]["verified"] >= 2
+        assert comparison["credits"] == 9 and comparison["result"]["verified"] >= 2
         expect(page.get_by_role("button", name="Crédits disponibles : 4")).to_be_visible()
         expect(result.locator(".cr-trip-compare-card.recommended")).to_be_visible()
         manual_origin = page.evaluate("window.crTripVerifiedMeta.origin")
@@ -93,13 +93,13 @@ with sync_playwright() as pw:
             expect(recommended.get_by_text(metric, exact=True)).to_be_visible()
         retry = context.request.post(ORIGIN + "/plus/trip", data=response.request.post_data_json,
                                      headers={"Authorization": f"Bearer {token}"})
-        assert retry.ok and retry.json()["credits"] == 4
+        assert retry.ok and retry.json()["credits"] == 9
         with page.expect_response(lambda response: response.url == ORIGIN + "/plus/trip/available") as cached_call:
             search.click()
         assert cached_call.value.json()["result"] == comparison["result"]
         expect(search).to_be_enabled()
         expect(confirmation).to_be_hidden()
-        assert comparison_state(context, token)["credits"] == 4
+        assert comparison_state(context, token)["credits"] == 9
         if SCREENSHOTS:
             page.screenshot(path=Path(SCREENSHOTS, f"trajet-{label}.png"), full_page=True)
 
@@ -134,7 +134,7 @@ with sync_playwright() as pw:
         assert gps_origin == {"lat": PARIS["latitude"], "lon": PARIS["longitude"]}
         expect(recommended.locator("a.go")).to_have_attribute("href",
             pattern(r"origin=48\.8566(?:%2C|,)2\.3522"))
-        assert comparison_state(context, token)["credits"] == 3
+        assert comparison_state(context, token)["credits"] == 8
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         print(f"{label}: départ manuel et GPS, {comparison['result']['verified']} détours, crédits 5 -> 4 -> 4 -> 3", flush=True)
         context.close()

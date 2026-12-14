@@ -49,12 +49,12 @@ function request(path, body, headers = {}) {
 
 test('première récupération immédiate puis délai glissant de 24 heures', () => {
   const store = ledger();
-  assert.equal(store.status('a', start, start).credits, 5);
+  assert.equal(store.status('a', start, start).credits, 10);
   assert.equal(store.status('a', start, start).nextClaimAt, null);
   assert.equal(store.claim('a', start, start).claimed, true);
   assert.equal(store.claim('a', tomorrow, start).claimed, false);
   assert.equal(store.claim('a', start + 86399999).claimed, false);
-  assert.equal(store.claim('a', start + 86400000).credits, 7);
+  assert.equal(store.claim('a', start + 86400000).credits, 12);
   assert.equal(store.status('a', start + 86400000).nextClaimAt, start + 172800000);
 });
 
@@ -77,7 +77,7 @@ test('deux demandes simultanées de crédit quotidien ne donnent qu’un crédit
   const claim = () => handleRequest(request('/claim', {account: 'a', created: start, credits: 100}), store, adminToken, tomorrow);
   const results = await Promise.all([claim(), claim()].map(async response => (await response).json()));
   assert.equal(results.filter(result => result.claimed).length, 1);
-  assert.ok(results.every(result => result.credits === 6 && !result.canClaimToday));
+  assert.ok(results.every(result => result.credits === 11 && !result.canClaimToday));
   assert.equal(store.history('a').length, 1);
 });
 
@@ -92,7 +92,7 @@ test('un code temporaire affiche son échéance puis expire sans changer le sold
   assert.equal((await store.redeem('a', code, today)).plus.until, end);
   assert.equal(store.status('a', end - 1).plus.active, true);
   assert.equal(store.status('a', end).plus.active, false);
-  assert.equal(store.status('a', end).credits, 5);
+  assert.equal(store.status('a', end).credits, 10);
 });
 
 test('la dernière utilisation ne peut servir qu’une fois, même en parallèle', async () => {
@@ -143,11 +143,11 @@ test('le proxy ne fait confiance qu’à la session et contrôle la création de
   assert.equal((await handleRequest(request('/issue', {months: null, maxUses: 1}), store, adminToken, start)).status, 403);
   const {code} = await (await call('issue', {months: null, maxUses: 1}, {'x-admin-key': 'authorized-test'})).json();
   const claimed = await (await call('claim', {account: 'forged', created: 1}, {authorization: 'one'})).json();
-  assert.equal(claimed.credits, 6);
+  assert.equal(claimed.credits, 11);
   const redeemed = await call('redeem', {code}, {authorization: 'one'});
   assert.equal(redeemed.headers.get('cache-control'), 'no-store');
   assert.deepEqual(await (await call('status', {}, {authorization: 'two'})).json(), {
-    credits: 6, canClaimToday: false, plus: {active: true, lifetime: true, until: null},
+    credits: 11, canClaimToday: false, plus: {active: true, lifetime: true, until: null},
     lastClaimAt: tomorrow, nextClaimAt: tomorrow + 86400000, serverTime: tomorrow,
     history: [{id: 1, amount: 1, reason: 'daily', time: tomorrow}],
   });
@@ -170,19 +170,19 @@ test('Analyse renvoie les données côté serveur et débite après un résultat
   assert.equal((await call('a', true, start, {})).status, 503);
   assert.equal((await call('a', false)).status, 409);
   assert.equal((await call('a', true)).status, 422);
-  assert.equal(store.status('a', start).credits, 5);
+  assert.equal(store.status('a', start).credits, 10);
   upstream = [{date: '2026-11-26', price: 1.8}];
   const result = await (await call('a', true)).json();
-  assert.equal(result.credits, 4);
+  assert.equal(result.credits, 9);
   assert.equal(result.result.prices.at(-1), 1.8);
   assert.deepEqual(result.analysis, {unlocked: true, expires: start + 86400000});
-  assert.equal((await (await call('a', false)).json()).credits, 4);
+  assert.equal((await (await call('a', false)).json()).credits, 9);
   assert.equal((await call('a', false, start + 86400000)).status, 409);
   store.saveStripeSubscription('sub_Analysis', 'b', {plan: 'month', status: 'active',
     until: start + 86400000, periodEnd: start + 86400000, cancelAtPeriodEnd: false}, null, start);
-  assert.equal((await (await call('b', false)).json()).credits, 5);
-  for (let day = 1; day <= 4; day++) store.unlockAnalysis('a', start + day * 86400000);
-  assert.equal((await call('a', true, start + 5 * 86400000)).status, 409);
+  assert.equal((await (await call('b', false)).json()).credits, 10);
+  for (let day = 1; day <= 9; day++) store.unlockAnalysis('a', start + day * 86400000);
+  assert.equal((await call('a', true, start + 10 * 86400000)).status, 409);
 });
 
 test('les stations arrivent en JSON et toute redirection du fournisseur est refusée', async () => {
@@ -229,16 +229,16 @@ test('Radar ouvre pour 10 minutes après le premier résultat utilisable et pers
   assert.equal((await radar(false)).status, 409);
   assert.equal(searches.length, 0);
   assert.equal((await radar(true)).status, 503);
-  assert.equal((await status()).credits, 5);
+  assert.equal((await status()).credits, 10);
   upstream = Response.json({results: [{...station, e10_prix: null}]});
   assert.equal((await (await radar(true)).json()).radar.expires, null);
-  assert.equal((await status()).credits, 5);
+  assert.equal((await status()).credits, 10);
 
   upstream = Response.json({results: [station]});
   const replies = await Promise.all([radar(true), radar(true, params, 'device-2')]);
   for (const response of replies) {
     const result = await response.json();
-    assert.equal(result.credits, 4);
+    assert.equal(result.credits, 9);
     assert.equal(result.results[0].e10_prix, 1.65);
     assert.equal(result.radar.expires, completeAt + 600000);
   }
@@ -250,7 +250,7 @@ test('Radar ouvre pour 10 minutes après le premier résultat utilisable et pers
 
   const changed = await (await radar(false, {lat: 45.75, lon: 4.85, radius: 20, fuel: 'Gazole'})).json();
   assert.equal(changed.results[0].gazole_prix, 1.75);
-  assert.equal(changed.credits, 4);
+  assert.equal(changed.credits, 9);
   assert.equal(searches.at(-1), "within_distance(geom,geom'POINT(4.85 45.75)',20000m)");
 
   now = restored.radar.expires - 1;
@@ -261,9 +261,9 @@ test('Radar ouvre pour 10 minutes après le premier résultat utilisable et pers
   assert.equal((await radar(false)).status, 409);
   assert.equal((await status()).radar.expires, null);
   assert.equal(searches.length, count);
-  assert.equal((await status()).credits, 4);
-  assert.equal((await (await radar(true)).json()).credits, 3);
-  for (let i = 0; i < 3; i++) {
+  assert.equal((await status()).credits, 9);
+  assert.equal((await (await radar(true)).json()).credits, 8);
+  for (let i = 0; i < 8; i++) {
     now += 600000;
     completeAt = now;
     assert.equal((await radar(true)).status, 200);
@@ -277,7 +277,7 @@ test('Radar ouvre pour 10 minutes après le premier résultat utilisable et pers
 
 test('Radar est illimité pour Plus avec un solde nul', async t => {
   const store = ledger();
-  for (let i = 5; i >= 1; i--) store.unlockAnalysis('plus', start - i * 86400000);
+  for (let i = 10; i >= 1; i--) store.unlockAnalysis('plus', start - i * 86400000);
   store.saveStripeSubscription('sub_Radar', 'plus', {plan: 'month', status: 'active',
     until: start + 900000, periodEnd: start + 900000, cancelAtPeriodEnd: true}, null, start);
   t.mock.method(globalThis, 'fetch', async () => Response.json({results: [
@@ -302,7 +302,7 @@ test('une recharge confirmée vaut un crédit et un identifiant ne compte qu’u
   const parallel = await Promise.all([grant('a', 'test-1', headers), grant('a', 'test-1', headers)]);
   const sameAccount = await Promise.all(parallel.map(response => response.json()));
   const wrongAccount = await (await grant('b', 'test-1', headers)).json();
-  assert.deepEqual([...sameAccount.map(result => result.credits), wrongAccount.credits], [6, 6, 5]);
+  assert.deepEqual([...sameAccount.map(result => result.credits), wrongAccount.credits], [11, 11, 10]);
   assert.equal(sameAccount.filter(result => result.rewarded).length, 1);
   assert.equal(wrongAccount.rewarded, false);
   assert.deepEqual(store.history('a').map(entry => ({...entry})), [{id: 1, amount: 1, reason: 'reward', time: start}]);
@@ -333,7 +333,7 @@ test('le quota de simulation compte uniquement les récompenses confirmées sur 
     const [a,b] = await Promise.all([post('finish', now + 1500, 'a', {id}), post('finish', now + 1500, 'a', {id})]
       .map(async response => (await response).json()));
     assert.equal(Number(a.rewarded) + Number(b.rewarded), 1);
-    assert.equal(a.credits, 6 + i);
+    assert.equal(a.credits, 11 + i);
     assert.equal(a.rewards.remaining, 9 - i);
   }
   const windowMs = 18000000;
@@ -352,7 +352,7 @@ test('les récompenses vérifiées et simulées partagent un quota atomique', as
   assert.equal(store.finishPreviewAd('a', ad.id, start + 1500), true);
   assert.equal(store.reward('a', 'event:0', start + 1500).rewarded, false);
   assert.throws(() => store.reward('a', 'event:10', start + 1500), {code: 'reward_limit'});
-  assert.equal(store.status('a', start + 1500).credits, 15);
+  assert.equal(store.status('a', start + 1500).credits, 20);
   assert.equal(store.reward('a', 'event:10', start + 18000000).rewarded, true);
 });
 
@@ -360,8 +360,8 @@ test('le plafond survit au redémarrage et un débit relit le solde', async () =
   const db = new DatabaseSync(':memory:');
   const store = ledger(db);
   const state = store.status('a', start);
-  store.debit('a', 5, 'test', start);
-  assert.equal(state.credits, 5);
+  store.debit('a', 10, 'test', start);
+  assert.equal(state.credits, 10);
   assert.throws(() => store.debit('a', 1, 'test', start), {code: 'credits_insufficient'});
   assert.throws(() => db.exec("UPDATE member SET credits = -1 WHERE account = 'a'"), /negative credits/);
   const call = (instance, path) => handleRequest(request(path, {account: 'a', code: 'invalid'}), instance, adminToken, start);
@@ -377,7 +377,7 @@ test('la suppression Plus est privée et conserve la protection contre les confi
   assert.equal((await erase({})).status, 403);
   assert.equal((await erase({authorization: 'Bearer ' + adminToken})).status, 200);
   assert.deepEqual(store.history('a'), []);
-  assert.equal(store.status('b', start).credits, 6);
+  assert.equal(store.status('b', start).credits, 11);
   assert.equal(store.reward('b', 'confirmed', start).rewarded, false);
 });
 
@@ -397,7 +397,7 @@ test('la suppression protège un paiement en cours et vérifie directement les a
   await assert.rejects(eraseBillingAccount(store, env, account, start), {code: 'stripe_checkout_open'});
   const later = start + 3600000;
   await assert.rejects(eraseBillingAccount(store, env, account, later), {code: 'stripe_subscription_pending'});
-  assert.equal(store.status(account, later).credits, 6);
+  assert.equal(store.status(account, later).credits, 11);
   status = null;
   await eraseBillingAccount(store, env, account, later);
   assert.equal(store.customer(account), undefined);
@@ -426,17 +426,17 @@ test('le serveur vérifie les détours, garde le résultat et refuse de débiter
   assert.equal((await call('a', 'unknown')).status, 400);
   routable = false;
   assert.equal((await call('a', id)).status, 503);
-  assert.equal(store.status('a', start).credits, 5);
+  assert.equal(store.status('a', start).credits, 10);
   routable = true;
   assert.equal((await call('a', id)).status, 422);
-  assert.equal(store.status('a', start).credits, 5);
+  assert.equal(store.status('a', start).credits, 10);
   upstream = [
     {id: '1', adresse: 'A', geom: {lat: 48.81, lon: 2.31}, e10_prix: 1.7},
     {id: '2', adresse: 'B', geom: {lat: 48.85, lon: 2.35}, e10_prix: 1.8},
   ];
   assert.equal((await call('a', id, undefined, {confirm: false})).status, 409);
   const completed = await (await call('a', id)).json();
-  assert.equal(completed.credits, 4);
+  assert.equal(completed.credits, 9);
   assert.equal(completed.result.verified, 2);
   assert.equal(completed.result.choices[0].station.id, '1');
   assert.equal(completed.result.choices.at(-1).station.id, '2');
@@ -456,7 +456,7 @@ test('le serveur vérifie les détours, garde le résultat et refuse de débiter
   const configured = {PLUS_TRIP_PREVIEW: '1', PLUS_OSRM_URL: 'https://routes.example/route/v1/driving/'};
   assert.equal((await call('b', id, configured, {confirm: false})).status, 200);
   assert.ok(roads.some(url => url.hostname === 'routes.example' && url.pathname.includes('2.31,48.81')));
-  assert.equal(store.status('b', start).credits, 5);
+  assert.equal(store.status('b', start).credits, 10);
 });
 
 test('une alerte est activée une fois, peut être modifiée, mise en pause et supprimée sans nouveau débit', async () => {
@@ -467,13 +467,13 @@ test('une alerte est activée une fois, peut être modifiée, mise en pause et s
   assert.equal((await endpoint('add', 'a', start, {settings: fixtureAlert}, {})).status, 503);
   const invalid = {...fixtureAlert, sub: {...fixtureAlert.sub, endpoint: 'https://unrelated.example.test/'}};
   assert.equal((await endpoint('add', 'a', start, {settings: invalid})).status, 400);
-  assert.equal(store.status('a', start).credits, 5);
+  assert.equal(store.status('a', start).credits, 10);
   assert.equal((await endpoint('add', 'a', start, {settings: fixtureAlert})).status, 409);
-  assert.equal(store.status('a', start).credits, 5);
+  assert.equal(store.status('a', start).credits, 10);
   const create = async () => (await endpoint('add', 'a', start, {settings: fixtureAlert, confirm: true})).json();
   const results = await Promise.all([create(), create()]);
   assert.equal(results[0].alerts.length, 1);
-  assert.equal(results[1].credits, 4);
+  assert.equal(results[1].credits, 9);
   assert.equal(results[0].alerts[0].sub, undefined);
   assert.equal(results[0].alerts[0].active, true);
   assert.equal(results[0].alerts[0].until, null);
@@ -487,38 +487,38 @@ test('une alerte est activée une fois, peut être modifiée, mise en pause et s
   const paused = await (await endpoint('toggle', 'a', after, {active: false})).json();
   assert.equal(paused.alerts[0].active, false);
   assert.equal(paused.alerts[0].paused, true);
-  assert.equal(paused.credits, 4);
+  assert.equal(paused.credits, 9);
   const edited = await (await endpoint('edit', 'a', after, {settings: {...withoutSubscription, rayon: 50, seuil: 6}})).json();
   assert.equal(edited.alerts[0].rayon, 50);
   assert.equal(edited.alerts[0].seuil, 6);
   assert.equal(edited.alerts[0].active, false);
   const reactivated = await (await endpoint('toggle', 'a', after, {active: true})).json();
   assert.equal(reactivated.alerts[0].active, true);
-  assert.equal(reactivated.credits, 4);
+  assert.equal(reactivated.credits, 9);
   assert.equal((await endpoint('remove', 'b', after)).status, 200);
   assert.equal((await (await endpoint('remove', 'a', after)).json()).alerts.length, 0);
   assert.equal((await endpoint('add', 'a', after, {settings: fixtureAlert})).status, 404);
   const code = await store.issue({months: 6, maxUses: 1}, start);
   const access = await store.redeem('b', code.code, start);
   const plusAlert = await (await endpoint('add', 'b', start, {settings: fixtureAlert})).json();
-  assert.equal(plusAlert.credits, 5);
+  assert.equal(plusAlert.credits, 10);
   assert.equal(plusAlert.alerts[0].until, null);
   assert.equal(store.alerts('b', access.plus.until)[0].active, true);
   const preview = {PLUS_ALERTS_PREVIEW: '1'};
   const simulated = await (await endpoint('add', 'preview', start,
     {settings: withoutSubscription, confirm: true}, preview)).json();
   assert.equal(simulated.alerts[0].active, true);
-  assert.equal(simulated.credits, 4);
+  assert.equal(simulated.credits, 9);
   assert.equal(simulated.alertsPreview, true);
   assert.equal(store.scheduledAlerts('', start).alerts.some(alert => alert.account === 'preview'), false);
-  for (let index = 0; index < 4; index++) {
+  for (let index = 0; index < 9; index++) {
     assert.equal((await endpoint('add', 'preview', start,
-      {id: crypto.randomUUID(), settings: {...withoutSubscription, rayon: 50, seuil: index + 1}, confirm: true}, preview)).status, 200);
+      {id: crypto.randomUUID(), settings: {...withoutSubscription, rayon: 50, lat: withoutSubscription.lat + (index + 1) / 100}, confirm: true}, preview)).status, 200);
   }
   assert.equal((await endpoint('add', 'preview', start,
     {id: crypto.randomUUID(), settings: {...withoutSubscription, rayon: 20}, confirm: true}, preview)).status, 409);
   assert.equal(store.status('preview', start).credits, 0);
-  assert.equal(store.alerts('preview', start, null, true).length, 5);
+  assert.equal(store.alerts('preview', start, null, true).length, 10);
 });
 
 test('la migration conserve les alertes existantes et leur seuil historique', () => {
@@ -536,7 +536,7 @@ test('la migration conserve les alertes existantes et leur seuil historique', ()
   store.setAlertActive('legacy', id, true);
   assert.equal(store.alerts('legacy', ends)[0].active, true);
   assert.equal(store.alerts('legacy', ends)[0].seuil, 8);
-  assert.equal(store.status('legacy', ends).credits, 5);
+  assert.equal(store.status('legacy', ends).credits, 10);
 });
 
 test('le traitement planifié envoie une fois par jour et transmet la station cible', async () => {
@@ -566,7 +566,7 @@ test('le traitement planifié envoie une fois par jour et transmet la station ci
   assert.equal(store.scheduledAlerts('', now).alerts.length, 0);
   store.setAlertActive('a', id, true, fixtureAlert.sub);
   assert.equal(store.alerts('a', now)[0].active, true);
-  assert.equal(store.status('a', now).credits, 4);
+  assert.equal(store.status('a', now).credits, 9);
   assert.equal((await handleRequest(request('/scheduled/alerts', {}), store, adminToken, now, alertPreview)).status, 403);
 });
 
@@ -732,7 +732,7 @@ async function checkStripeBilling(t, liveMode) {
     items: {data: [{price: {id: 'price_Year'}, current_period_end: annualExpiry}]}};
   assert.equal((await webhook('invoice.paid', invoice('sub_Annual'))).status, 200);
   assert.deepEqual(store.status(annualAccount, start).plus, {active: true, lifetime: false, until: annualExpiry * 1000});
-  assert.equal(store.status(annualAccount, start).credits, 5);
+  assert.equal(store.status(annualAccount, start).credits, 10);
   assert.equal(store.status(account, start).plus.active, false);
   const nonPlus = {id: 'si_Base', price: {id: 'price_Base'}};
   // Une liste tronquée ne prouve pas le retrait du tarif.
@@ -754,7 +754,7 @@ async function checkStripeBilling(t, liveMode) {
   assert.equal((await webhook('invoice.paid', invoice('sub_Annual'))).status, 200);
   assert.equal(store.status(annualAccount, start).plus.active, false);
   assert.equal(store.hasOpenSubscription(annualAccount), false);
-  assert.equal(store.status(annualAccount, start).credits, 5);
+  assert.equal(store.status(annualAccount, start).credits, 10);
   assert.equal(store.billingDetails(annualAccount).plan, 'year');
   assert.equal(store.billingDetails(annualAccount).periodEnd, annualExpiry * 1000);
   const {code} = await store.issue({months: 6, maxUses: 1}, start);

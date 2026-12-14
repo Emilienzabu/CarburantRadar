@@ -174,8 +174,8 @@ test('bascule complète: preuve indépendante + boîte, conservation des profils
   assert.equal(accountRow.created, created);
   assert.ok(accountRow.password !== 'legacy-password-hash' && accountRow.salt !== 'legacy-salt');
   const a = await h.call('/plus/status', {account: 'ignored', created: Date.now(), email: accountB}, {token: tokenA});
-  assert.equal((await a.json()).credits, 6);
-  assert.equal((await (await h.call('/plus/status', {}, {token: tokenB})).json()).credits, 5);
+  assert.equal((await a.json()).credits, 11);
+  assert.equal((await (await h.call('/plus/status', {}, {token: tokenB})).json()).credits, 10);
   assert.equal((await h.call('/plus/status', {}, {token: oldSession.slice(8)})).status, 401);
   assert.equal((await h.call('/plus/simulation/start', {}, {token: tokenA})).status, 404);
   assert.equal((await h.call('/plus/checkout', {}, {token: tokenA})).status, 404);
@@ -200,7 +200,7 @@ test('bascule complète: preuve indépendante + boîte, conservation des profils
   assert.equal((await migrateAlert()).status, 200);
   assert.equal(h.ledger.alerts(identityA, Date.now(), created, true).length, 1);
   assert.equal(h.ledger.alerts(identityA, Date.now(), created, true)[0].paused, true);
-  assert.equal(h.ledger.status(identityA, Date.now(), created).credits, 6);
+  assert.equal(h.ledger.status(identityA, Date.now(), created).credits, 11);
   assert.equal((await h.call('/plus/migration/alert', alert, {token: tokenA})).status, 404);
   assert.equal((await h.call('/update-names', {key: oldPush, names: {'42':'New name'}}, {token: tokenB})).status, 404);
   assert.equal((await h.call('/update-names', {key: oldPush, names: {'42':'New name'}}, {token: tokenA})).status, 200);
@@ -349,10 +349,10 @@ test('un compte et son solde sont partagés entre FR ES IT sans écraser les pro
     h.ledger.addAlert(account,id,settings,Date.now(),created,true,true);
     assert.throws(()=>h.ledger.editAlert(account,id,{...settings,country:'other'},true));
   }
-  assert.equal((await (await h.call('/plus/status',{}, {token})).json()).credits,2);
+  assert.equal((await (await h.call('/plus/status',{}, {token})).json()).credits,7);
   assert.equal(h.ledger.alerts(account,Date.now(),created,true).length,3);
   assert.throws(()=>h.ledger.addAlert(account,crypto.randomUUID(),{name:'invalid',country:'italie',carburant:'Gazole',lat:41.9,lon:12.5,rayon:5,seuil:3},Date.now(),created,true,true));
-  assert.equal(h.ledger.status(account,Date.now(),created).credits,2);
+  assert.equal(h.ledger.status(account,Date.now(),created).credits,7);
 });
 
 test('un profil historique sans pays demeure intact jusqu’au choix explicite de son propriétaire',async()=>{
@@ -472,7 +472,7 @@ test('échec partiel, reprise de l’effacement, restauration isolée et retour 
   h.restartRegistry();
   // Rollback the legacy snapshot, never the authoritative secure state.
   assert.deepEqual((await (await h.call('/account', undefined, {token: a})).json()).data, updated);
-  assert.equal((await (await h.call('/plus/status', {}, {token: a})).json()).credits, 6);
+  assert.equal((await (await h.call('/plus/status', {}, {token: a})).json()).credits, 11);
   assert.equal((await h.call('/login', {email: accountB, password}, {ip: '198.51.100.17'})).status, 401);
   assert.equal((await h.call('/account', undefined, {token: b})).status, 401);
   assert.equal(restoredStats.db.prepare('SELECT COUNT(*) AS n FROM usage_days WHERE email=?').get(accountB).n, 0);
@@ -544,7 +544,7 @@ test('un invité retrouve ses crédits et peut ouvrir un Radar sans droits de co
   const {token} = await issue.json();
   const use = (action, data = {}) => h.call('/plus/' + action, data, {token});
   const getBalance = async () => (await (await use('status')).json()).credits;
-  assert.equal(await getBalance(), 5);
+  assert.equal(await getBalance(), 10);
   assert.equal((await h.call('/plus/status', {}, {token: token.slice(0, -1) + (token.endsWith('0') ? '1' : '0')})).status, 401);
   for (const action of ['preview', 'redeem', 'checkout', 'portal', 'alerts/add', 'analysis']) {
     assert.equal((await use(action)).status, 401);
@@ -565,9 +565,9 @@ test('un invité retrouve ses crédits et peut ouvrir un Radar sans droits de co
   assert.equal((await use('radar', {params})).status, 409);
   const firstSearch = await use('radar', {params, activate: true});
   assert.equal(firstSearch.status, 200);
-  assert.equal((await firstSearch.json()).credits, 4);
-  assert.equal((await (await use('radar', {params})).json()).credits, 4);
-  assert.equal(await getBalance(), 4);
+  assert.equal((await firstSearch.json()).credits, 9);
+  assert.equal((await (await use('radar', {params})).json()).credits, 9);
+  assert.equal(await getBalance(), 9);
 
   const tripParams = {origin: {lat: 48.8, lon: 2.3}, destination: {lat: 48.9, lon: 2.4},
     fuel: 'E10', liters: 42, consumption: 6};
@@ -577,19 +577,19 @@ test('un invité retrouve ses crédits et peut ouvrir un Radar sans droits de co
   trip.confirm = true;
   const computed = await use('trip', trip);
   assert.equal(computed.status, 200);
-  assert.equal((await computed.json()).credits, 3);
-  assert.equal((await (await use('trip', trip)).json()).credits, 3);
+  assert.equal((await computed.json()).credits, 8);
+  assert.equal((await (await use('trip', trip)).json()).credits, 8);
 
   const account = 'guest:' + token.split('.')[1];
   const event = {account, event: 'verified-fixture-ad'};
   assert.equal((await privateCall('/reward', event)).status, 403);
   assert.equal((await (await privateCall('/reward', event, adminSecret)).json()).rewarded, true);
   assert.equal((await (await privateCall('/reward', event, adminSecret)).json()).rewarded, false);
-  assert.equal(await getBalance(), 4);
+  assert.equal(await getBalance(), 9);
   const ad = await (await privateCall('/simulation/start', {account}, null, true)).json();
   assert.ok(ad.id);
   now += 60_000;
   const demo = await (await privateCall('/simulation/finish', {account, id: ad.id}, null, true)).json();
   assert.equal(demo.rewarded, true);
-  assert.equal(await getBalance(), 5);
+  assert.equal(await getBalance(), 10);
 });
