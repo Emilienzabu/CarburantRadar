@@ -656,7 +656,7 @@ export class PlusLedger {
   }
 
   async issue({months, deadline = null, maxUses}, now) {
-    if (![6, 12, null].includes(months) || !Number.isSafeInteger(maxUses) || maxUses < 1 || maxUses > 10000 ||
+    if (![1, 6, 12, null].includes(months) || !Number.isSafeInteger(maxUses) || maxUses < 1 || maxUses > 10000 ||
         (deadline !== null && (!Number.isSafeInteger(deadline) || deadline <= now || deadline > 253402300799999))) {
       throw new LedgerError('gift_settings_invalid');
     }

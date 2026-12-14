@@ -100,5 +100,20 @@ with sync_playwright() as pw:
                     "email": email, "password": "synthetic-browser-password", "country": country,
                 }
                 page.evaluate("localStorage.removeItem('cr_account_token'); localStorage.removeItem('cr_account_email')")
+            gift = "ABCD-1234-EF56-7890-ABCD-EF12"
+            page.add_init_script("""
+                Object.defineProperty(navigator, 'clipboard', {value: {
+                    writeText: async value => { window.copiedGift = value; }
+                }});
+            """)
+            for action in ("cadeau", "copier-cadeau"):
+                page.goto("about:blank")
+                page.goto(f"{host}/france/#{action}={gift}")
+                expect(page).to_have_url(f"{host}/france/")
+                expect(page.locator("#crPlusCode")).to_be_visible()
+                expect(page.locator("#crPlusCode")).to_have_value(gift)
+                page.get_by_role("button", name="Copier mon code").click()
+                expect(page.locator("[data-plus-message]")).to_have_text("Code copié.")
+                assert page.evaluate("window.copiedGift") == gift
             page.close()
 print("Trois confirmations explicites et lien invalide vérifiés sur mobile et ordinateur. Inscriptions ES et IT vérifiées.")

@@ -234,7 +234,7 @@ async function loadGifts(offset = 0) {
       nextUses.hidden = true;
       let nextOffset = 0;
       let loaded = false;
-      const duration = code.months === null ? 'Plus à vie' : code.months === 12 ? 'Plus pendant 1 an' : 'Plus pendant 6 mois';
+      const duration = code.months === null ? 'Plus à vie' : code.months === 12 ? 'Plus pendant 1 an' : 'Plus pendant ' + code.months + ' mois';
       name.textContent = (code.label ? '••••-' + code.label : 'Code historique') + ' · ' + duration;
       info.textContent = (code.created == null ? 'Date de création inconnue' : 'Créé le ' + day(code.created)) +
         ' · ' + (code.deadline == null ? 'Sans date limite' : 'Activation jusqu’au ' + day(code.deadline - 1)) +
