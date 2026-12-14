@@ -5,7 +5,7 @@ from pathlib import Path
 VIDEO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(VIDEO))
 
-from controle_publication import DUREE_MIN
+from controle_publication import DUREE_MIN, DUREE_MIN_PRIX_LOCAL
 from rendre_planning import specifier
 
 
@@ -28,6 +28,7 @@ class RendusDuPlanning(unittest.TestCase):
             with self.subTest(categorie=categorie):
                 defs, creer, musiques = specifier(
                     {"categorie": categorie, "carburant": "gazole", "donnees": fiche}, Path("captures"))
-                self.assertGreaterEqual(sum(d["min"] for d in defs), DUREE_MIN)
+                minimum = DUREE_MIN_PRIX_LOCAL if categorie == "ville_du_jour" else DUREE_MIN
+                self.assertGreaterEqual(sum(d["min"] for d in defs), minimum)
                 self.assertTrue(callable(creer))
                 self.assertNotEqual(*musiques)

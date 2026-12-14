@@ -4,6 +4,7 @@ import json
 import re
 from datetime import date, datetime
 from functools import partial
+from math import cos, radians
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zoneinfo import ZoneInfo
@@ -73,7 +74,10 @@ class PrixLocal(SujetBeige):
         self.prix_initial = self.carte_prix()
         self.adresse = self.carte_adresse()
         self.lien = self.carte_lien()
-        self.plan = self.plan_schematique()
+        carte = json.loads((Path(__file__).with_name("assets") / "france-metropolitaine.json").read_text())
+        self.anneaux = [[self.projeter(lon, lat) for lon, lat in anneau] for anneau in carte["anneaux"]]
+        position = fiche.get("position")
+        self.cible = self.projeter(position["lon"], position["lat"]) if position else None
         self.etiquette = Image.new("RGBA", (260, 74))
         d = ImageDraw.Draw(self.etiquette)
         d.rounded_rectangle((0, 0, 259, 73), radius=25, fill=self.ORANGE)
@@ -122,18 +126,24 @@ class PrixLocal(SujetBeige):
         return img
 
     @staticmethod
-    def plan_schematique():
-        img = Image.new("RGB", (1190, 1170), "#27252a")
-        d = ImageDraw.Draw(img)
-        d.polygon([(0, 720), (380, 660), (560, 840), (1190, 1010), (1190, 1120),
-                   (520, 945), (350, 765), (0, 840)], fill="#263d48")
-        for origine in range(-400, 1600, 165):
-            d.line([(origine, 0), (origine - 105, 405), (origine + 180, 780),
-                    (origine + 265, 1170)], fill="#51484a", width=11, joint="curve")
-        for origine in range(-250, 1250, 139):
-            d.line([(0, origine + 130), (450, origine), (900, origine - 50),
-                    (1190, origine + 35)], fill="#403a3f", width=8, joint="curve")
-        return img
+    def projeter(lon, lat):
+        return lon * cos(radians(46.5)), -lat
+
+    def trace_carte(self, d, mouvement):
+        x, y = 478, 920
+        centre_pays = self.projeter(2.5, 46.7)
+        cible = self.cible if self.cible is not None else centre_pays
+        centre = tuple(a + (b - a) * mouvement for a, b in zip(centre_pays, cible))
+        echelle = 79 * (8.5 ** mouvement) if self.cible is not None else 79
+
+        def ecran(point):
+            return x + (point[0] - centre[0]) * echelle, y + (point[1] - centre[1]) * echelle
+
+        for anneau in self.anneaux:
+            points = [ecran(point) for point in anneau]
+            d.polygon(points, fill="#293d44")
+            d.line(points, fill="#5b7e83", width=4, joint="curve")
+        return ecran(cible)
 
     def carte_lien(self):
         img = Image.new("RGBA", (760, 94))
@@ -153,46 +163,40 @@ class PrixLocal(SujetBeige):
         img = self.fond.copy()
         d = ImageDraw.Draw(img)
         _, carte, adresse, mobile = self.scenes
-        zoom = an.progression(t, carte["start"], .66)
-        ouverture = an.progression(t, adresse["start"], .30)
-        recul = an.progression(t, mobile["start"], .48)
-        derive = an.progression(t, carte["start"], mobile["start"] - carte["start"])
+        zoom = an.progression(t, carte["start"] + .22, 1.0)
+        arrivee_carte = an.progression(t, carte["start"] - .10, .31)
+        ouverture = an.progression(t, adresse["start"], .28)
+        recul = an.progression(t, mobile["start"], .42)
+
+        if arrivee_carte:
+            couche = img.copy()
+            cx, cy = self.trace_carte(ImageDraw.Draw(couche), zoom)
+            img = Image.blend(img, couche, arrivee_carte)
+            d = ImageDraw.Draw(img)
+        else:
+            cx, cy = 478, 850
 
         self.texte(d, 76, 207, "CarburantRadar", 42, self.BLANC)
-        self.bloc_ajuste(d, self.fiche["commune"], 76, 351, 82, 795, 2, self.BLANC)
+        self.bloc_ajuste(d, self.fiche["commune"], 76, 341, 88, 795, 2, self.BLANC)
+        if .5 < arrivee_carte and zoom < .55:
+            self.texte(d, 76, 1450, "FRANCE", 37, self.GRIS_CLAIR)
 
-        if zoom:
-            x, y = round(76 + 82 * recul), round(570 + 14 * recul)
-            largeur, hauteur = round(804 - 166 * recul), round(790 - 110 * recul)
-            sx, sy = round(46 + 215 * derive), round(40 + 132 * derive)
-            plan = self.plan.crop((sx, sy, sx + 804, sy + 790))
-            plan = plan.resize((largeur, hauteur), Image.Resampling.BICUBIC)
-            fond_plan = img.crop((x, y, x + largeur, y + hauteur))
-            img.paste(Image.blend(fond_plan, plan, zoom), (x, y))
-            d.rounded_rectangle((x, y, x + largeur, y + hauteur), radius=21, outline="#64514a", width=3)
-            if zoom > .8:
-                self.texte(d, x + 24, y + hauteur - 55, "Carte schématique", 29, self.GRIS_CLAIR)
-
-        # Le prix reste centré sur le futur repère pendant sa transformation.
-        cx, cy = 478, 850 - 90 * zoom - 20 * recul
-        if zoom < 1:
+        if arrivee_carte < 1:
             impulsion = .04 * (an.progression(t, 0, .17) - an.progression(t, .17, .24))
-            echelle = 1 + impulsion - .67 * zoom
+            echelle = 1 + impulsion - .67 * arrivee_carte
             prix = self.prix_initial.resize((round(802 * echelle), round(440 * echelle)),
                                              Image.Resampling.BICUBIC)
-            self.coller(img, prix, cx - prix.width / 2, cy - prix.height / 2, 1 - zoom ** 2)
-        if zoom > .37:
-            epingle = an.progression(zoom, .37, .63)
-            halo = an.progression(t, carte["start"] + .4, .45)
+            self.coller(img, prix, 478 - prix.width / 2, 850 - prix.height / 2, 1 - arrivee_carte ** 2)
+        if arrivee_carte > .34 and self.cible is not None:
+            epingle = an.progression(arrivee_carte, .34, .66)
+            halo = an.progression(t, carte["start"] + .54, .38)
             if 0 < halo < 1:
-                rayon = round(20 + 70 * halo)
-                d.ellipse((cx-rayon, cy+46-rayon, cx+rayon, cy+46+rayon),
-                          outline="#a86a33", width=4)
-            self.coller(img, self.etiquette, cx - 130, cy - 37, epingle)
-            an.epingle(img, (cx, cy + 112), epingle, 23)
-
+                rayon = round(18 + 83 * halo)
+                d.ellipse((cx-rayon, cy-rayon, cx+rayon, cy+rayon), outline=self.ORANGE, width=4)
+            self.coller(img, self.etiquette, cx - 130, cy - 145, epingle)
+            an.epingle(img, (cx, cy), epingle, 23)
         if ouverture:
-            y = cy + 126 + 38 * (1 - ouverture) - 25 * recul
+            y = cy + 90 + 38 * (1 - ouverture) - 25 * recul
             largeur = round(self.adresse.width * (1 - .16 * recul))
             hauteur = round(self.adresse.height * (1 - .16 * recul))
             panneau = self.adresse.resize((largeur, hauteur), Image.Resampling.BICUBIC)
@@ -208,13 +212,13 @@ def specifier(sujet, captures):
     fiche = sujet["donnees"]
     if categorie == "ville_du_jour":
         prix = f"{fiche['prix_litre']:.3f}".rstrip("0").replace(".", ",").rstrip(",")
-        defs = [{"id": "prix_ville", "min": 2.8,
+        defs = [{"id": "prix_ville", "min": 1.65,
                  "texte": f"{prix} euros le litre."},
-                {"id": "repere", "min": 2.4,
+                {"id": "repere", "min": 1.6,
                  "texte": "Voici la station."},
-                {"id": "adresse", "min": 3.4,
+                {"id": "adresse", "min": 2.8,
                  "texte": f"{fiche['adresse'].split(',')[0]}."},
-                {"id": "comparaison", "min": 3.4,
+                {"id": "comparaison", "min": 3.35,
                  "texte": "Compare près de chez toi. Lien en bio."}]
         return defs, partial(PrixLocal, fiche, sujet["carburant"]), (3, 8)
     if categorie == "astuce":
@@ -253,25 +257,29 @@ def rendre(sujet, slot, destination, captures=None, voix_locale=False, decisions
         print(message)
 
     with TemporaryDirectory() as dossier:
-        clips, mots = audio.synth_clips_mots(defs, dossier, log=journal, moteur=moteur)
+        clips, mots = audio.synth_clips_mots(
+            defs, dossier, log=journal, moteur=moteur,
+            rate="+16%" if categorie == "ville_du_jour" else audio.DEBIT_VITRINE)
         if any(c is None for c in clips):
             raise RuntimeError(f"Voix indisponible pour {slot}")
-        scenes = audio.planifier(defs, clips, debut=.2, fin=.65)
+        scenes = audio.planifier(defs, clips, debut=.08, fin=.20) if categorie == "ville_du_jour" else audio.planifier(defs, clips, debut=.2, fin=.65)
         attacher_mots(scenes, defs, mots)
         wav = str(Path(dossier) / "mix.wav")
-        audio.ecrire_wav(wav, audio.mixer(scenes, clips, seed=musique, rythme=categorie == "ville_du_jour"))
+        audio.ecrire_wav(wav, audio.mixer(scenes, clips, seed=musique, voix_prioritaire=categorie == "ville_du_jour"))
         rendu = creer_rendu(scenes)
         rendu.encode(wav, str(destination))
 
     manifeste = destination.with_suffix(".manifeste.json")
     controle.ecrire_manifeste(manifeste, controle.construire_manifeste(
         destination, rendu.derniere_commande, slot_id=slot, format_video=categorie))
-    resultat = controle.valider_avant_publication(destination, manifeste, exiger_slot=True)
+    resultat = controle.valider_avant_publication(
+        destination, manifeste, exiger_slot=True,
+        duree_min=controle.DUREE_MIN_PRIX_LOCAL if categorie == "ville_du_jour" else controle.DUREE_MIN)
     if not resultat.accepte:
         raise RuntimeError(f"{slot} : " + ", ".join(resultat.erreurs))
     ecrire_fiche(destination, id_video=slot, categorie=categorie, villes=sujet["villes"],
                   sujet=sujet["sujet"], carburant=sujet["carburant"], musique=musique,
-                  voix="espeak-ng" if voix_locale else voix_utilisee, identite_visuelle="prix-local-v7" if categorie == "ville_du_jour" else "beige-v1",
+                  voix="espeak-ng" if voix_locale else voix_utilisee, identite_visuelle="prix-local-v8" if categorie == "ville_du_jour" else "beige-v1",
                   experience=experience)
 
 
