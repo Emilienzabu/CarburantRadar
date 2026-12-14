@@ -12,6 +12,7 @@ from rendre_planning import prix_a_dire, specifier
 class RendusDuPlanning(unittest.TestCase):
     def test_prononciation_du_prix(self):
         self.assertEqual(prix_a_dire(1.849), "Environ un euro et 85 centimes le litre.")
+        self.assertEqual(prix_a_dire(1.849, court=True), "Environ un euro 85.")
         self.assertEqual(prix_a_dire(1.01), "un euro et 1 centime le litre.")
         self.assertEqual(prix_a_dire(0.7), "70 centimes le litre.")
 

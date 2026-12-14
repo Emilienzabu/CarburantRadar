@@ -215,13 +215,15 @@ class PrixLocal(SujetBeige):
         return img
 
 
-def prix_a_dire(valeur):
+def prix_a_dire(valeur, *, court=False):
     prix = Decimal(str(valeur))
     centimes = int((prix * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
     euros, reste = divmod(centimes, 100)
     approximation = "Environ " if prix * 100 != centimes else ""
     if euros:
         devise = "un euro" if euros == 1 else f"{euros} euros"
+        if reste and court:
+            return f"{approximation}{devise} {reste:02d}."
         if reste:
             devise += f" et {reste} " + ("centime" if reste == 1 else "centimes")
     else:
@@ -233,13 +235,13 @@ def specifier(sujet, captures, *, ouverture="prix"):
     categorie = sujet["categorie"]
     fiche = sujet["donnees"]
     if categorie == "ville_du_jour":
-        accroche = prix_a_dire(fiche["prix_litre"])
+        accroche = prix_a_dire(fiche["prix_litre"], court=True)
         station = "Le prix le plus bas relevé."
         if ouverture == "enjeu":
             accroche, station = "Où faire le plein ?", accroche
         defs = [{"id": "prix_ville", "min": 1.75, "texte": accroche},
                 {"id": "adresse", "min": 3.25, "texte": station},
-                {"id": "comparaison", "min": 2.45, "texte": "Avant ton plein, compare sur CarburantRadar."}]
+                {"id": "comparaison", "min": 2.45, "texte": "Compare avant ton plein."}]
         return defs, partial(PrixLocal, fiche, sujet["carburant"], ouverture=ouverture), (3, 8)
     if categorie == "astuce":
         defs = [{"id": "accroche", "min": 3.2, "texte": fiche["titre"]}]
