@@ -73,6 +73,7 @@ class PrixLocal(SujetBeige):
         self.cartons = {
             "prix_ville": self.carte_prix(),
             "adresse": self.carte_adresse(),
+            "stations_comparees": self.carte_stations(),
             "comparaison": self.carte_comparaison(),
         }
 
@@ -119,6 +120,14 @@ class PrixLocal(SujetBeige):
         self.bloc_ajuste(d, self.fiche["adresse"], 48, 180, 71, 700, 4, self.BLANC)
         return img
 
+    def carte_stations(self):
+        img = Image.new("RGBA", (802, 418))
+        d = ImageDraw.Draw(img)
+        nombre = self.fiche["stations"]
+        self.bloc_ajuste(d, str(nombre), 32, 25, 206, 715, 1, self.ORANGE)
+        self.bloc_ajuste(d, "stations comparées", 32, 274, 74, 715, 2, self.BLANC)
+        return img
+
     def carte_comparaison(self):
         img = Image.new("RGBA", (802, 420))
         d = ImageDraw.Draw(img)
@@ -135,26 +144,33 @@ class PrixLocal(SujetBeige):
         identifiant = scene["id"]
         temps = t - scene["start"]
         avance = min(1, max(0, temps / scene["dur"]))
-        arrivee = an.progression(temps, 0, .38)
+        arrivee = an.progression(temps, 0, .21)
 
         d.rounded_rectangle((76, 222, 113, 231), radius=4, fill=self.ORANGE)
         self.texte(d, 132, 204, "CarburantRadar", 39, self.BLANC)
         if identifiant == "prix_ville":
             self.bloc_ajuste(d, self.fiche["commune"], 76, 355, 106, 795, 2, self.BLANC)
 
-        # Chaque plan n’affiche qu’un carton. Son mouvement se poursuit après l’entrée.
+        # Quatre entrées distinctes. Un seul carton reste dans le champ à chaque coupe.
         carton = self.cartons[identifiant]
-        echelle = .935 + .045 * arrivee + .035 * avance
+        dx = dy = 0
+        if identifiant == "prix_ville":
+            echelle = .94 + .12 * arrivee - .045 * an.progression(temps, .21, .22)
+        elif identifiant == "adresse":
+            dx = round(162 * (1 - arrivee))
+            echelle = .97 + .05 * avance
+        elif identifiant == "stations_comparees":
+            dx = -round(146 * (1 - arrivee))
+            echelle = .93 + .07 * arrivee + .03 * avance
+        else:
+            dy = round(145 * (1 - arrivee))
+            echelle = .96 + .09 * arrivee - .035 * an.progression(temps, .21, .22)
+
         carton = carton.resize(
             (round(carton.width * echelle), round(carton.height * echelle)), Image.Resampling.BICUBIC)
         centre_y = 840 if identifiant == "prix_ville" else 906
-        debut_y = centre_y - carton.height // 2 + round(106 * (1 - arrivee) - 48 * avance)
-        img.paste(carton, (477 - carton.width // 2, debut_y), carton)
-
-        d.rounded_rectangle((76, 1510, 878, 1518), radius=4, fill="#554139")
-        longueur = round(802 * min(1, max(0, t / self.total)))
-        if longueur:
-            d.rounded_rectangle((76, 1510, 76 + longueur, 1518), radius=4, fill=self.ORANGE)
+        debut_y = centre_y - carton.height // 2 + dy - round(69 * avance)
+        img.paste(carton, (477 - carton.width // 2 + dx, debut_y), carton)
         return img
 
 
@@ -164,12 +180,14 @@ def specifier(sujet, captures):
     if categorie == "ville_du_jour":
         _, voix = CARBURANTS[sujet["carburant"]]
         prix = f"{fiche['prix_litre']:.3f}".rstrip("0").replace(".", ",").rstrip(",")
-        defs = [{"id": "prix_ville", "min": 3.7,
-                 "texte": f"{voix} à {prix} euros le litre, à {fiche['commune']}."},
-                {"id": "adresse", "min": 4.8,
-                 "texte": f"Voici l’adresse : {fiche['adresse'].split(',')[0]}."},
-                {"id": "comparaison", "min": 4.0,
-                 "texte": "Compare les prix près de chez toi sur CarburantRadar. Lien en bio."}]
+        defs = [{"id": "prix_ville", "min": 2.8,
+                 "texte": f"{voix} à {prix} euros le litre."},
+                {"id": "adresse", "min": 3.3,
+                 "texte": f"{fiche['adresse'].split(',')[0]}."},
+                {"id": "stations_comparees", "min": 2.7,
+                 "texte": "Le prix le plus bas du relevé."},
+                {"id": "comparaison", "min": 3.4,
+                 "texte": "Compare près de chez toi. Lien en bio."}]
         return defs, partial(PrixLocal, fiche, sujet["carburant"]), (3, 8)
     if categorie == "astuce":
         defs = [{"id": "accroche", "min": 3.2, "texte": fiche["titre"]}]
@@ -225,7 +243,7 @@ def rendre(sujet, slot, destination, captures=None, voix_locale=False, decisions
         raise RuntimeError(f"{slot} : " + ", ".join(resultat.erreurs))
     ecrire_fiche(destination, id_video=slot, categorie=categorie, villes=sujet["villes"],
                   sujet=sujet["sujet"], carburant=sujet["carburant"], musique=musique,
-                  voix="espeak-ng" if voix_locale else voix_utilisee, identite_visuelle="prix-local-v4" if categorie == "ville_du_jour" else "beige-v1",
+                  voix="espeak-ng" if voix_locale else voix_utilisee, identite_visuelle="prix-local-v5" if categorie == "ville_du_jour" else "beige-v1",
                   experience=experience)
 
 
