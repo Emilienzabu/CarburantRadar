@@ -3,6 +3,7 @@ import argparse
 import json
 import re
 from datetime import date, datetime
+from decimal import Decimal, ROUND_HALF_UP
 from functools import partial
 from math import cos, radians
 from pathlib import Path
@@ -122,7 +123,9 @@ class PrixLocal(SujetBeige):
         img = Image.new("RGBA", (720, 276))
         d = ImageDraw.Draw(img)
         d.rounded_rectangle((0, 0, 719, 275), radius=30, fill=self.PANNEAU, outline="#805636", width=3)
-        self.texte(d, 30, 25, "Adresse de la station", 36, self.ORANGE)
+        nombre = self.fiche.get("stations")
+        titre = f"Minimum sur {nombre} stations" if nombre else "Prix le plus bas relevé"
+        self.bloc_ajuste(d, titre, 30, 25, 36, 655, 1, self.ORANGE)
         self.bloc_ajuste(d, self.fiche["adresse"], 30, 85, 49, 655, 3, self.BLANC)
         return img
 
@@ -207,23 +210,36 @@ class PrixLocal(SujetBeige):
             panneau = self.adresse.resize((largeur, hauteur), Image.Resampling.BICUBIC)
             self.coller(img, panneau, cx - largeur / 2, y, ouverture)
         if recul:
-            self.texte(d, 92, 1308, "Trouve les prix près de toi", 48, self.BLANC)
+            self.texte(d, 92, 1308, "Compare avant de faire le plein", 43, self.BLANC)
             self.coller(img, self.lien, 76, 1395 + 65 * (1 - recul), recul)
         return img
+
+
+def prix_a_dire(valeur):
+    prix = Decimal(str(valeur))
+    centimes = int((prix * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    euros, reste = divmod(centimes, 100)
+    approximation = "Environ " if prix * 100 != centimes else ""
+    if euros:
+        devise = "un euro" if euros == 1 else f"{euros} euros"
+        if reste:
+            devise += f" et {reste} " + ("centime" if reste == 1 else "centimes")
+    else:
+        devise = f"{reste} " + ("centime" if reste == 1 else "centimes")
+    return f"{approximation}{devise} le litre."
 
 
 def specifier(sujet, captures, *, ouverture="prix"):
     categorie = sujet["categorie"]
     fiche = sujet["donnees"]
     if categorie == "ville_du_jour":
-        prix = f"{fiche['prix_litre']:.3f}".rstrip("0").replace(".", ",").rstrip(",")
-        accroche = f"{prix}."
-        station = f"{fiche['adresse'].split(',')[0]}."
+        accroche = prix_a_dire(fiche["prix_litre"])
+        station = "Le prix le plus bas relevé."
         if ouverture == "enjeu":
-            accroche, station = "Où faire le plein ?", f"{prix} euros le litre."
+            accroche, station = "Où faire le plein ?", accroche
         defs = [{"id": "prix_ville", "min": 1.75, "texte": accroche},
                 {"id": "adresse", "min": 3.25, "texte": station},
-                {"id": "comparaison", "min": 2.45, "texte": "Compare près de toi. Lien en bio."}]
+                {"id": "comparaison", "min": 2.45, "texte": "Avant ton plein, compare sur CarburantRadar."}]
         return defs, partial(PrixLocal, fiche, sujet["carburant"], ouverture=ouverture), (3, 8)
     if categorie == "astuce":
         defs = [{"id": "accroche", "min": 3.2, "texte": fiche["titre"]}]
@@ -283,7 +299,7 @@ def rendre(sujet, slot, destination, captures=None, voix_locale=False, decisions
         raise RuntimeError(f"{slot} : " + ", ".join(resultat.erreurs))
     ecrire_fiche(destination, id_video=slot, categorie=categorie, villes=sujet["villes"],
                   sujet=sujet["sujet"], carburant=sujet["carburant"], musique=musique,
-                  voix="espeak-ng" if voix_locale else voix_utilisee, identite_visuelle=f"prix-local-v9-{ouverture}" if categorie == "ville_du_jour" else "beige-v1",
+                  voix="espeak-ng" if voix_locale else voix_utilisee, identite_visuelle=f"prix-local-v10-{ouverture}" if categorie == "ville_du_jour" else "beige-v1",
                   experience=experience)
 
 
