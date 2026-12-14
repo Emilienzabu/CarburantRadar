@@ -210,7 +210,7 @@ class PrixLocal(SujetBeige):
             panneau = self.adresse.resize((largeur, hauteur), Image.Resampling.BICUBIC)
             self.coller(img, panneau, cx - largeur / 2, y, ouverture)
         if recul:
-            self.texte(d, 92, 1308, "Compare avant de faire le plein", 43, self.BLANC)
+            self.texte(d, 92, 1308, "Cherche ta ville dans le Radar", 43, self.BLANC)
             self.coller(img, self.lien, 76, 1395 + 65 * (1 - recul), recul)
         return img
 
@@ -231,7 +231,7 @@ def prix_a_dire(valeur, *, court=False):
     return f"{approximation}{devise} le litre."
 
 
-def specifier(sujet, captures, *, ouverture="prix"):
+def specifier(sujet, captures, *, ouverture="enjeu"):
     categorie = sujet["categorie"]
     fiche = sujet["donnees"]
     if categorie == "ville_du_jour":
@@ -241,7 +241,7 @@ def specifier(sujet, captures, *, ouverture="prix"):
             accroche, station = "Où faire le plein ?", accroche
         defs = [{"id": "prix_ville", "min": 1.75, "texte": accroche},
                 {"id": "adresse", "min": 3.25, "texte": station},
-                {"id": "comparaison", "min": 2.45, "texte": "Compare avant ton plein."}]
+                {"id": "comparaison", "min": 2.45, "texte": "Sur Carburant Radar, cherche ta ville."}]
         return defs, partial(PrixLocal, fiche, sujet["carburant"], ouverture=ouverture), (3, 8)
     if categorie == "astuce":
         defs = [{"id": "accroche", "min": 3.2, "texte": fiche["titre"]}]
@@ -261,7 +261,7 @@ def specifier(sujet, captures, *, ouverture="prix"):
     raise ValueError(f"Catégorie inconnue : {categorie}")
 
 
-def rendre(sujet, slot, destination, captures=None, voix_locale=False, decisions=(), experience=None, *, ouverture="prix"):
+def rendre(sujet, slot, destination, captures=None, voix_locale=False, decisions=(), experience=None, *, ouverture="enjeu"):
     defs, creer_rendu, (temoin, variante) = specifier(sujet, captures, ouverture=ouverture)
     categorie = sujet["categorie"]
     if experience:
@@ -301,7 +301,7 @@ def rendre(sujet, slot, destination, captures=None, voix_locale=False, decisions
         raise RuntimeError(f"{slot} : " + ", ".join(resultat.erreurs))
     ecrire_fiche(destination, id_video=slot, categorie=categorie, villes=sujet["villes"],
                   sujet=sujet["sujet"], carburant=sujet["carburant"], musique=musique,
-                  voix="espeak-ng" if voix_locale else voix_utilisee, identite_visuelle=f"prix-local-v10-{ouverture}" if categorie == "ville_du_jour" else "beige-v1",
+                  voix="espeak-ng" if voix_locale else voix_utilisee, identite_visuelle=f"prix-local-v11-{ouverture}" if categorie == "ville_du_jour" else "beige-v1",
                   experience=experience)
 
 
@@ -312,7 +312,7 @@ def main():
     parser.add_argument("--captures-mobiles", type=Path)
     parser.add_argument("--voix-locale", action="store_true")
     parser.add_argument("--decisions", type=Path)
-    parser.add_argument("--ouverture", choices=("prix", "enjeu"), default="prix")
+    parser.add_argument("--ouverture", choices=("prix", "enjeu"), default="enjeu")
     args = parser.parse_args()
     plan = json.loads(args.planning.read_text(encoding="utf-8"))
     jour = date.fromisoformat(plan["jour"])
