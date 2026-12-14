@@ -227,6 +227,8 @@ async function loadGifts(offset = 0) {
       const summary = document.createElement('summary');
       const name = document.createElement('strong');
       const info = document.createElement('small');
+      const fullCode = document.createElement('code');
+      fullCode.hidden = true;
       const people = document.createElement('ul');
       const nextUses = document.createElement('button');
       nextUses.type = 'button';
@@ -234,18 +236,25 @@ async function loadGifts(offset = 0) {
       nextUses.hidden = true;
       let nextOffset = 0;
       let loaded = false;
+      let loading = false;
       const duration = code.months === null ? 'Plus à vie' : code.months === 12 ? 'Plus pendant 1 an' : 'Plus pendant 6 mois';
       name.textContent = (code.label ? '••••-' + code.label : 'Code historique') + ' · ' + duration;
       info.textContent = (code.created == null ? 'Date de création inconnue' : 'Créé le ' + day(code.created)) +
         ' · ' + (code.deadline == null ? 'Sans date limite' : 'Activation jusqu’au ' + day(code.deadline - 1)) +
         ' · ' + fmt(code.usesLeft) + ' utilisation(s) restante(s)';
       summary.append(name, info);
-      details.append(summary, people, nextUses);
+      details.append(summary, fullCode, people, nextUses);
       item.className = 'card'; item.append(details); list.append(item);
       const loadUses = async () => {
+        if (loading) return;
+        loading = true;
         nextUses.hidden = true;
         try {
           const data = await api('/plus/gifts/uses', {id:code.id, offset:nextOffset});
+          if (nextOffset === 0) {
+            fullCode.textContent = data.code || 'Code complet indisponible.';
+            fullCode.hidden = false;
+          }
           for (const use of data.uses) {
             const line = document.createElement('li');
             line.textContent = (use.email || 'Compte historique non identifié') + (use.used ? ' · ' + day(use.used) : '');
@@ -261,6 +270,9 @@ async function loadGifts(offset = 0) {
           nextUses.hidden = nextOffset === null;
         } catch (error) {
           byId('giftResult').textContent = error.message;
+          nextUses.hidden = !loaded || nextOffset === null;
+        } finally {
+          loading = false;
         }
       };
       details.addEventListener('toggle', () => { if (details.open && !loaded) loadUses(); });

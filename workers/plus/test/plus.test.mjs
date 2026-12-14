@@ -142,6 +142,14 @@ test('le proxy ne fait confiance qu’à la session et contrôle la création de
   assert.equal((await call('issue', {months: null, maxUses: 1}, {authorization: 'one'})).status, 403);
   assert.equal((await handleRequest(request('/issue', {months: null, maxUses: 1}), store, adminToken, start)).status, 403);
   const {code} = await (await call('issue', {months: null, maxUses: 1}, {'x-admin-key': 'authorized-test'})).json();
+  const admin = {'x-admin-key': 'authorized-test'};
+  const {codes: [gift]} = await (await call('gifts', {}, admin)).json();
+  assert.equal(gift.code, undefined);
+  assert.equal((await call('gifts/uses', {id: gift.id}, {authorization: 'one'})).status, 403);
+  const detail = await call('gifts/uses', {id: gift.id}, admin);
+  assert.equal(detail.headers.get('cache-control'), 'no-store');
+  assert.equal((await detail.json()).code, code);
+  assert.equal((await (await call('gifts/uses', {id: gift.id, offset: 20}, admin)).json()).code, undefined);
   const claimed = await (await call('claim', {account: 'forged', created: 1}, {authorization: 'one'})).json();
   assert.equal(claimed.credits, 6);
   const redeemed = await call('redeem', {code}, {authorization: 'one'});
@@ -151,6 +159,10 @@ test('le proxy ne fait confiance qu’à la session et contrôle la création de
     lastClaimAt: tomorrow, nextClaimAt: tomorrow + 86400000, serverTime: tomorrow,
     history: [{id: 1, amount: 1, reason: 'daily', time: tomorrow}],
   });
+  store.sql.exec('DELETE FROM gift_display_code WHERE hash = ?', gift.id);
+  const legacy = await (await call('gifts/uses', {id: gift.id}, admin)).json();
+  assert.equal(legacy.code, null);
+  assert.equal(legacy.uses[0].email, 'a@example.test');
 });
 
 test('Analyse renvoie les données côté serveur et débite après un résultat exploitable', async t => {

@@ -61,6 +61,9 @@ export class PlusLedger {
       CREATE TABLE IF NOT EXISTS gift_metadata (
         hash TEXT PRIMARY KEY NOT NULL, created INTEGER NOT NULL, label TEXT NOT NULL, max_uses INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS gift_display_code (
+        hash TEXT PRIMARY KEY NOT NULL, code TEXT NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS gift_use_metadata (
         hash TEXT NOT NULL, account TEXT NOT NULL, email TEXT NOT NULL, used INTEGER NOT NULL,
         PRIMARY KEY (hash, account)
@@ -663,11 +666,13 @@ export class PlusLedger {
     const bytes = crypto.getRandomValues(new Uint8Array(12));
     const code = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
     const hash = await digest(code);
+    const displayCode = code.match(/.{4}/g).join('-');
     this.transaction(() => {
       this.sql.exec('INSERT INTO gift_code VALUES (?, ?, ?, ?)', hash, months, deadline, maxUses);
       this.sql.exec('INSERT INTO gift_metadata VALUES (?, ?, ?, ?)', hash, now, code.slice(-4), maxUses);
+      this.sql.exec('INSERT INTO gift_display_code VALUES (?, ?)', hash, displayCode);
     });
-    return {code: code.match(/.{4}/g).join('-'), months, deadline, maxUses};
+    return {code: displayCode, months, deadline, maxUses};
   }
 
   adminGifts(offset) {
@@ -683,7 +688,9 @@ export class PlusLedger {
     const records = this.sql.exec(`SELECT metadata.email, metadata.used
       FROM gift_use LEFT JOIN gift_use_metadata metadata USING (hash, account)
       WHERE gift_use.hash = ? ORDER BY metadata.used DESC, gift_use.account LIMIT 21 OFFSET ?`, id, offset).toArray();
-    return {uses: records.slice(0, 20), next: records.length > 20 ? offset + 20 : null};
+    const result = {uses: records.slice(0, 20), next: records.length > 20 ? offset + 20 : null};
+    if (offset === 0) result.code = this.row('SELECT code FROM gift_display_code WHERE hash = ?', id)?.code ?? null;
+    return result;
   }
 
   gift(hash, account, now) {
