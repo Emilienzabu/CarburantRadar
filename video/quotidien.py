@@ -103,7 +103,7 @@ def etape_publication(nom):
         raise
 
 
-def executer(session, cle, jour, creneau, sortie, maintenant):
+def executer(session, cle, jour, creneau, sortie, maintenant, *, apercu=False):
     """Un créneau déjà connu conserve son sujet, même si le premier envoi est incertain."""
     identifiant = f"{jour}:{creneau}"
     # La route éditoriale vérifie aussi la disponibilité du journal anti-doublon.
@@ -135,6 +135,9 @@ def executer(session, cle, jour, creneau, sortie, maintenant):
     with etape_publication("Rendu et contrôle de la vidéo"):
         rendre(sujet, identifiant, sortie, captures, decisions=decisions, experience=experience)
         fiche = json.loads(sortie.with_suffix(".creation.json").read_text(encoding="utf-8"))
+    if apercu:
+        print(f"Aperçu validé pour {identifiant}.")
+        return
     reservation = {k: fiche[k] for k in ("id_video", "categorie", "villes", "carburant", "sujet", "sha256")}
     if experience:
         reservation["experience"] = experience
@@ -165,6 +168,7 @@ def main():
     parser.add_argument("--creneau", choices=CRENEAUX, required=True)
     parser.add_argument("--declenche-le", required=True, type=datetime.fromisoformat)
     parser.add_argument("--sortie", type=Path, required=True)
+    parser.add_argument("--apercu", action="store_true", help="Rendre le sujet sans réserver ni publier")
     args = parser.parse_args()
     if args.declenche_le.utcoffset() is None:
         parser.error("--declenche-le doit inclure son fuseau horaire.")
@@ -176,7 +180,7 @@ def main():
     cle = os.environ["VIDEO_API_KEY"]
     with requests.Session() as session:
         session.headers["Authorization"] = f"Bearer {cle}"
-        executer(session, cle, jour, args.creneau, args.sortie, maintenant)
+        executer(session, cle, jour, args.creneau, args.sortie, maintenant, apercu=args.apercu)
 
 
 if __name__ == "__main__":

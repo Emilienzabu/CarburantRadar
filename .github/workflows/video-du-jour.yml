@@ -7,6 +7,10 @@ on:
     - cron: "40 16 * * *"   # soir (17h40 hiver / 18h40 été)
   workflow_dispatch:
     inputs:
+      diagnostic_editorial:
+        description: "Tester le pipeline éditorial sans réserver ni publier (choisir matin ou soir)"
+        type: boolean
+        default: false
       publier:
         description: "Publier sur YouTube et Instagram ? (décoché = génère seulement la vidéo à télécharger)"
         type: boolean
@@ -61,6 +65,7 @@ jobs:
           PLANNING_ACTIF: ${{ vars.CR_PLANNING_ACTIF }}
           EVENEMENT: ${{ github.event_name }}
           HORAIRE_PREVU: ${{ github.event.schedule }}
+          DIAGNOSTIC_EDITORIAL: ${{ inputs.diagnostic_editorial }}
           PUBLIER: ${{ inputs.publier }}
           FORMAT: ${{ inputs.format }}
           CRENEAU: ${{ inputs.creneau }}
@@ -68,6 +73,13 @@ jobs:
           CARBURANT: ${{ inputs.carburant }}
         run: |
           ARGS=()
+          if [ "$DIAGNOSTIC_EDITORIAL" = "true" ]; then
+            case "$CRENEAU" in matin|soir) ;; *) echo "::error::Choisir matin ou soir"; exit 1 ;; esac
+            DECLENCHE_LE=$(date --iso-8601=seconds)
+            python -m pip install playwright==1.65.2
+            exec python video/quotidien.py --apercu --creneau "$CRENEAU" --declenche-le "$DECLENCHE_LE" \
+              --sortie video/sortie/video-du-jour.mp4
+          fi
           if [ "$EVENEMENT" = "schedule" ]; then
             case "$HORAIRE_PREVU" in
               "40 6 * * *") CRENEAU=matin ;;
