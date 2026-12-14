@@ -61,8 +61,9 @@ class PrixLocal(SujetBeige):
     GRIS_CLAIR = "#cbc5be"
     PANNEAU = "#231e21"
 
-    def __init__(self, fiche, carburant, scenes):
+    def __init__(self, fiche, carburant, scenes, *, ouverture):
         super().__init__(fiche, carburant, scenes)
+        self.ouverture = ouverture
         self.prix = f"{fiche['prix_litre']:.3f}".replace(".", ",")
         self.jour = datetime.fromisoformat(fiche["prix_releve_le"]).astimezone(
             ZoneInfo("Europe/Paris")).strftime("%d/%m/%Y")
@@ -162,10 +163,11 @@ class PrixLocal(SujetBeige):
     def frame(self, t):
         img = self.fond.copy()
         d = ImageDraw.Draw(img)
-        _, carte, adresse, mobile = self.scenes
-        zoom = an.progression(t, carte["start"] + .22, 1.0)
-        arrivee_carte = an.progression(t, carte["start"] - .10, .31)
-        ouverture = an.progression(t, adresse["start"], .28)
+        _, station, mobile = self.scenes
+        approche = station["start"] - .48
+        zoom = an.progression(t, approche + .19, .74)
+        arrivee_carte = an.progression(t, approche, .30) if self.ouverture == "prix" else 1
+        ouverture = an.progression(t, station["start"] + .42, .25)
         recul = an.progression(t, mobile["start"], .42)
 
         if arrivee_carte:
@@ -181,20 +183,23 @@ class PrixLocal(SujetBeige):
         if .5 < arrivee_carte and zoom < .55:
             self.texte(d, 76, 1450, "FRANCE", 37, self.GRIS_CLAIR)
 
-        if arrivee_carte < 1:
+        if self.ouverture == "enjeu" and t < approche:
+            self.texte(d, 76, 1272, "Où faire le plein ?", 69, self.ORANGE)
+        if self.ouverture == "prix" and arrivee_carte < 1:
             impulsion = .04 * (an.progression(t, 0, .17) - an.progression(t, .17, .24))
             echelle = 1 + impulsion - .67 * arrivee_carte
             prix = self.prix_initial.resize((round(802 * echelle), round(440 * echelle)),
                                              Image.Resampling.BICUBIC)
             self.coller(img, prix, 478 - prix.width / 2, 850 - prix.height / 2, 1 - arrivee_carte ** 2)
-        if arrivee_carte > .34 and self.cible is not None:
-            epingle = an.progression(arrivee_carte, .34, .66)
-            halo = an.progression(t, carte["start"] + .54, .38)
-            if 0 < halo < 1:
+        if t >= approche:
+            epingle = an.progression(t, approche + .18, .24)
+            halo = an.progression(t, station["start"] + .20, .38)
+            if self.cible is not None and 0 < halo < 1:
                 rayon = round(18 + 83 * halo)
                 d.ellipse((cx-rayon, cy-rayon, cx+rayon, cy+rayon), outline=self.ORANGE, width=4)
             self.coller(img, self.etiquette, cx - 130, cy - 145, epingle)
-            an.epingle(img, (cx, cy), epingle, 23)
+            if self.cible is not None:
+                an.epingle(img, (cx, cy), epingle, 23)
         if ouverture:
             y = cy + 90 + 38 * (1 - ouverture) - 25 * recul
             largeur = round(self.adresse.width * (1 - .16 * recul))
@@ -207,20 +212,19 @@ class PrixLocal(SujetBeige):
         return img
 
 
-def specifier(sujet, captures):
+def specifier(sujet, captures, *, ouverture="prix"):
     categorie = sujet["categorie"]
     fiche = sujet["donnees"]
     if categorie == "ville_du_jour":
         prix = f"{fiche['prix_litre']:.3f}".rstrip("0").replace(".", ",").rstrip(",")
-        defs = [{"id": "prix_ville", "min": 1.65,
-                 "texte": f"{prix} euros le litre."},
-                {"id": "repere", "min": 1.6,
-                 "texte": "Voici la station."},
-                {"id": "adresse", "min": 2.8,
-                 "texte": f"{fiche['adresse'].split(',')[0]}."},
-                {"id": "comparaison", "min": 3.35,
-                 "texte": "Compare près de chez toi. Lien en bio."}]
-        return defs, partial(PrixLocal, fiche, sujet["carburant"]), (3, 8)
+        accroche = f"{prix} euros le litre."
+        station = f"{fiche['adresse'].split(',')[0]}."
+        if ouverture == "enjeu":
+            accroche, station = "Où faire le plein ?", accroche
+        defs = [{"id": "prix_ville", "min": 1.75, "texte": accroche},
+                {"id": "adresse", "min": 3.25, "texte": station},
+                {"id": "comparaison", "min": 2.45, "texte": "Compare près de toi. Lien en bio."}]
+        return defs, partial(PrixLocal, fiche, sujet["carburant"], ouverture=ouverture), (3, 8)
     if categorie == "astuce":
         defs = [{"id": "accroche", "min": 3.2, "texte": fiche["titre"]}]
         defs += [{"id": "conseil", "min": 3.2, "idx": i, "texte": texte}
@@ -239,8 +243,8 @@ def specifier(sujet, captures):
     raise ValueError(f"Catégorie inconnue : {categorie}")
 
 
-def rendre(sujet, slot, destination, captures=None, voix_locale=False, decisions=(), experience=None):
-    defs, creer_rendu, (temoin, variante) = specifier(sujet, captures)
+def rendre(sujet, slot, destination, captures=None, voix_locale=False, decisions=(), experience=None, *, ouverture="prix"):
+    defs, creer_rendu, (temoin, variante) = specifier(sujet, captures, ouverture=ouverture)
     categorie = sujet["categorie"]
     if experience:
         musique = variante if experience["facteur"] == "musique" and experience["bras"] == "variante" else temoin
@@ -279,7 +283,7 @@ def rendre(sujet, slot, destination, captures=None, voix_locale=False, decisions
         raise RuntimeError(f"{slot} : " + ", ".join(resultat.erreurs))
     ecrire_fiche(destination, id_video=slot, categorie=categorie, villes=sujet["villes"],
                   sujet=sujet["sujet"], carburant=sujet["carburant"], musique=musique,
-                  voix="espeak-ng" if voix_locale else voix_utilisee, identite_visuelle="prix-local-v8" if categorie == "ville_du_jour" else "beige-v1",
+                  voix="espeak-ng" if voix_locale else voix_utilisee, identite_visuelle=f"prix-local-v9-{ouverture}" if categorie == "ville_du_jour" else "beige-v1",
                   experience=experience)
 
 
@@ -290,6 +294,7 @@ def main():
     parser.add_argument("--captures-mobiles", type=Path)
     parser.add_argument("--voix-locale", action="store_true")
     parser.add_argument("--decisions", type=Path)
+    parser.add_argument("--ouverture", choices=("prix", "enjeu"), default="prix")
     args = parser.parse_args()
     plan = json.loads(args.planning.read_text(encoding="utf-8"))
     jour = date.fromisoformat(plan["jour"])
@@ -301,7 +306,7 @@ def main():
     decisions = json.loads(args.decisions.read_text(encoding="utf-8"))["experiences"] if args.decisions else ()
     for creneau, sujet in sujets.items():
         rendre(sujet, f"{jour}:{creneau}", args.sortie / f"{creneau}.mp4",
-               args.captures_mobiles, args.voix_locale, decisions)
+               args.captures_mobiles, args.voix_locale, decisions, ouverture=args.ouverture)
 
 
 if __name__ == "__main__":

@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 LARGEUR, HAUTEUR = 1080, 1920
-DUREE_MIN_PRIX_LOCAL = 9.0
+DUREE_MIN_PRIX_LOCAL = 7.0
 DUREE_MIN, DUREE_MAX = 12.0, 60.0        # secondes (Shorts <= 60 s ; Reels : 3 s minimum)
 FPS_MIN, FPS_MAX = 24.0, 60.0
 AUDIO_HZ_MAX = 48000                      # Meta : « AAC, 48khz sample rate maximum, 1 or 2 channels »
