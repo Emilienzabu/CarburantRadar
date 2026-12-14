@@ -211,6 +211,16 @@ def _plages_parole(clip, sr=SR, pas=0.01, creux=0.12):
     return [(a * pas, b * pas) for a, b in fus]
 
 
+def resserrer_bords_voix(clip, sr=SR):
+    """Retire le silence ajouté par la synthèse, avec une marge de 45 ms pour les consonnes."""
+    plages = _plages_parole(clip, sr=sr)
+    if not plages:
+        return clip
+    debut = max(0, round((plages[0][0] - .045) * sr))
+    fin = min(len(clip), round((plages[-1][1] + .045) * sr))
+    return clip[debut:fin]
+
+
 def aligner_estime(mots, clip, sr=SR):
     """Estime (debut, fin) de chaque mot quand le service ne fournit pas les limites de mots.
 

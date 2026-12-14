@@ -238,10 +238,11 @@ def specifier(sujet, captures, *, ouverture="enjeu"):
         accroche = prix_a_dire(fiche["prix_litre"], court=True)
         station = "Le prix le plus bas relevé."
         if ouverture == "enjeu":
-            accroche, station = "Où faire le plein ?", accroche
-        defs = [{"id": "prix_ville", "min": 1.75, "texte": accroche},
-                {"id": "adresse", "min": 3.25, "texte": station},
-                {"id": "comparaison", "min": 2.45, "texte": "Sur Carburant Radar, cherche ta ville."}]
+            accroche = "Où faire le plein ici ?"
+            station = prix_a_dire(fiche["prix_litre"], court=True).rstrip(".") + ", le plus bas relevé."
+        defs = [{"id": "prix_ville", "min": 1.6, "texte": accroche},
+                {"id": "adresse", "min": 2.95, "texte": station},
+                {"id": "comparaison", "min": 2.65, "texte": "Cherche ta ville sur Carburant Radar, lien en bio."}]
         return defs, partial(PrixLocal, fiche, sujet["carburant"], ouverture=ouverture), (3, 8)
     if categorie == "astuce":
         defs = [{"id": "accroche", "min": 3.2, "texte": fiche["titre"]}]
@@ -284,8 +285,12 @@ def rendre(sujet, slot, destination, captures=None, voix_locale=False, decisions
             rate="+16%" if categorie == "ville_du_jour" else audio.DEBIT_VITRINE)
         if any(c is None for c in clips):
             raise RuntimeError(f"Voix indisponible pour {slot}")
-        scenes = audio.planifier(defs, clips, debut=.08, fin=.20) if categorie == "ville_du_jour" else audio.planifier(defs, clips, debut=.2, fin=.65)
-        attacher_mots(scenes, defs, mots)
+        if categorie == "ville_du_jour":
+            clips = [audio.resserrer_bords_voix(clip) for clip in clips]
+            scenes = audio.planifier(defs, clips, debut=.04, fin=.13)
+        else:
+            scenes = audio.planifier(defs, clips, debut=.2, fin=.65)
+            attacher_mots(scenes, defs, mots)
         wav = str(Path(dossier) / "mix.wav")
         audio.ecrire_wav(wav, audio.mixer(scenes, clips, seed=musique, voix_prioritaire=categorie == "ville_du_jour"))
         rendu = creer_rendu(scenes)
@@ -301,7 +306,7 @@ def rendre(sujet, slot, destination, captures=None, voix_locale=False, decisions
         raise RuntimeError(f"{slot} : " + ", ".join(resultat.erreurs))
     ecrire_fiche(destination, id_video=slot, categorie=categorie, villes=sujet["villes"],
                   sujet=sujet["sujet"], carburant=sujet["carburant"], musique=musique,
-                  voix="espeak-ng" if voix_locale else voix_utilisee, identite_visuelle=f"prix-local-v11-{ouverture}" if categorie == "ville_du_jour" else "beige-v1",
+                  voix="espeak-ng" if voix_locale else voix_utilisee, identite_visuelle=f"prix-local-v12-{ouverture}" if categorie == "ville_du_jour" else "beige-v1",
                   experience=experience)
 
 
