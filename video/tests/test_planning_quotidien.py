@@ -67,14 +67,14 @@ class PlanQuotidien(unittest.TestCase):
             self.assertNotIn("ville_du_jour", {s["categorie"] for s in preparer(JOUR, [deja], INSTANT)})
 
     def test_plafond_comparaison_sauf_ville_du_jour(self):
-        passe = [(date(2026, 11, i), Sujet("ville_contre_ville", (f"a{i}", f"b{i}"), "sp98"))
+        passe = [(date(2026, 11, i), Sujet("ville_contre_ville", (f"a{i}", f"b{i}"), "e10"))
                  for i in (1, 2)]
         passe += [(date(2026, 11, i), Sujet("ville_du_jour", (f"c{i}",), "e10")) for i in (1, 2)]
-        comparaison = Sujet("ville_contre_ville", ("d", "e"), "sp98")
-        etape = Sujet("ville_du_jour", ("lyon",), "e85")
+        comparaison = Sujet("ville_contre_ville", ("d", "e"), "e10")
+        etape = Sujet("ville_du_jour", ("lyon",), "gazole")
         self.assertEqual(choisir(JOUR, [comparaison, etape], passe), [etape])
 
-    def test_change_de_fonctionnalite_et_respecte_le_plafond(self):
+    def test_change_de_fonctionnalite_avant_de_reutiliser_un_sujet(self):
         passe = [(JOUR - timedelta(days=i), Sujet("astuce", sujet=f"Astuce {i}")) for i in (1, 2)]
         passe.append((JOUR - timedelta(days=1), Sujet("fonctionnement", sujet="rayon")))
         plan = planifier(JOUR, [], [], {"days": {}}, passe, INSTANT)
@@ -82,7 +82,20 @@ class PlanQuotidien(unittest.TestCase):
         self.assertNotIn(("fonctionnement", "rayon"), [(s["categorie"], s["sujet"]) for s in plan])
         passe.append((JOUR - timedelta(days=2), Sujet("fonctionnement", sujet="analyse")))
         plan = planifier(JOUR, [], [], {"days": {}}, passe, INSTANT)
-        self.assertNotIn("fonctionnement", {s["categorie"] for s in plan})
+        self.assertNotIn("analyse", {s["sujet"] for s in plan})
+        self.assertIn("carte", {s["sujet"] for s in plan})
+
+    def test_semaine_majoritairement_explicative(self):
+        lundi = date(2026, 12, 14)
+        candidats = [Sujet("ville_du_jour", (f"ville-{i}-test",), "e10") for i in range(10)]
+        candidats += [Sujet("astuce", sujet=f"Conseil {i}") for i in range(10)]
+        historique = []
+        for i in range(7):
+            jour = lundi + timedelta(days=i)
+            quotidien = choisir(jour, candidats, historique)
+            self.assertEqual(len(quotidien), 2)
+            historique.extend((jour, sujet) for sujet in quotidien)
+        self.assertEqual(sum(s.categorie == "astuce" for _, s in historique), 9)
 
     def test_reconstruit_le_creneau_depuis_deux_recus(self):
         commun = dict(id_video=f"{JOUR}:matin", categorie="ville", ville="Saint-Étienne", carburant="e85")

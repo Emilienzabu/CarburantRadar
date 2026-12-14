@@ -17,7 +17,7 @@ from generator.geo import haversine, norm_name, same_commune, slugify
 
 from comparaisons import comparer
 from donnees import ASTUCES, MAX_AGE_JOURS
-from planning_editorial import CARBURANTS, SCENARIOS_APP, Sujet, choisir, identite_commune
+from planning_editorial import CARBURANTS_VILLE, SCENARIOS_APP, Sujet, choisir, identite_commune
 
 RAYON_HOMONYMES_KM = 15
 PROJETS_APP = tuple(Sujet(fiche[0], sujet=nom) for nom, fiche in SCENARIOS_APP.items())
@@ -52,7 +52,7 @@ def fiches_communes(villes, stations, maintenant):
                 precedent = prix[carburant].get(cle)
                 if precedent is None or maj > precedent[0]:
                     prix[carburant][cle] = (maj, valeur, adresse)
-        for carburant in CARBURANTS:
+        for carburant in CARBURANTS_VILLE:
             stations_valides = prix[carburant].values()
             if len(stations_valides) >= 2:
                 maj, valeur, adresse = min(stations_valides, key=lambda ligne: (ligne[1], ligne[2]))
@@ -70,7 +70,7 @@ def fiches_comparaisons(historique, jour, villes_utilisees):
     precedente = next((d for d in reversed(dates[:-1])
                       if (date.fromisoformat(derniere) - date.fromisoformat(d)).days >= 7), None)
     jours = historique["days"]
-    for carburant in CARBURANTS:
+    for carburant in CARBURANTS_VILLE:
         villes = sorted(v for v, donnees in jours[derniere].items()
                         if identite_commune(v) not in villes_utilisees and carburant in donnees
                         and donnees[carburant][0] == "c" and donnees[carburant][1] >= 2)

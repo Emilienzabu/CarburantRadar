@@ -76,9 +76,9 @@ ARTICLE_VOIX = {"gazole": "le gazole", "e10": "le sans plomb 95 E10", "sp98": "l
                 "e85": "l'éthanol E 85", "gplc": "le G P L"}
 ARTICLE_TXT = {"gazole": "le gazole", "e10": "le SP95-E10", "sp98": "le SP98", "e85": "l'E85", "gplc": "le GPL"}
 # les carburants les plus utilisés reviennent souvent, les autres très rarement
-CARBURANTS_POIDS = {"gazole": 17, "e10": 15, "sp98": 5, "e85": 2, "gplc": 1}
+CARBURANTS_POIDS = {"gazole": 17, "e10": 15}
 CARBURANTS_CLASSEMENT = {"gazole": 17, "e10": 15, "sp98": 3}
-FORMATS_POIDS = {"ville": 5, "classement": 3, "astuce": 2}
+FORMATS_POIDS = {"ville": 4, "classement": 1, "astuce": 9}
 
 
 # ---------- formats français ----------
@@ -131,6 +131,8 @@ def plan_du_jour(k, format=None, ville=None, carburant=None):
     if fmt == "classement":
         fuel = carburant or pioche("classement", CARBURANTS_CLASSEMENT, k)
         return {"format": "classement", "carburant": fuel}
+    if carburant and carburant not in CARBURANTS_POIDS:
+        raise SystemExit("Pour une vidéo ville, choisis gazole ou e10.")
     fuel = carburant or pioche("carburant", CARBURANTS_POIDS, k)
     if ville:
         if ville not in VILLES_PAR_SLUG:
