@@ -49,7 +49,7 @@ th,td { border-bottom:1px solid var(--line); padding:.55rem .3rem; overflow-wrap
 th { color:var(--muted); font-size:.8rem; }
 td { font-size:.9rem; }
 .tabs { position:fixed; z-index:1; bottom:0; left:50%; transform:translateX(-50%); width:min(100%,860px);
-  display:grid; grid-template-columns:1fr 1fr; gap:.55rem; background:var(--bg); border-top:1px solid var(--line);
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.55rem; background:var(--bg); border-top:1px solid var(--line);
   padding:.55rem 1rem calc(.55rem + env(safe-area-inset-bottom)); }
 .tabs button { display:flex; gap:.25rem; flex-direction:column; align-items:center; font-size:.85rem; }
 .tabs span { font-size:1.15rem; }

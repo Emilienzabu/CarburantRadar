@@ -150,3 +150,9 @@ node --test workers/plus/test/plus.test.mjs
 
 Les tests exercent SQL avec une base SQLite en mémoire, les routes du proxy et du service Plus, et des réponses simulées de Stripe, de l’historique, des stations et d’OSRM. Relier les Workers dans un environnement Cloudflare séparé permet ensuite de vérifier les services réels, Stripe avec une carte de test et la réception des notifications sur un téléphone.
 - `PLUS_RADAR_PREVIEW=1` autorise le serveur à ouvrir une session Radar de dix minutes pour un crédit après la première recherche exploitable. Les recherches suivantes utilisent la session du compte sur tous ses appareils. Un clic explicite est requis pour ouvrir une nouvelle session sur un compte gratuit. Avec Plus, les recherches sont illimitées et incluses.
+
+## Concours CarburantRadar
+
+La page permanente `/concours/` affiche le formulaire lorsque `CONTEST_OPENS_AT` est configurée sur le Worker Plus avec une date ISO 8601 et son fuseau. La clôture intervient 96 heures plus tard. Configurer une édition à la fois, environ tous les deux mois, et terminer l'envoi du lot avant de changer la date.
+
+Dans l'administration, ouvrir **Concours**, contrôler les pseudos dans la liste des abonnés Instagram et cocher les participations admissibles. Après la clôture, **Tirer au sort** sélectionne une seule participation validée. Le code d'un mois est lié au compte gagnant. Pour envoyer le lot, le Worker Plus doit disposer de `CONTEST_MAIL_LIVE=1` et du secret `BREVO_API_KEY`. **Envoyer le code au gagnant** envoie uniquement à l'adresse vérifiée du compte. Si l'état indique que l'envoi doit être vérifié, consulter Brevo avant toute intervention. L'annonce publique utilise le pseudo du gagnant.

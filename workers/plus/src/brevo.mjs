@@ -137,3 +137,23 @@ export function compensationGiftMessage(email, code) {
   const textContent = [apology, offer, 'Votre code cadeau — ' + code, activate, instructions, terms, 'L’équipe CarburantRadar'].join('\n\n');
   return {sender, to: [{email}], subject, htmlContent, textContent, tags: ['carburantradar-compensation']};
 }
+
+export function contestMailEnabled(env) {
+  return env.CONTEST_MAIL_LIVE === '1' && Boolean(env.BREVO_API_KEY);
+}
+
+export async function sendContestPrize(env, {email, code}) {
+  if (!contestMailEnabled(env) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+      !/^(?:[A-F0-9]{4}-){5}[A-F0-9]{4}$/.test(code)) throw new Error('Mail unavailable');
+  const link = productionOrigin + '/france/#cadeau=' + code;
+  const subject = 'Tu as gagné un mois de CarburantRadar Plus';
+  const instructions = 'Connecte-toi au compte utilisé pour le concours. Sélectionne « Vérifier le code », puis « Activer le code ».';
+  return deliverMessage(env, {
+    sender, to: [{email}], subject,
+    textContent: subject + '\n\nTon code personnel : ' + code + '\n\n' + instructions + '\n' + link,
+    htmlContent: `<!doctype html><html lang="fr"><meta charset="utf-8"><body style="font:16px Arial;color:#18181b">
+      <h1>${subject}</h1><p>Bravo ! Voici ton code personnel.</p><p><strong>${code}</strong></p><p>${instructions}</p>
+      <p><a style="display:inline-block;background:#ffb12d;padding:12px;border-radius:8px;color:#18181b" href="${link}">Ouvrir CarburantRadar</a></p></body></html>`,
+    tags: ['carburantradar-concours'],
+  }, fetch);
+}

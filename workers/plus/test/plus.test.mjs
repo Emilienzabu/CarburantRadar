@@ -1,3 +1,4 @@
+import {contestWindow, registerContest} from '../src/contest.mjs';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {test} from 'node:test';
@@ -984,4 +985,66 @@ test('la bascule conserve les alertes historiques et transfère uniquement une a
   events.length = 0;
   await runCutoverAlerts(null, {...env, REHEARSAL_FIXTURE_ONLY: '1'}, {}, legacy, {loadPages, deliver});
   assert.deepEqual(events, []);
+});
+
+
+const contestEnv = {CONTEST_OPENS_AT: '2027-01-08T18:00:00+01:00'};
+const contestStart = Date.parse(contestEnv.CONTEST_OPENS_AT);
+
+test('contest stays closed without a date and closes exactly four days after opening', () => {
+  assert.deepEqual(contestWindow({}, contestStart), {open: false});
+  assert.equal(contestWindow(contestEnv, contestStart - 1).open, false);
+  assert.equal(contestWindow(contestEnv, contestStart).open, true);
+  assert.equal(contestWindow(contestEnv, contestStart + 4 * 86400000).open, false);
+});
+
+test('registration is idempotent and is removed when its account is erased', () => {
+  const db = new DatabaseSync(':memory:');
+  const store = ledger(db);
+  const entry = {account: 'test', email: 'test@example.org', name: 'Alex Plein', instagram: '@AlexPlein', follows: true};
+  assert.throws(() => registerContest(store, contestEnv, entry, contestStart - 1), {message: 'contest_closed'});
+  assert.deepEqual(registerContest(store, contestEnv, entry, contestStart), {registered: true});
+  registerContest(store, contestEnv, {...entry, name: 'Autre nom'}, contestStart + 1);
+  assert.deepEqual(db.prepare('SELECT name, instagram FROM contest_entry').all().map(row => [row.name, row.instagram]),
+    [['Alex Plein', 'alexplein']]);
+  store.erase('test');
+  assert.equal(db.prepare('SELECT count(*) AS total FROM contest_entry').get().total, 0);
+});
+
+test('proxy requires the entered address to match the authenticated account', async () => {
+  const request = new Request('https://example.org/plus/contest/register', {
+    method: 'POST', body: JSON.stringify({email: 'someone@example.org'}),
+  });
+  const result = await forwardPlus(request, {PLUS: {fetch: () => assert.fail('forwarded')}}, {},
+    () => ({email: 'test@example.org', created: 1}));
+  assert.equal(result.status, 400);
+  assert.equal((await result.json()).error, 'contest_email_mismatch');
+});
+
+test('contest admin requires authorization and waits for closure', async () => {
+  const store = ledger();
+  const result = await handleRequest(request('/contest/draw', {}), store, adminToken, contestStart, contestEnv);
+  assert.equal(result.status, 403);
+  const admin = {authorization: 'Bearer ' + adminToken};
+  const early = await handleRequest(request('/contest/draw', {}, admin), store, adminToken, contestStart, contestEnv);
+  assert.equal(early.status, 409);
+  assert.equal((await early.json()).error, 'contest_still_open');
+});
+
+test('one verified winner gets a one-month code bound to their account', async () => {
+  const store = ledger();
+  const end = contestStart + 4 * 86400000;
+  for (const id of ['other', 'winner']) store.registerContest(contestStart, id, id + '@example.org', id, id, contestStart);
+  await assert.rejects(store.drawContest(contestStart, end), {message: 'contest_no_eligible_entries'});
+  store.verifyContest(contestStart, 'winner', true);
+  const first = await store.drawContest(contestStart, end);
+  assert.equal(first.name, 'winner');
+  assert.deepEqual({...await store.drawContest(contestStart, end)}, first);
+  const delivery = store.startContestDelivery(contestStart);
+  assert.throws(() => store.startContestDelivery(contestStart), {message: 'contest_delivery_unavailable'});
+  await assert.rejects(store.preview('other', delivery.code, end), {message: 'code_invalid'});
+  assert.equal((await store.preview('winner', delivery.code, end)).months, 1);
+  store.finishContestDelivery(contestStart, true);
+  assert.equal(store.contestAdmin(contestStart, 0).winner.delivery, 'sent');
+  assert.throws(() => store.startContestDelivery(contestStart), {message: 'contest_delivery_unavailable'});
 });

@@ -101,9 +101,20 @@
       <ul class="gifts" id="giftList"></ul>
       <button type="button" id="nextGifts" hidden>Codes suivants</button>
     </section>
+    <section id="contest" hidden aria-labelledby="contestTitle">
+      <header class="section-head"><h2 id="contestTitle">Concours</h2><button id="contestRefresh" type="button">Actualiser</button></header>
+      <p>Vérifie chaque pseudo dans les abonnés Instagram avant de le valider.</p>
+      <ul class="gifts" id="contestList"></ul>
+      <button id="contestNext" type="button" hidden>Participants suivants</button>
+      <p id="contestWinner"></p>
+      <button class="primary" id="contestDraw" type="button" hidden>Tirer au sort</button>
+      <button class="primary" id="contestSend" type="button" hidden>Envoyer le code au gagnant</button>
+      <p id="contestFeedback" role="status"></p>
+    </section>
     <nav class="tabs" aria-label="Administration">
       <button type="button" data-panel="activity" aria-pressed="true"><span aria-hidden="true">📊</span>Utilisateurs</button>
       <button type="button" data-panel="gifts" aria-pressed="false"><span aria-hidden="true">🎁</span>Codes Plus</button>
+      <button type="button" data-panel="contest" aria-pressed="false">Concours</button>
     </nav>
   </div>
 </main>

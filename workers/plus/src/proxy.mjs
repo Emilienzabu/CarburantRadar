@@ -1,6 +1,8 @@
+import {contestAdminRoutes} from './contest.mjs';
+
 const operationRoutes = new Set(['/trip', '/alerts/add', '/alerts/edit', '/alerts/renew', '/alerts/toggle', '/alerts/remove']);
-const routes = new Set(['/status', '/claim', '/preview', '/redeem', '/issue', '/gifts', '/gifts/uses', '/checkout', '/portal',
-  '/stripe/webhook', '/radar', '/analysis', '/trip/available', '/simulation/start', '/simulation/finish', ...operationRoutes]);
+const routes = new Set(['/contest/status', '/contest/register', '/status', '/claim', '/preview', '/redeem', '/issue', '/gifts', '/gifts/uses', '/checkout', '/portal',
+  '/stripe/webhook', '/radar', '/analysis', '/trip/available', '/simulation/start', '/simulation/finish', ...operationRoutes, ...contestAdminRoutes]);
 
 export async function accountIdentity(email, created) {
   const key = new TextEncoder().encode(JSON.stringify([email.trim().toLowerCase(), created]));
@@ -36,13 +38,13 @@ export async function forwardPlus(request, env, headers, authenticate, isAdmin, 
     } catch {
       return fail('stripe_body_invalid', bytes > maxWebhookBytes ? 413 : 400);
     }
-  } else if (['/issue', '/gifts', '/gifts/uses'].includes(action)) {
+  } else if (contestAdminRoutes.has(action) || ['/issue', '/gifts', '/gifts/uses'].includes(action)) {
     if (!await isAdmin(request, env)) return fail('admin_required', 403);
     if (!env.PLUS_ADMIN_TOKEN) return fail('plus_unavailable', 503);
     forwardedHeaders.authorization = 'Bearer ' + env.PLUS_ADMIN_TOKEN;
     payload = await request.json().catch(() => null);
     if (!payload || Array.isArray(payload) || typeof payload !== 'object') return fail('invalid_request', 400);
-  } else {
+  } else if (action !== '/contest/status') {
     const identity = await authenticate(request, env);
     const email = typeof identity === 'string' ? identity : identity?.email;
     if (typeof email !== 'string' || !email) return fail('account_required', 401);
@@ -59,6 +61,13 @@ export async function forwardPlus(request, env, headers, authenticate, isAdmin, 
       created = Number.isSafeInteger(account.cree) && account.cree > 0 ? account.cree : null;
     }
     payload = {account: await accountIdentity(email, created), created};
+    if (action === '/contest/register') {
+      const body = await request.json().catch(() => null);
+      if (typeof body?.email !== 'string' || body.email.trim().toLowerCase() !== email.trim().toLowerCase()) {
+        return fail('contest_email_mismatch', 400);
+      }
+      Object.assign(payload, {email, name: body.name, instagram: body.instagram, follows: body.follows});
+    }
     if (action === '/status') {
       const body = await request.json().catch(() => null);
       payload.refresh = body?.refresh === true;
