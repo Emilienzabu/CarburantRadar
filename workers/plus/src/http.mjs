@@ -1,3 +1,4 @@
+import {contestWindow, registerContest} from './contest.mjs';
 import { LedgerError } from './ledger.mjs';
 import { beginCheckout, billingPortal, billingAmounts, billingMode, checkoutEnabled, eraseBillingAccount, reconcileBilling, stripeWebhook } from './billing.mjs';
 import { detailedAnalysis, detailedTrip } from './advanced.mjs';
@@ -75,6 +76,7 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
     if (pathname === '/stripe/webhook') return reply(await stripeWebhook(request, ledger, billingEnv, now));
     const data = await request.json().catch(() => null);
     if (!data || typeof data !== 'object' || Array.isArray(data)) return reply({error: 'invalid_request'}, 400);
+    if (pathname === '/contest/status') return reply(contestWindow(billingEnv, now));
     if (pathname === '/issue') return reply(await ledger.issue(data, now), 201);
     if (pathname === '/gifts' || pathname === '/gifts/uses') {
       const offset = data.offset ?? 0;
@@ -95,6 +97,7 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
       return reply({error: 'account_required'}, 401);
     }
     if (pathname !== '/erase' && ledger.isErased(account)) return reply({error: 'account_erased'}, 410);
+    if (pathname === '/contest/register') return reply(registerContest(ledger, billingEnv, data, now));
     const simulation = preview && billingEnv.PLUS_REWARD_SIMULATION === '1' &&
       billingEnv.PLUS_BILLING_TEST === '1' && billingEnv.PLUS_BILLING_LIVE !== '1' &&
       !/^(?:sk|rk)_live_/.test(billingEnv.STRIPE_SECRET_KEY || '');

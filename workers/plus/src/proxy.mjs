@@ -1,5 +1,5 @@
 const operationRoutes = new Set(['/trip', '/alerts/add', '/alerts/edit', '/alerts/renew', '/alerts/toggle', '/alerts/remove']);
-const routes = new Set(['/status', '/claim', '/preview', '/redeem', '/issue', '/gifts', '/gifts/uses', '/checkout', '/portal',
+const routes = new Set(['/contest/status', '/contest/register', '/status', '/claim', '/preview', '/redeem', '/issue', '/gifts', '/gifts/uses', '/checkout', '/portal',
   '/stripe/webhook', '/radar', '/analysis', '/trip/available', '/simulation/start', '/simulation/finish', ...operationRoutes]);
 
 export async function accountIdentity(email, created) {
@@ -42,7 +42,7 @@ export async function forwardPlus(request, env, headers, authenticate, isAdmin, 
     forwardedHeaders.authorization = 'Bearer ' + env.PLUS_ADMIN_TOKEN;
     payload = await request.json().catch(() => null);
     if (!payload || Array.isArray(payload) || typeof payload !== 'object') return fail('invalid_request', 400);
-  } else {
+  } else if (action !== '/contest/status') {
     const identity = await authenticate(request, env);
     const email = typeof identity === 'string' ? identity : identity?.email;
     if (typeof email !== 'string' || !email) return fail('account_required', 401);
@@ -59,6 +59,13 @@ export async function forwardPlus(request, env, headers, authenticate, isAdmin, 
       created = Number.isSafeInteger(account.cree) && account.cree > 0 ? account.cree : null;
     }
     payload = {account: await accountIdentity(email, created), created};
+    if (action === '/contest/register') {
+      const body = await request.json().catch(() => null);
+      if (typeof body?.email !== 'string' || body.email.trim().toLowerCase() !== email.trim().toLowerCase()) {
+        return fail('contest_email_mismatch', 400);
+      }
+      Object.assign(payload, {email, name: body.name, instagram: body.instagram, follows: body.follows});
+    }
     if (action === '/status') {
       const body = await request.json().catch(() => null);
       payload.refresh = body?.refresh === true;

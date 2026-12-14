@@ -39,6 +39,11 @@ export class PlusLedger {
     this.billingRefreshes = new Map();
     this.checkoutLocks = new Set();
     sql.exec(`
+      CREATE TABLE IF NOT EXISTS contest_entry (
+        edition INTEGER NOT NULL, account TEXT NOT NULL, email TEXT NOT NULL,
+        name TEXT NOT NULL, instagram TEXT NOT NULL, registered INTEGER NOT NULL,
+        PRIMARY KEY (edition, account)
+      );
       CREATE TABLE IF NOT EXISTS member (
         account TEXT PRIMARY KEY NOT NULL,
         credits INTEGER NOT NULL DEFAULT 5,
@@ -204,6 +209,11 @@ export class PlusLedger {
     return this.sql.exec('SELECT id, amount, reason, time FROM credit_entry WHERE account = ? ORDER BY id DESC LIMIT 20', account).toArray();
   }
 
+  registerContest(edition, account, email, name, instagram, now) {
+    this.sql.exec(`INSERT INTO contest_entry VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(edition, account) DO NOTHING`, edition, account, email, name, instagram, now);
+  }
+
   erase(account) {
     this.transaction(() => {
       if (this.row("SELECT 1 FROM stripe_subscription WHERE account = ? AND status NOT IN ('canceled', 'incomplete_expired') LIMIT 1", account)) {
@@ -215,7 +225,7 @@ export class PlusLedger {
       this.sql.exec("UPDATE ad_reward SET account = '' WHERE account = ?", account);
       for (const table of ['member', 'gift_use', 'gift_use_metadata', 'stripe_customer', 'stripe_checkout', 'stripe_checkout_session', 'stripe_subscription',
         'stripe_billing_check', 'credit_entry', 'credit_access', 'preview_ad', 'request_limit',
-        'trip_result', 'extra_alert', 'extra_alert_delivery']) {
+        'contest_entry', 'trip_result', 'extra_alert', 'extra_alert_delivery']) {
         this.sql.exec('DELETE FROM ' + table + ' WHERE account = ?', account);
       }
     });
