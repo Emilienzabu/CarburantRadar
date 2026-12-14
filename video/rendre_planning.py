@@ -70,6 +70,7 @@ class PrixLocal(SujetBeige):
         for y in range(self.fond.height):
             intensite = 1 - abs(y - 580) / 1340
             d.line((0, y, 1080, y), fill=(int(15 + 24 * intensite), int(14 + 9 * intensite), 22))
+        self.prix_carton = self.carte_prix()
 
     def bloc_ajuste(self, d, texte, x, y, taille, largeur, lignes, couleur):
         segments = re.split(r"(?<=-)|(?<= )", texte)
@@ -91,33 +92,50 @@ class PrixLocal(SujetBeige):
                 ligne = " ".join(lignes_texte[i:])
             self.texte(d, x, y + i * (taille + 12), truncate(ligne.rstrip(), police, largeur), taille, couleur)
 
+    def carte_prix(self):
+        img = Image.new("RGBA", (802, 440))
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle((0, 0, 801, 439), radius=36, fill=self.PANNEAU, outline="#534032", width=3)
+        self.texte(d, 44, 53, CARBURANTS[self.carburant][0], 51, self.BLANC)
+        taille = 182
+        while self.fonts.get("bold", taille).getlength(self.prix) > 603:
+            taille -= 4
+        self.texte(d, 35, 322 - taille, self.prix, taille, self.ORANGE)
+        largeur = round(self.fonts.get("bold", taille).getlength(self.prix))
+        self.texte(d, 57 + largeur, 255, "€/L", 57, self.ORANGE)
+        self.texte(d, 45, 354, f"Minimum sur {self.fiche['stations']} stations", 41, self.GRIS_CLAIR)
+        return img
+
     def frame(self, t):
         img = self.fond.copy()
         d = ImageDraw.Draw(img)
-        scene = next((s for s in reversed(self.scenes) if s["start"] <= t), self.scenes[0])
-        adresse = scene["id"] == "adresse"
+        bascule = min(2.5, self.scenes[1]["start"])
+        transition = an.progression(t, bascule, .36)
+        cta = an.progression(t, self.scenes[1]["start"] + 1.8, .35)
 
         d.rounded_rectangle((76, 222, 113, 231), radius=4, fill=self.ORANGE)
         self.texte(d, 132, 204, "CarburantRadar", 39, self.BLANC)
         self.bloc_ajuste(d, self.fiche["commune"], 76, 338, 106, 795, 2, self.BLANC)
 
-        d.rounded_rectangle((76, 615, 878, 1055), radius=36, fill=self.PANNEAU, outline="#534032", width=3)
-        self.texte(d, 120, 668, CARBURANTS[self.carburant][0], 51, self.BLANC)
-        taille_prix = 182
-        while self.fonts.get("bold", taille_prix).getlength(self.prix) > 603:
-            taille_prix -= 4
-        self.texte(d, 111, 937 - taille_prix, self.prix, taille_prix, self.ORANGE)
-        largeur_prix = round(self.fonts.get("bold", taille_prix).getlength(self.prix))
-        self.texte(d, 133 + largeur_prix, 870, "€/L", 57, self.ORANGE)
-        self.texte(d, 121, 969, f"Minimum sur {self.fiche['stations']} stations", 41, self.GRIS_CLAIR)
+        # Le prix est intégralement visible dès t=0. L’impulsion se pose une seule fois.
+        echelle = .965 + .06 * an.progression(t, 0, .23) - .025 * an.progression(t, .23, .29)
+        carte = self.prix_carton.resize((round(802 * echelle), round(440 * echelle)), Image.Resampling.BICUBIC)
+        img.paste(carte, (477 - carte.width // 2, 835 - carte.height // 2 - round(27 * transition)), carte)
 
-        if adresse:
-            self.texte(d, 76, 1104, "Où faire le plein ?", 42, self.ORANGE)
-            self.bloc_ajuste(d, self.fiche["adresse"], 76, 1167, 62, 800, 3, self.BLANC)
-        else:
+        if t < bascule:
             self.texte(d, 76, 1117, f"Prix signalé le {self.jour}", 42, self.GRIS_CLAIR)
-        self.texte(d, 76, 1455, "Compare près de chez toi", 48, self.BLANC)
-        self.texte(d, 76, 1520, "carburantradar.fr · lien en bio", 38, self.ORANGE)
+        else:
+            y = 1104 + round(42 * (1 - transition))
+            calque = an.nouveau_calque(img)
+            an.epingle(calque, (104, y + 23), transition, 27)
+            img.paste(calque, mask=calque.getchannel("A"))
+            self.texte(d, 146, y, "Où faire le plein ?", 42, self.ORANGE)
+            self.bloc_ajuste(d, self.fiche["adresse"], 76, y + 50, 59, 800, 3, self.BLANC)
+
+        if cta:
+            d.rounded_rectangle((76, 1428, 76 + round(802 * cta), 1573), radius=25, fill="#493118")
+        self.texte(d, 92, 1455, "Compare près de chez toi", 48, self.BLANC)
+        self.texte(d, 92, 1520, "carburantradar.fr · lien en bio", 38, self.ORANGE)
         d.rounded_rectangle((76, 1595, 878, 1603), radius=4, fill="#554139")
         avance = round(802 * min(1, max(0, t / self.total)))
         if avance:
@@ -190,7 +208,7 @@ def rendre(sujet, slot, destination, captures=None, voix_locale=False, decisions
         raise RuntimeError(f"{slot} : " + ", ".join(resultat.erreurs))
     ecrire_fiche(destination, id_video=slot, categorie=categorie, villes=sujet["villes"],
                   sujet=sujet["sujet"], carburant=sujet["carburant"], musique=musique,
-                  voix="espeak-ng" if voix_locale else voix_utilisee, identite_visuelle="prix-local-v2" if categorie == "ville_du_jour" else "beige-v1",
+                  voix="espeak-ng" if voix_locale else voix_utilisee, identite_visuelle="prix-local-v3" if categorie == "ville_du_jour" else "beige-v1",
                   experience=experience)
 
 
