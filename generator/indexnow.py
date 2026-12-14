@@ -1,14 +1,19 @@
-"""IndexNow : signale chaque jour à Bing (et Yandex, Naver, Seznam, Yep) les URLs du sitemap, sans attendre leur exploration.
+"""IndexNow : signale chaque jour à Bing (et Yandex, Naver, Seznam, Yep) les URLs du sitemap, après le déploiement.
 
 Protocole : https://www.indexnow.org/documentation. La clé est publique par conception : elle doit être servie par le site
 (fichier <clé>.txt à la racine de /CarburantRadar/, qui borne aussi les URLs acceptables). Un échec réseau ou une réponse d'erreur
-ne fait jamais échouer le build : le résultat est simplement consigné dans SEO_REPORT.md.
+ne fait jamais échouer le déploiement : le résultat est consigné dans GitHub Actions.
 """
+import argparse
+import hashlib
 import json
-import os
+import time
 import urllib.error
 import urllib.request
 from urllib.parse import urlparse
+from xml.etree import ElementTree as ET
+
+from audit import SITEMAP_FILE, SITEMAP_NS
 
 from render_common import SITE_URL
 
@@ -16,18 +21,6 @@ KEY = "83fdcccdbae67706dc7a797e5d95e963"
 ENDPOINTS = ["https://api.indexnow.org/IndexNow", "https://www.bing.com/indexnow"]   # le 2e, propre à Bing, renvoie un message d'erreur plus précis
 BATCH = 9000   # l'API accepte jusqu'à 10 000 URLs par requête
 _UA = {"User-Agent": "CarburantRadar-SEO-generator/2.0"}
-
-
-def ensure_key_file(root):
-    """Le fichier de clé doit être publié avec le site (il est aussi commité dans le dépôt ; ceci le recrée s'il manque). Il ne contient que la clé."""
-    p = os.path.join(root, KEY + ".txt")
-    try:
-        if open(p, encoding="utf-8").read().strip() == KEY:
-            return
-    except OSError:
-        pass
-    with open(p, "w", encoding="utf-8", newline="\n") as f:
-        f.write(KEY)
 
 
 def key_is_served(timeout=20):
@@ -75,10 +68,43 @@ def submit(urls, endpoints=None):
     return out
 
 
-def run(root, urls):
-    ensure_key_file(root)
+def run(urls):
     urls = sorted(set(u for u in urls if u.startswith(SITE_URL + "/")))
     ok, info = key_is_served()
     if not ok:
         return {"n": 0, "codes": [f"non envoyé : la clé n'est pas servie à {SITE_URL}/{KEY}.txt ({info})"]}
     return {"n": len(urls), "codes": submit(urls)}
+
+
+def published_urls(expected_digest):
+    """Wait for the public XML to match the sitemap in the deployed artifact."""
+    for attempt in range(10):
+        request = urllib.request.Request(
+            f"{SITE_URL}/{SITEMAP_FILE}?deployment={expected_digest}&attempt={attempt}",
+            headers={**_UA, "Cache-Control": "no-cache"},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=8) as response:
+                body = response.read(10 * 1024 * 1024)
+            if hashlib.sha256(body).hexdigest() == expected_digest:
+                return [loc.text for loc in ET.fromstring(body).iter(SITEMAP_NS + "loc") if loc.text]
+        except (OSError, ET.ParseError):
+            pass
+        if attempt < 9:
+            time.sleep(5)
+    return []
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sitemap-sha256", required=True)
+    urls = published_urls(parser.parse_args().sitemap_sha256)
+    if not urls:
+        print("::warning::IndexNow différé. Le sitemap public ne correspond pas au sitemap du déploiement.")
+        return
+    result = run(urls)
+    print(f"IndexNow : {result['n']} URLs soumises. {' ; '.join(result['codes'])}")
+
+
+if __name__ == "__main__":
+    main()

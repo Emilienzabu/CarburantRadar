@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<link rel="manifest" href="/manifest.json">
+<link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta charset="UTF-8">
@@ -49,7 +49,7 @@
 }
 body{background:var(--bg-page);color:var(--text);font-family:sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
 .ico{width:64px;height:64px;border-radius:16px;margin-bottom:16px}
-h1{font-size:20px;font-weight:800;margin-bottom:6px}
+h1{font-size:20px;font-weight:800;margin-bottom:6px;max-width:380px}
 h1 span{color:var(--accent)}
 p{font-size:13px;color:var(--text-muted);margin-bottom:28px;max-width:340px}
 .pays-liste{width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px}
@@ -63,8 +63,8 @@ footer{margin-top:32px;font-size:11px;color:var(--text-muted)}
 </head>
 <body>
 <img class="ico" src="icons/icon-192.png" alt="CarburantRadar" onerror="this.style.display='none'">
-<h1>Carburant<span>Radar</span></h1>
-<p>Choisis ton pays pour comparer les prix du carburant près de chez toi.</p>
+<h1>Compare les prix du carburant avec Carburant<span>Radar</span></h1>
+<p>Retrouve les prix déclarés par les stations en France, en Espagne et en Italie. Choisis ton pays pour chercher une station près de chez toi.</p>
 <div class="pays-liste">
   <a class="pays-btn" href="france/" id="btnFrance"><span class="drapeau">🇫🇷</span> France <span class="defaut">Par défaut</span></a>
   <a class="pays-btn" href="espagne/" id="btnEspagne"><span class="drapeau">🇪🇸</span> Espagne</a>

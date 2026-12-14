@@ -242,10 +242,10 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .fav-analyse-btn.active{border-color:var(--accent);font-weight:700}
 /* Pages d'information (À propos, Mentions légales, etc.) */
 .info-back{display:inline-flex;align-items:center;gap:6px;background:none;border:none;color:var(--accent);font-size:13px;font-weight:600;cursor:pointer;padding:0;margin-bottom:16px;width:auto}
-.info-page h1{font-size:18px;font-weight:800;margin-bottom:4px}
+.info-page .info-title{font-size:18px;font-weight:800;margin-bottom:4px}
 .info-page .info-sub{font-size:12px;color:var(--text-muted);margin-bottom:18px}
-.info-page h2{font-size:14px;font-weight:700;color:var(--accent);margin:20px 0 8px}
-.info-page h2:first-of-type{margin-top:0}
+.info-page h3{font-size:14px;font-weight:700;color:var(--accent);margin:20px 0 8px}
+.info-page h3:first-of-type{margin-top:0}
 .info-page p{font-size:13px;color:var(--text-secondary);line-height:1.65;margin-bottom:10px}
 .info-page ul{margin:0 0 10px 18px;padding:0}
 .info-page li{font-size:13px;color:var(--text-secondary);line-height:1.65;margin-bottom:4px}
@@ -396,6 +396,7 @@ button:active{transform:scale(.97)}
   <div style="padding:0 20px 20px"><div class="app-footer">
       <div class="footer-copy">© 2026 CarburantRadar</div>
       <div class="footer-links">
+        <a href="prezzo-carburante/">Prezzi del carburante per città</a><span class="footer-sep">·</span>
         <a onclick="showPage(&#39;apropos&#39;)">Chi siamo</a><span class="footer-sep">·</span>
         <a onclick="showPage(&#39;mentions&#39;)">Note legali</a><span class="footer-sep">·</span>
         <a onclick="showPage(&#39;confidentialite&#39;)">Informativa privacy</a><span class="footer-sep">·</span>
@@ -455,13 +456,13 @@ button:active{transform:scale(.97)}
 <div class="page" id="page-apropos">
   <div style="padding:20px" class="info-page">
     <button class="info-back" onclick="retourInfo()"><span data-icon="back" data-icon-taille="14px"></span> Indietro</button>
-    <h1><span data-icon="info" data-icon-taille="18px"></span> Chi siamo</h1>
+    <h2 class="info-title"><span data-icon="info" data-icon-taille="18px"></span> Chi siamo</h2>
     <div class="info-sub">Versione 1.2</div>
 
-    <h2>Presentazione</h2>
+    <h3>Presentazione</h3>
     <p>CarburantRadar è un'applicazione web gratuita che aiuta gli automobilisti a trovare rapidamente i distributori con i prezzi del carburante più convenienti nelle vicinanze. L'obiettivo è semplice: evitare di pagare più del necessario individuando in pochi secondi i distributori più vantaggiosi in una determinata zona.</p>
 
-    <h2>Come funziona</h2>
+    <h3>Come funziona</h3>
     <p>L'applicazione recupera i prezzi dei carburanti praticati dai distributori italiani e li mostra su una mappa oltre che in una lista ordinabile.</p>
     <ul>
       <li><b>Scelta del carburante</b>: Benzina, Gasolio, GPL o Metano, selezionabile con un tocco.</li>
@@ -470,10 +471,10 @@ button:active{transform:scale(.97)}
       <li><b>Sistema di avvisi</b>: puoi ricevere una notifica quando un distributore della tua zona diventa particolarmente vantaggioso rispetto alla media locale.</li>
     </ul>
 
-    <h2>Origine dei dati</h2>
+    <h3>Origine dei dati</h3>
     <p>I prezzi mostrati provengono dai dati pubblici ufficiali resi disponibili dal MIMIT (Ministero delle Imprese e del Made in Italy), nell'ambito dell'obbligo di trasparenza dei prezzi dei carburanti imposto ai distributori.</p>
 
-    <h2>Limiti da conoscere</h2>
+    <h3>Limiti da conoscere</h3>
     <p>Questi dati hanno tre limiti importanti da tenere presente:</p>
     <ul>
       <li>I prezzi possono cambiare tra due aggiornamenti ufficiali: il prezzo mostrato non è quindi garantito essere esattamente quello praticato al distributore nel momento in cui arrivi.</li>
@@ -496,7 +497,7 @@ button:active{transform:scale(.97)}
 <div class="page" id="page-mentions">
   <div style="padding:20px" class="info-page">
     <button class="info-back" onclick="retourInfo()"><span data-icon="back" data-icon-taille="14px"></span> Indietro</button>
-    <h1><span data-icon="file" data-icon-taille="18px"></span> Note legali</h1>
+    <h2 class="info-title"><span data-icon="file" data-icon-taille="18px"></span> Note legali</h2>
 
     <div class="info-card">
       <div class="info-field">Nome del sito / applicazione</div>
@@ -511,10 +512,10 @@ button:active{transform:scale(.97)}
       <div class="info-value">GitHub Pages — GitHub, Inc., 88 Colin P Kelly Jr St, San Francisco, CA 94107, Stati Uniti</div>
     </div>
 
-    <h2>Proprietà intellettuale</h2>
+    <h3>Proprietà intellettuale</h3>
     <p>Il contenuto di CarburantRadar (testi, impaginazione, codice) è di proprietà del responsabile della pubblicazione sopra indicato, salvo diversa indicazione. I dati sui prezzi dei carburanti provengono dal MIMIT (Ministero delle Imprese e del Made in Italy) e restano di proprietà dei rispettivi autori, riutilizzati nell'ambito della licenza aperta applicabile ai dati pubblici italiani.</p>
 
-    <h2>Limitazione di responsabilità</h2>
+    <h3>Limitazione di responsabilità</h3>
     <p>CarburantRadar è uno strumento di supporto alla decisione fornito "così com'è", senza garanzia di assoluta esattezza dei prezzi mostrati (vedi la pagina Chi siamo per il dettaglio dei limiti legati ai dati). Il responsabile della pubblicazione non potrà essere ritenuto responsabile di eventuali scostamenti tra il prezzo mostrato nell'applicazione e il prezzo effettivo al distributore.</p>
     <div class="app-footer">
       <div class="footer-copy">© 2026 CarburantRadar</div>
@@ -531,25 +532,25 @@ button:active{transform:scale(.97)}
 <div class="page" id="page-confidentialite">
   <div style="padding:20px" class="info-page">
     <button class="info-back" onclick="retourInfo()"><span data-icon="back" data-icon-taille="14px"></span> Indietro</button>
-    <h1><span data-icon="lock" data-icon-taille="18px"></span> Informativa privacy</h1>
+    <h2 class="info-title"><span data-icon="lock" data-icon-taille="18px"></span> Informativa privacy</h2>
     <div class="info-sub">CarburantRadar rispetta la tua privacy</div>
 
-    <h2>Attività dell’account</h2>
+    <h3>Attività dell’account</h3>
     <p>Quando usi CarburantRadar con un account connesso, il giorno di attività e la versione dell’app utilizzata possono essere associati al tuo indirizzo per 12 mesi. Queste informazioni servono a misurare l’attività e a creare una classifica interna, sono accessibili solo nell’amministrazione e vengono scollegate se elimini l’account. Le visite senza accesso a un account restano anonime.</p>
 
-    <h2>Geolocalizzazione</h2>
+    <h3>Geolocalizzazione</h3>
     <p>CarburantRadar può utilizzare la tua posizione geografica, ma solo se la autorizzi esplicitamente tramite la richiesta di permesso del tuo browser. Questa posizione serve esclusivamente a mostrarti i distributori più vicini a te e a calcolare le distanze/tempi di percorrenza mostrati. Puoi revocare questa autorizzazione in qualsiasi momento dalle impostazioni del tuo browser o dispositivo; l'applicazione resta utilizzabile per le funzionalità che non richiedono la posizione.</p>
 
-    <h2>Dati personali</h2>
+    <h3>Dati personali</h3>
     <p>I preferiti, i segnaposto, le preferenze di carburante e di raggio che configuri vengono salvati localmente sul tuo dispositivo (memoria locale del browser) e non vengono trasmessi a un server, tranne quando attivi esplicitamente un avviso prezzo: in tal caso, la tua posizione e le tue preferenze di avviso vengono inviate al nostro servizio di notifica, esclusivamente allo scopo di notificarti, e vengono eliminate se disattivi l'avviso.</p>
 
-    <h2>Pubblicità e cookie (Google AdSense)</h2>
+    <h3>Pubblicità e cookie (Google AdSense)</h3>
     <p>CarburantRadar può mostrare pubblicità tramite Google AdSense. Questo servizio può utilizzare cookie o identificatori pubblicitari per proporre annunci, eventualmente personalizzati in base alle tue preferenze di consenso. Google AdSense funziona secondo la propria informativa sulla privacy, disponibile su policies.google.com/privacy. Puoi gestire le tue preferenze pubblicitarie direttamente dalle impostazioni del tuo account Google o tramite gli strumenti di gestione del consenso eventualmente proposti dall'applicazione.</p>
 
-    <h2>Nessuna rivendita di dati</h2>
+    <h3>Nessuna rivendita di dati</h3>
     <p>Non vendiamo né affittiamo i tuoi dati personali a terzi. Gli unici dati trasmessi a servizi terzi sono quelli strettamente necessari al funzionamento dell'applicazione (recupero dei prezzi pubblici, calcolo dei percorsi, notifiche di avviso se attivate).</p>
 
-    <h2>I tuoi diritti</h2>
+    <h3>I tuoi diritti</h3>
     <p>In conformità al Regolamento Generale sulla Protezione dei Dati (GDPR), hai diritto di accesso, rettifica, cancellazione e opposizione riguardo ai tuoi dati personali. Per qualsiasi richiesta, puoi contattarci all'indirizzo indicato nella pagina Contatti. Puoi anche eliminare in qualsiasi momento i dati salvati localmente cancellando i dati di navigazione associati a questo sito.</p>
     <div class="app-footer">
       <div class="footer-copy">© 2026 CarburantRadar</div>
@@ -566,7 +567,7 @@ button:active{transform:scale(.97)}
 <div class="page" id="page-contact">
   <div style="padding:20px" class="info-page">
     <button class="info-back" onclick="retourInfo()"><span data-icon="back" data-icon-taille="14px"></span> Indietro</button>
-    <h1><span data-icon="mail" data-icon-taille="18px"></span> Contatti</h1>
+    <h2 class="info-title"><span data-icon="mail" data-icon-taille="18px"></span> Contatti</h2>
     <p>Una domanda, una segnalazione di prezzo errato, un suggerimento di miglioramento? Non esitare a scriverci, ti risponderemo con piacere.</p>
     <a class="contact-btn" id="contactMailBtn" href="#"><span data-icon="mail" data-icon-taille="14px"></span> Invia un'email</a>
     <a class="contact-btn" style="background:var(--input-bg);color:var(--text)" href="https://www.snapchat.com/add/carburantradar?share_id=aiopHXyl9jc&amp;locale=it-IT" target="_blank" rel="noopener">👻 Aggiungi su Snapchat</a>

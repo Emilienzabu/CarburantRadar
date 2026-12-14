@@ -8,6 +8,10 @@ on:
     paths:
       - 'generator/**'
       - 'generate.py'
+      - 'index.html'
+      - 'france/index.html'
+      - 'espagne/index.html'
+      - 'italie/index.html'
       - 'workers/plus/prepare-account-production.mjs'
       - 'workers/plus/prepare-migration-preview.mjs'
       - 'workers/plus/preview/**'
@@ -27,6 +31,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      sitemap_sha256: ${{ steps.sitemap.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,8 +50,6 @@ jobs:
 
       - name: Générer les pages (télécharge les prix officiels)
         run: python3 generate.py
-        env:
-          CR_INDEXNOW: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && '1' || '0' }}
 
       - name: Préparer le site à publier
         run: |
@@ -77,6 +81,10 @@ jobs:
           cd _site
           python3 -B -m unittest discover -s tests -p test_twa_assetlinks.py -k AssetLinksPublication
 
+      - name: Identifier le sitemap du déploiement
+        id: sitemap
+        run: echo "sha256=$(sha256sum _site/sitemap_2.xml | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
@@ -105,6 +113,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
@@ -113,6 +122,18 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+      - uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Signaler le sitemap publié à IndexNow
+        continue-on-error: true
+        env:
+          SITEMAP_SHA256: ${{ needs.build.outputs.sitemap_sha256 }}
+        run: python3 generator/indexnow.py --sitemap-sha256 "$SITEMAP_SHA256"
 
   save-state:
     if: github.ref == 'refs/heads/main'

@@ -260,10 +260,10 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .fav-analyse-btn.active{border-color:var(--accent);font-weight:700}
 /* Pages d'information (À propos, Mentions légales, etc.) */
 .info-back{display:inline-flex;align-items:center;gap:6px;background:none;border:none;color:var(--accent);font-size:13px;font-weight:600;cursor:pointer;padding:0;margin-bottom:16px;width:auto}
-.info-page h1{font-size:18px;font-weight:800;margin-bottom:4px}
+.info-page .info-title{font-size:18px;font-weight:800;margin-bottom:4px}
 .info-page .info-sub{font-size:12px;color:var(--text-muted);margin-bottom:18px}
-.info-page h2{font-size:14px;font-weight:700;color:var(--accent);margin:20px 0 8px}
-.info-page h2:first-of-type{margin-top:0}
+.info-page h3{font-size:14px;font-weight:700;color:var(--accent);margin:20px 0 8px}
+.info-page h3:first-of-type{margin-top:0}
 .info-page p{font-size:13px;color:var(--text-secondary);line-height:1.65;margin-bottom:10px}
 .info-page ul{margin:0 0 10px 18px;padding:0}
 .info-page li{font-size:13px;color:var(--text-secondary);line-height:1.65;margin-bottom:4px}
@@ -537,6 +537,7 @@ body:has(#page-map.active){padding-bottom:0!important}
   <div style="padding:0 20px 20px"><div class="app-footer">
       <div class="footer-copy">© 2026 CarburantRadar</div>
       <div class="footer-links">
+        <a href="prix-carburant/">Prix du carburant par ville</a><span class="footer-sep">·</span>
         <a onclick="showPage(&#39;apropos&#39;)">À propos</a><span class="footer-sep">·</span>
         <a onclick="showPage(&#39;mentions&#39;)">Mentions légales</a><span class="footer-sep">·</span>
         <a onclick="showPage(&#39;confidentialite&#39;)">Politique de confidentialité</a><span class="footer-sep">·</span>
@@ -612,13 +613,13 @@ body:has(#page-map.active){padding-bottom:0!important}
 <div class="page" id="page-apropos">
   <div style="padding:20px" class="info-page">
     <button class="info-back" onclick="retourInfo()"><span data-icon="back" data-icon-taille="14px"></span> Retour</button>
-    <h1><span data-icon="info" data-icon-taille="18px"></span> À propos de CarburantRadar</h1>
+    <h2 class="info-title"><span data-icon="info" data-icon-taille="18px"></span> À propos de CarburantRadar</h2>
     <div class="info-sub">Version 1.2</div>
 
-    <h2>Présentation</h2>
+    <h3>Présentation</h3>
     <p>CarburantRadar est une application web gratuite qui aide les automobilistes à trouver rapidement les stations-service proposant les meilleurs prix de carburant autour d'eux. L'objectif est simple : éviter de payer plus cher que nécessaire en repérant en quelques secondes les stations les plus avantageuses dans une zone donnée.</p>
 
-    <h2>Comment ça fonctionne</h2>
+    <h3>Comment ça fonctionne</h3>
     <p>L'application récupère les prix des carburants pratiqués par les stations-service françaises et les affiche sur une carte ainsi que sous forme de liste triable.</p>
     <ul>
       <li><b>Carburant</b> : le véhicule sélectionné détermine automatiquement le carburant utilisé pour comparer les stations.</li>
@@ -627,10 +628,10 @@ body:has(#page-map.active){padding-bottom:0!important}
       <li><b>Système d'alertes</b> : tu peux être notifié quand une station de ta zone devient particulièrement avantageuse par rapport à la moyenne locale.</li>
     </ul>
 
-    <h2>Origine des données</h2>
+    <h3>Origine des données</h3>
     <p>Les prix affichés proviennent des données publiques officielles mises à disposition par le gouvernement français (data.economie.gouv.fr), dans le cadre de l'obligation de transparence des prix des carburants imposée aux stations-service.</p>
 
-    <h2>Limites à connaître</h2>
+    <h3>Limites à connaître</h3>
     <p>Ces données ont deux limites importantes à garder en tête :</p>
     <ul>
       <li>Les prix peuvent évoluer entre deux mises à jour officielles : le prix affiché n'est donc pas garanti être exactement celui pratiqué à la pompe au moment où tu arrives sur place.</li>
@@ -652,7 +653,7 @@ body:has(#page-map.active){padding-bottom:0!important}
 <div class="page" id="page-mentions">
   <div style="padding:20px" class="info-page">
     <button class="info-back" onclick="retourInfo()"><span data-icon="back" data-icon-taille="14px"></span> Retour</button>
-    <h1><span data-icon="file" data-icon-taille="18px"></span> Mentions légales</h1>
+    <h2 class="info-title"><span data-icon="file" data-icon-taille="18px"></span> Mentions légales</h2>
 
     <div class="info-card">
       <div class="info-field">Nom du site / application</div>
@@ -667,10 +668,10 @@ body:has(#page-map.active){padding-bottom:0!important}
       <div class="info-value">GitHub Pages — GitHub, Inc., 88 Colin P Kelly Jr St, San Francisco, CA 94107, États-Unis</div>
     </div>
 
-    <h2>Propriété intellectuelle</h2>
+    <h3>Propriété intellectuelle</h3>
     <p>Le contenu de CarburantRadar (textes, mise en page, code) est la propriété du responsable de publication mentionné ci-dessus, sauf mention contraire. Les données de prix des carburants proviennent de data.economie.gouv.fr et restent la propriété de leurs auteurs respectifs, réutilisées dans le cadre de la licence ouverte applicable aux données publiques françaises.</p>
 
-    <h2>Limitation de responsabilité</h2>
+    <h3>Limitation de responsabilité</h3>
     <p>CarburantRadar est un outil d'aide à la décision fourni "en l'état", sans garantie d'exactitude absolue des prix affichés (voir la page À propos pour le détail des limites liées aux données). Le responsable de publication ne saurait être tenu responsable d'un écart entre le prix affiché dans l'application et le prix constaté en station.</p>
     <div class="app-footer">
       <div class="footer-copy">© 2026 CarburantRadar</div>
@@ -687,25 +688,25 @@ body:has(#page-map.active){padding-bottom:0!important}
 <div class="page" id="page-confidentialite">
   <div style="padding:20px" class="info-page">
     <button class="info-back" onclick="retourInfo()"><span data-icon="back" data-icon-taille="14px"></span> Retour</button>
-    <h1><span data-icon="lock" data-icon-taille="18px"></span> Politique de confidentialité</h1>
+    <h2 class="info-title"><span data-icon="lock" data-icon-taille="18px"></span> Politique de confidentialité</h2>
     <div class="info-sub">CarburantRadar respecte ta vie privée</div>
 
-    <h2>Activité des comptes</h2>
+    <h3>Activité des comptes</h3>
     <p>Quand tu utilises CarburantRadar avec un compte connecté, le jour d’activité et la version de l’application utilisée peuvent être associés à ton adresse de compte pendant 12 mois. Ces informations servent au suivi et au classement interne de l’activité. Elles sont accessibles uniquement dans l’administration et dissociées de ton compte si tu le supprimes. Les visites sans connexion à un compte restent anonymes.</p>
 
-    <h2>Géolocalisation</h2>
+    <h3>Géolocalisation</h3>
     <p>CarburantRadar peut utiliser ta position géographique, mais uniquement si tu l'autorises explicitement via la demande de permission de ton navigateur. Cette position sert exclusivement à te montrer les stations-service les plus proches de toi et à calculer les distances/temps de trajet affichés. Tu peux retirer cette autorisation à tout moment dans les réglages de ton navigateur ou de ton appareil ; l'application reste utilisable pour les fonctionnalités ne nécessitant pas de position.</p>
 
-    <h2>Données personnelles</h2>
+    <h3>Données personnelles</h3>
     <p>Les favoris, repères, préférences de carburant et de rayon que tu configures sont enregistrés localement sur ton appareil (stockage local du navigateur) et ne sont pas transmis à un serveur, sauf lorsque tu actives explicitement une alerte prix : dans ce cas, ta position et tes préférences d'alerte sont envoyées à notre service de notification, uniquement dans le but de te notifier, et supprimées si tu désactives l'alerte.</p>
 
-    <h2>Publicité et cookies (Google AdSense)</h2>
+    <h3>Publicité et cookies (Google AdSense)</h3>
     <p>CarburantRadar peut afficher des publicités via Google AdSense. Ce service peut utiliser des cookies ou des identifiants publicitaires afin de proposer des annonces, y compris potentiellement personnalisées selon tes préférences de consentement. Google AdSense fonctionne selon sa propre politique de confidentialité, disponible sur policies.google.com/privacy. Tu peux gérer tes préférences publicitaires directement depuis les paramètres de ton compte Google ou via les outils de gestion du consentement proposés par l'application le cas échéant.</p>
 
-    <h2>Pas de revente de données</h2>
+    <h3>Pas de revente de données</h3>
     <p>Nous ne vendons ni ne louons tes données personnelles à des tiers. Les seules données transmises à des services tiers sont celles strictement nécessaires au fonctionnement de l'application (récupération des prix publics, calcul d'itinéraires, notifications d'alerte si activées).</p>
 
-    <h2>Tes droits</h2>
+    <h3>Tes droits</h3>
     <p>Conformément au Règlement Général sur la Protection des Données (RGPD), tu disposes d'un droit d'accès, de rectification, de suppression et d'opposition concernant tes données personnelles. Pour toute demande, tu peux nous contacter à l'adresse indiquée dans la page Contact. Tu peux également supprimer à tout moment les données stockées localement en effaçant les données de navigation liées à ce site.</p>
     <div class="app-footer">
       <div class="footer-copy">© 2026 CarburantRadar</div>
@@ -722,7 +723,7 @@ body:has(#page-map.active){padding-bottom:0!important}
 <div class="page" id="page-contact">
   <div style="padding:20px" class="info-page">
     <button class="info-back" onclick="retourInfo()"><span data-icon="back" data-icon-taille="14px"></span> Retour</button>
-    <h1><span data-icon="mail" data-icon-taille="18px"></span> Contact</h1>
+    <h2 class="info-title"><span data-icon="mail" data-icon-taille="18px"></span> Contact</h2>
     <p>Une question, un signalement de prix erroné, une suggestion d'amélioration ? N'hésite pas à nous écrire, nous répondons avec plaisir.</p>
     <a class="contact-btn" id="contactMailBtn" href="#"><span data-icon="mail" data-icon-taille="14px"></span> Envoyer un email</a>
     <a class="contact-btn" style="background:var(--input-bg);color:var(--text)" href="https://www.snapchat.com/add/carburantradar?share_id=aiopHXyl9jc&amp;locale=fr-FR" target="_blank" rel="noopener">👻 Ajouter sur Snapchat</a>
