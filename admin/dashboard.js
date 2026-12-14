@@ -20,6 +20,12 @@ async function api(path, body, signal) {
   const result = await response.json();
   if (!response.ok) {
     const message = {
+      contest_unconfigured:'Aucune édition programmée.',
+      contest_still_open:'Le tirage est disponible après la clôture.',
+      contest_no_eligible_entries:'Aucun participant éligible vérifié.',
+      contest_drawn:'Le tirage a déjà été effectué.',
+      contest_mail_review:'Envoi à vérifier dans Brevo avant toute nouvelle action.',
+    }[result.error] || {
       403:'Accès refusé. Vérifie la clé admin.', 429:'Trop de demandes. Réessaie dans un instant.'
     }[response.status] || (result.error === 'gift_settings_invalid'
       ? 'Vérifie la date limite et le nombre d’utilisations.' : 'Le service est momentanément indisponible.');
@@ -306,10 +312,12 @@ byId('loginBox').addEventListener('submit', async event => {
 for (const button of document.querySelectorAll('[data-panel]')) button.addEventListener('click', () => {
   const activity = button.dataset.panel === 'activity';
   byId('activity').hidden = !activity;
-  byId('gifts').hidden = activity;
+  byId('gifts').hidden = button.dataset.panel !== 'gifts';
+  byId('contest').hidden = button.dataset.panel !== 'contest';
   byId('scopeControl').hidden = !activity;
   for (const tab of document.querySelectorAll('[data-panel]')) tab.setAttribute('aria-pressed', String(tab === button));
   if (activity) renderChart();
+  else if (button.dataset.panel === 'contest') loadContest();
   else if (!byId('giftList').children.length) loadGifts();
 });
 for (const button of document.querySelectorAll('[data-range]')) button.addEventListener('click', () => {
@@ -394,3 +402,75 @@ byId('giftForm').addEventListener('submit', async event => {
   }
 });
 window.addEventListener('resize', renderChart);
+
+
+let contestNext = null;
+
+async function loadContest(offset = 0) {
+  const feedback = byId('contestFeedback');
+  const list = byId('contestList');
+  byId('contestDraw').hidden = byId('contestSend').hidden = byId('contestNext').hidden = true;
+  feedback.textContent = 'Chargement…';
+  try {
+    const data = await api('/plus/contest/admin', {offset});
+    if (!offset) list.replaceChildren();
+    for (const entry of data.entries) {
+      const item = document.createElement('li');
+      const label = document.createElement('label');
+      const verified = document.createElement('input');
+      verified.type = 'checkbox';
+      verified.checked = Boolean(entry.verified);
+      verified.disabled = Boolean(data.winner);
+      label.append(verified, ' ' + entry.name + ' · Instagram @' + entry.instagram);
+      item.append(label);
+      list.append(item);
+      verified.addEventListener('change', async () => {
+        verified.disabled = true;
+        try {
+          await api('/plus/contest/verify', {account:entry.account, verified:verified.checked});
+          feedback.textContent = 'Vérification enregistrée.';
+        } catch (error) {
+          verified.checked = !verified.checked;
+          feedback.textContent = error.message;
+        } finally {
+          verified.disabled = false;
+        }
+      });
+    }
+    const delivery = {pending:'e-mail à envoyer', sending:'envoi en cours', sent:'e-mail accepté par Brevo',
+      review:'envoi à vérifier dans Brevo', removed:'compte supprimé'};
+    byId('contestWinner').textContent = data.winner
+      ? 'Résultat · ' + (data.winner.name || 'Compte supprimé') + ' · ' + delivery[data.winner.delivery] : '';
+    byId('contestDraw').hidden = !data.canDraw || Boolean(data.winner);
+    byId('contestSend').hidden = !data.mailEnabled || data.winner?.delivery !== 'pending';
+    contestNext = data.next;
+    byId('contestNext').hidden = contestNext === null;
+    feedback.textContent = list.children.length ? '' : 'Aucune participation enregistrée.';
+  } catch (error) {
+    list.replaceChildren();
+    byId('contestWinner').textContent = '';
+    feedback.textContent = error.message;
+  }
+}
+
+byId('contestRefresh').addEventListener('click', () => loadContest());
+byId('contestNext').addEventListener('click', () => loadContest(contestNext));
+for (const [id, action, confirmText] of [
+  ['contestDraw', 'draw', 'Tirer une personne au sort parmi les participations vérifiées ?'],
+  ['contestSend', 'send', 'Envoyer le code cadeau par e-mail au compte gagnant ?'],
+]) {
+  const button = byId(id);
+  button.addEventListener('click', async () => {
+    if (!window.confirm(confirmText)) return;
+    button.disabled = true;
+    try {
+      await api('/plus/contest/' + action, {});
+      await loadContest();
+    } catch (error) {
+      await loadContest();
+      byId('contestFeedback').textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+}

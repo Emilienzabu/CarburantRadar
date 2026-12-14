@@ -1,4 +1,4 @@
-import {contestWindow, registerContest} from './contest.mjs';
+import {contestAdminAction, contestAdminRoutes, contestWindow, registerContest} from './contest.mjs';
 import { LedgerError } from './ledger.mjs';
 import { beginCheckout, billingPortal, billingAmounts, billingMode, checkoutEnabled, eraseBillingAccount, reconcileBilling, stripeWebhook } from './billing.mjs';
 import { detailedAnalysis, detailedTrip } from './advanced.mjs';
@@ -68,7 +68,7 @@ async function adminAuthorized(request, secret) {
 export async function handleRequest(request, ledger, adminToken, now = Date.now(), billingEnv = {}, clock = () => now, preview = false) {
   const {pathname} = new URL(request.url);
   if (request.method !== 'POST') return reply({error: 'method_not_allowed'}, 405);
-  if (['/issue', '/gifts', '/gifts/uses', '/reward', '/erase', '/migration/alert', '/migration/alert/remove', '/scheduled/alerts', '/scheduled/reserve', '/scheduled/remove'].includes(pathname) &&
+  if ((contestAdminRoutes.has(pathname) || ['/issue', '/gifts', '/gifts/uses', '/reward', '/erase', '/migration/alert', '/migration/alert/remove', '/scheduled/alerts', '/scheduled/reserve', '/scheduled/remove'].includes(pathname)) &&
       !(await adminAuthorized(request, adminToken))) {
     return reply({error: 'admin_required'}, 403);
   }
@@ -76,6 +76,7 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
     if (pathname === '/stripe/webhook') return reply(await stripeWebhook(request, ledger, billingEnv, now));
     const data = await request.json().catch(() => null);
     if (!data || typeof data !== 'object' || Array.isArray(data)) return reply({error: 'invalid_request'}, 400);
+    if (contestAdminRoutes.has(pathname)) return reply(await contestAdminAction(ledger, billingEnv, pathname, data, now));
     if (pathname === '/contest/status') return reply(contestWindow(billingEnv, now));
     if (pathname === '/issue') return reply(await ledger.issue(data, now), 201);
     if (pathname === '/gifts' || pathname === '/gifts/uses') {

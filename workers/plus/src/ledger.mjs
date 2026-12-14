@@ -44,6 +44,13 @@ export class PlusLedger {
         name TEXT NOT NULL, instagram TEXT NOT NULL, registered INTEGER NOT NULL,
         PRIMARY KEY (edition, account)
       );
+      CREATE TABLE IF NOT EXISTS contest_verified (
+        edition INTEGER NOT NULL, account TEXT NOT NULL, PRIMARY KEY (edition, account)
+      );
+      CREATE TABLE IF NOT EXISTS contest_winner (
+        edition INTEGER PRIMARY KEY, account TEXT NOT NULL, email TEXT NOT NULL,
+        name TEXT NOT NULL, code TEXT NOT NULL, hash TEXT NOT NULL UNIQUE, delivery TEXT NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS member (
         account TEXT PRIMARY KEY NOT NULL,
         credits INTEGER NOT NULL DEFAULT 5,
@@ -214,6 +221,60 @@ export class PlusLedger {
       ON CONFLICT(edition, account) DO NOTHING`, edition, account, email, name, instagram, now);
   }
 
+  contestAdmin(edition, offset) {
+    const rows = this.sql.exec(`SELECT e.account, e.name, e.instagram, v.account IS NOT NULL AS verified
+      FROM contest_entry e LEFT JOIN contest_verified v USING (edition, account)
+      WHERE e.edition = ? ORDER BY e.registered, e.account LIMIT 51 OFFSET ?`, edition, offset).toArray();
+    const winner = this.row('SELECT name, delivery FROM contest_winner WHERE edition = ?', edition);
+    return {entries: rows.slice(0, 50), next: rows.length > 50 ? offset + 50 : null, winner: winner ?? null};
+  }
+
+  verifyContest(edition, account, verified) {
+    this.transaction(() => {
+      if (this.row('SELECT 1 FROM contest_winner WHERE edition = ?', edition)) throw new LedgerError('contest_drawn', 409);
+      if (!this.row('SELECT 1 FROM contest_entry WHERE edition = ? AND account = ?', edition, account)) {
+        throw new LedgerError('contest_entry_missing', 404);
+      }
+      if (verified) this.sql.exec('INSERT OR IGNORE INTO contest_verified VALUES (?, ?)', edition, account);
+      else this.sql.exec('DELETE FROM contest_verified WHERE edition = ? AND account = ?', edition, account);
+    });
+  }
+
+  async drawContest(edition, now) {
+    const code = Array.from(crypto.getRandomValues(new Uint8Array(12)),
+      byte => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
+    const hash = await digest(code);
+    return this.transaction(() => {
+      const existing = this.row('SELECT name, delivery FROM contest_winner WHERE edition = ?', edition);
+      if (existing) return existing;
+      const winner = this.row(`SELECT e.account, e.email, e.name FROM contest_entry e
+        JOIN contest_verified v USING (edition, account)
+        LEFT JOIN member m USING (account)
+        WHERE e.edition = ? AND COALESCE(m.gift_lifetime, 0) = 0
+        ORDER BY RANDOM() LIMIT 1`, edition);
+      if (!winner) throw new LedgerError('contest_no_eligible_entries', 409);
+      this.sql.exec('INSERT INTO gift_code VALUES (?, 1, NULL, 1)', hash);
+      this.sql.exec('INSERT INTO gift_metadata VALUES (?, ?, ?, 1)', hash, now, code.slice(-4));
+      this.sql.exec("INSERT INTO contest_winner VALUES (?, ?, ?, ?, ?, ?, 'pending')",
+        edition, winner.account, winner.email, winner.name, code.match(/.{4}/g).join('-'), hash);
+      return {name: winner.name, delivery: 'pending'};
+    });
+  }
+
+  startContestDelivery(edition) {
+    return this.transaction(() => {
+      const winner = this.row('SELECT email, code, delivery FROM contest_winner WHERE edition = ?', edition);
+      if (winner?.delivery !== 'pending') throw new LedgerError('contest_delivery_unavailable', 409);
+      this.sql.exec("UPDATE contest_winner SET delivery = 'sending' WHERE edition = ?", edition);
+      return winner;
+    });
+  }
+
+  finishContestDelivery(edition, sent) {
+    this.sql.exec(`UPDATE contest_winner SET delivery = ?, code = CASE WHEN ? THEN '' ELSE code END
+      WHERE edition = ? AND delivery = 'sending'`, sent ? 'sent' : 'review', Number(sent), edition);
+  }
+
   erase(account) {
     this.transaction(() => {
       if (this.row("SELECT 1 FROM stripe_subscription WHERE account = ? AND status NOT IN ('canceled', 'incomplete_expired') LIMIT 1", account)) {
@@ -223,7 +284,9 @@ export class PlusLedger {
       this.sql.exec('DELETE FROM stripe_billing_details WHERE id IN (SELECT id FROM stripe_subscription WHERE account = ?)', account);
       // Keep global event fingerprints so old confirmations cannot reward a new account.
       this.sql.exec("UPDATE ad_reward SET account = '' WHERE account = ?", account);
-      for (const table of ['member', 'gift_use', 'gift_use_metadata', 'stripe_customer', 'stripe_checkout', 'stripe_checkout_session', 'stripe_subscription',
+      this.sql.exec("UPDATE gift_code SET uses_left = 0 WHERE hash IN (SELECT hash FROM contest_winner WHERE account = ?)", account);
+      this.sql.exec("UPDATE contest_winner SET account = '', email = '', name = '', code = '', delivery = 'removed' WHERE account = ?", account);
+      for (const table of ['contest_verified', 'member', 'gift_use', 'gift_use_metadata', 'stripe_customer', 'stripe_checkout', 'stripe_checkout_session', 'stripe_subscription',
         'stripe_billing_check', 'credit_entry', 'credit_access', 'preview_ad', 'request_limit',
         'contest_entry', 'trip_result', 'extra_alert', 'extra_alert_delivery']) {
         this.sql.exec('DELETE FROM ' + table + ' WHERE account = ?', account);
@@ -699,6 +762,8 @@ export class PlusLedger {
   gift(hash, account, now) {
     const code = this.row('SELECT * FROM gift_code WHERE hash = ?', hash);
     if (!code) throw new LedgerError('code_invalid', 404);
+    const winner = this.row('SELECT account FROM contest_winner WHERE hash = ?', hash);
+    if (winner && winner.account !== account) throw new LedgerError('code_invalid', 404);
     if (this.row('SELECT 1 FROM gift_use WHERE hash = ? AND account = ?', hash, account)) {
       throw new LedgerError('code_used', 409);
     }

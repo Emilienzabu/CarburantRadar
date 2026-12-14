@@ -1020,3 +1020,31 @@ test('proxy requires the entered address to match the authenticated account', as
   assert.equal(result.status, 400);
   assert.equal((await result.json()).error, 'contest_email_mismatch');
 });
+
+test('contest admin requires authorization and waits for closure', async () => {
+  const store = ledger();
+  const result = await handleRequest(request('/contest/draw', {}), store, adminToken, contestStart, contestEnv);
+  assert.equal(result.status, 403);
+  const admin = {authorization: 'Bearer ' + adminToken};
+  const early = await handleRequest(request('/contest/draw', {}, admin), store, adminToken, contestStart, contestEnv);
+  assert.equal(early.status, 409);
+  assert.equal((await early.json()).error, 'contest_still_open');
+});
+
+test('one verified winner gets a one-month code bound to their account', async () => {
+  const store = ledger();
+  const end = contestStart + 4 * 86400000;
+  for (const id of ['other', 'winner']) store.registerContest(contestStart, id, id + '@example.org', id, id, contestStart);
+  await assert.rejects(store.drawContest(contestStart, end), {message: 'contest_no_eligible_entries'});
+  store.verifyContest(contestStart, 'winner', true);
+  const first = await store.drawContest(contestStart, end);
+  assert.equal(first.name, 'winner');
+  assert.deepEqual({...await store.drawContest(contestStart, end)}, first);
+  const delivery = store.startContestDelivery(contestStart);
+  assert.throws(() => store.startContestDelivery(contestStart), {message: 'contest_delivery_unavailable'});
+  await assert.rejects(store.preview('other', delivery.code, end), {message: 'code_invalid'});
+  assert.equal((await store.preview('winner', delivery.code, end)).months, 1);
+  store.finishContestDelivery(contestStart, true);
+  assert.equal(store.contestAdmin(contestStart, 0).winner.delivery, 'sent');
+  assert.throws(() => store.startContestDelivery(contestStart), {message: 'contest_delivery_unavailable'});
+});

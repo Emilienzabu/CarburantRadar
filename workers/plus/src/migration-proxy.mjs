@@ -1,3 +1,4 @@
+import {contestAdminRoutes} from './contest.mjs';
 import {accountGateway, accountRequest} from './account-gateway.mjs';
 import {forwardPlus, accountIdentity} from './proxy.mjs';
 import {nearby} from './advanced.mjs';
@@ -113,7 +114,7 @@ export async function migrationProxyFetch(request, env, ctx) {
         return reply({error: 'not_found'}, 404);
       }
       if (request.method !== 'POST') return reply({error: 'method_not_allowed'}, 405);
-      if (['/plus/issue', '/plus/gifts', '/plus/gifts/uses'].includes(pathname)) {
+      if (contestAdminRoutes.has(pathname.slice(5)) || ['/plus/issue', '/plus/gifts', '/plus/gifts/uses'].includes(pathname)) {
         if (!network) return reply({error: 'rate_limited'}, 429);
         if (!await isAdmin()) {
           if (!await registry(env).limit('admin-invalid-key', ip, 12)) return reply({error: 'rate_limited'}, 429);
@@ -122,6 +123,8 @@ export async function migrationProxyFetch(request, env, ctx) {
         if (pathname === '/plus/issue' && !await registry(env).limit('admin-issue-network', ip, 12)) {
           return reply({error: 'rate_limited'}, 429);
         }
+        if (contestAdminRoutes.has(pathname.slice(5)) &&
+            !await registry(env).limit('admin-contest-network', ip, 60)) return reply({error: 'rate_limited'}, 429);
         const body = await boundedJson(request, 2000);
         if (!body) return reply({error: 'invalid_request'}, 400);
         const safe = new Request(request.url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
