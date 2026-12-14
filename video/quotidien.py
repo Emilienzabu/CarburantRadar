@@ -19,6 +19,7 @@ from performance import (PLATEFORMES_ACTIVES, experience_appariee, garder_temoin
                          musique_confirmee, plateformes_confirmees)
 from planning_editorial import SCENARIOS_APP
 from planning_quotidien import CRENEAUX, historique_editorial, preparer
+from generator.geo import slugify
 from rendre_planning import rendre
 from synchroniser_stats import appel, pages
 
@@ -32,7 +33,9 @@ def textes_publication(sujet, identifiant="", decisions=(), experience=None):
     fiche, categorie = sujet["donnees"], sujet["categorie"]
     fuel = sujet["carburant"]
     carburant = CARBURANTS[fuel][0] if fuel else ""
+    communes = ()
     if categorie == "ville_du_jour":
+        communes = (fiche["commune"],)
         prix = f"{fiche['prix_litre']:.3f}".replace(".", ",")
         titre = f"{fiche['commune']} · {carburant} à {prix} €/L"
         detail = f"{fiche['adresse']}. Minimum parmi {fiche['stations']} stations avec un prix récent dans la commune."
@@ -44,11 +47,17 @@ def textes_publication(sujet, identifiant="", decisions=(), experience=None):
     else:
         a, b = fiche["valeurs"]
         gauche, droite = nom(a["ville"]), nom(b["ville"])
+        communes = (gauche, droite)
         titre = (f"{carburant} à {gauche} · avant et maintenant" if gauche == droite
                  else f"{carburant} · {gauche} et {droite}")
         detail = " • ".join(f"{nom(v['ville'])}, {affichage_date(v['date'])} · "
                             f"{v['prix']:.3f} €/L".replace(".", ",") for v in fiche["valeurs"])
-    tags = f"#carburant #carburantradar{' #' + fuel if fuel else ''}"
+    tags_locaux = dict.fromkeys(
+        "".join(part.capitalize() for part in slugify(commune).split("-")) for commune in communes
+    )
+    tags = " ".join(["#carburant", "#carburantradar",
+                     *([f"#{fuel}"] if fuel else []),
+                     *(f"#{tag}" for tag in tags_locaux if tag)])
     texte = f"{titre}\n{detail}\ncarburantradar.fr\n{tags}"
     cibles = ()
     if categorie == "ville_du_jour":

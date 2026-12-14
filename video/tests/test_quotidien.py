@@ -75,7 +75,19 @@ class CreneauEditorial(unittest.TestCase):
         _, yt, ig = q.textes_publication(sujet, slot, [preuve])
         self.assertNotIn(q.HASHTAG_VILLE, yt)
         self.assertIn(q.HASHTAG_VILLE, ig)
+        self.assertIn("#Lyon", yt)
+        self.assertIn("#Lyon", ig)
         _, yt, ig = q.textes_publication(sujet, slot, [preuve],
                                        {"facteur": "musique", "bras": "variante"})
         self.assertNotIn(q.HASHTAG_VILLE, yt)
         self.assertNotIn(q.HASHTAG_VILLE, ig)
+
+    def test_comparaison_ajoute_les_deux_villes(self):
+        sujet = {"categorie": "ville_contre_ville", "carburant": "e10", "donnees": {"valeurs": [
+            {"ville": "aix-en-provence", "date": "2026-12-14", "prix": 1.65},
+            {"ville": "marseille", "date": "2026-12-14", "prix": 1.70},
+        ]}}
+        _, yt, ig = q.textes_publication(sujet)
+        for legende in (yt, ig):
+            self.assertIn("#AixEnProvence", legende)
+            self.assertIn("#Marseille", legende)
