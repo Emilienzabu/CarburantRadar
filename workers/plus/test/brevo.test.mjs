@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {sendBrevo, messageFor, safeBrevoError} from '../src/brevo.mjs';
+import {sendBrevo, messageFor, safeBrevoError, compensationGiftMessage} from '../src/brevo.mjs';
 import verificationMail from '../src/verification-mail.mjs';
 import {readFile} from 'node:fs/promises';
 import {allowedTestRecipient} from '../src/brevo.mjs';
@@ -108,4 +108,13 @@ test('le contrôle Brevo vérifie uniquement l’expéditeur actif en lecture', 
   assert.equal(result.status, 200);
   assert.deepEqual(await result.json(), {provider: 200, senderVerified: true, live: false});
   assert.equal(calls.length, 1);
+});
+
+test('le mail cadeau propose deux liens directs et refuse les codes mal formés', () => {
+  const code = 'ABCD-1234-EF56-7890-ABCD-EF12';
+  const gift = compensationGiftMessage('fixture@example.invalid', code);
+  assert.ok(gift.htmlContent.includes('/france/#cadeau=' + code));
+  assert.ok(gift.htmlContent.includes('/france/#copier-cadeau=' + code));
+  assert.ok(gift.textContent.includes(code));
+  assert.throws(() => compensationGiftMessage('fixture@example.invalid', '<script>'));
 });

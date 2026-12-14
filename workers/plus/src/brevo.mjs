@@ -109,3 +109,31 @@ export function safeBrevoError(status, payload) {
   return {stage: 'response', httpStatus: status, code: knownCodes.has(payload?.code) ? payload.code : 'other',
     message: reason || 'Message Brevo non reconnu, masqué'};
 }
+
+export function compensationGiftMessage(email, code) {
+  if (!/^[0-9A-F]{4}(?:-[0-9A-F]{4}){5}$/.test(code || '')) throw new Error('Invalid gift code');
+  const page = productionOrigin + '/france/';
+  const activate = page + '#cadeau=' + code;
+  const copy = page + '#copier-cadeau=' + code;
+  const subject = 'Un mois de CarburantRadar Plus offert';
+  const apology = 'Nous sommes désolés pour les problèmes rencontrés sur CarburantRadar ces derniers jours.';
+  const offer = 'Pour nous faire pardonner, nous vous offrons un mois de CarburantRadar Plus.';
+  const instructions = 'Votre code est déjà rempli sur le site. Connectez-vous, puis sélectionnez « Vérifier le code » et « Activer le code ».';
+  const terms = 'Gratuit, sans carte bancaire et sans renouvellement automatique.';
+  const htmlContent = `<!doctype html><html lang="fr"><head><meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1"></head>
+  <body style="margin:0;background:#f5f2ea;color:#18181b;font-family:Arial,sans-serif">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fff">
+  <tr><td style="padding:20px 24px;background:#18181b;color:#fff;font-weight:bold">CarburantRadar</td></tr>
+  <tr><td style="padding:24px;font-size:16px;line-height:1.55">
+  <h1 style="font-size:26px;line-height:1.2;margin:0 0 16px">1 mois de Plus offert</h1>
+  <p>${apology} ${offer}</p>
+  <p style="padding:16px;background:#fff4dc;text-align:center;font-family:monospace;font-size:17px;font-weight:bold;overflow-wrap:anywhere">${code}</p>
+  <p><a href="${activate}" style="display:inline-block;padding:12px 18px;background:#f5a623;color:#18181b;border-radius:8px;font-weight:bold;text-decoration:none">Activer mon mois gratuit</a></p>
+  <p><a href="${copy}" style="display:inline-block;padding:10px 16px;border:1px solid #9a5c06;color:#744207;border-radius:8px;font-weight:bold;text-decoration:none">Copier mon code sur le site</a></p>
+  <p>${instructions}</p><p style="color:#52525b;font-size:14px">${terms}</p><p>L’équipe CarburantRadar</p>
+  </td></tr></table></td></tr></table></body></html>`;
+  const textContent = [apology, offer, 'Votre code cadeau — ' + code, activate, instructions, terms, 'L’équipe CarburantRadar'].join('\n\n');
+  return {sender, to: [{email}], subject, htmlContent, textContent, tags: ['carburantradar-compensation']};
+}

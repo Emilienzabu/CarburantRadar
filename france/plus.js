@@ -17,6 +17,7 @@
         <form hidden>
           <label for="crPlusCode">Code Plus</label>
           <input id="crPlusCode" name="code" maxlength="64" required spellcheck="false" autocapitalize="characters" autocomplete="off">
+          <button type="button" class="cr-plus-small" data-plus-copy hidden>Copier mon code</button>
           <button type="submit">Vérifier le code</button>
           <button type="button" data-plus-confirm hidden>Activer le code</button>
         </form>
@@ -42,6 +43,10 @@
       </section>
     `;
     const select = selector => dialog.querySelector(selector);
+    const giftLink = location.hash.match(/^#(cadeau|copier-cadeau)=([0-9A-F]{4}(?:-[0-9A-F]{4}){5})$/);
+    let linkedGift = giftLink?.[2];
+    if (giftLink) history.replaceState(history.state, '', location.pathname + location.search);
+    const copyGift = select('[data-plus-copy]');
     const form = select('#crPlusCode').form;
     const code = select('#crPlusCode');
     const status = select('[data-plus-status]');
@@ -633,6 +638,17 @@
       showState(data);
       currentMessage(data.claimed ? '1 crédit gratuit ajouté.' : '');
     });
+    copyGift.addEventListener('click', async () => {
+      if (!linkedGift) return;
+      try {
+        await navigator.clipboard.writeText(linkedGift);
+        message.textContent = 'Code copié.';
+      } catch {
+        code.focus();
+        code.select();
+        message.textContent = 'Le code est sélectionné. Copie-le depuis le menu de ton appareil.';
+      }
+    });
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (busy) return;
@@ -651,6 +667,8 @@
       checked = '';
       confirm.hidden = true;
       if (!data) return;
+      linkedGift = undefined;
+      copyGift.hidden = true;
       code.value = '';
       showState(data);
       message.textContent = 'Ton accès Plus est activé.';
@@ -730,6 +748,13 @@
       waiting.hidden = true;
       status.textContent = 'Chargement de ton compte…';
       currentMessage('');
+      copyGift.hidden = page !== 'plus' || !linkedGift;
+      if (!copyGift.hidden) {
+        code.value = linkedGift;
+        form.hidden = false;
+        toggle.setAttribute('aria-expanded', 'true');
+        if (!getToken()) message.textContent = 'Connecte-toi pour activer ton code cadeau.';
+      }
       if (accountState && getToken()) showState(accountState);
       const returned = page === 'plus' ? billingReturn : null;
       if (page === 'plus' && getToken()) billingReturn = null;
@@ -1495,6 +1520,9 @@
       back.searchParams.delete('plus');
       history.replaceState(history.state, '', back);
       openMoney('plus');
+    } else if (linkedGift) {
+      openMoney('plus');
+      (giftLink[1] === 'copier-cadeau' ? copyGift : code).focus({preventScroll: true});
     } else refreshHeader(true);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
