@@ -127,6 +127,35 @@ function normaliserStationEs(raw, lat, lon) {
     distance: haversineEs(lat, lon, stLat, stLon)
   };
 }
+const ES_SNAPSHOT_URL = "https://carburantradar.fr/donnees/espagne-precios.json.gz";
+const ES_SNAPSHOT_MAX_AGE = 3 * 86400000;
+let esSnapshot;
+
+async function getSpainSnapshot() {
+  const now = Date.now();
+  if (esSnapshot && now < esSnapshot.refresh && now - esSnapshot.observed < ES_SNAPSHOT_MAX_AGE) return esSnapshot;
+  try {
+    const response = await fetch(ES_SNAPSHOT_URL, {
+      signal: AbortSignal.timeout(6000),
+      cf: {cacheEverything: true, cacheTtlByStatus: {"200-299": 300, "400-599": 0}},
+    });
+    if (!response.ok) return null;
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length > 12 * 1024 * 1024) return null;
+    const decoded = bytes[0] === 31 && bytes[1] === 139
+      ? new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")))
+      : new Response(bytes);
+    const data = await decoded.json();
+    const observed = Date.parse(data.observedAt);
+    const rows = data.ListaEESSPrecio;
+    if (!Number.isFinite(observed) || observed > now + 3600000 || now - observed >= ES_SNAPSHOT_MAX_AGE ||
+        !Array.isArray(rows) || rows.length < 3000 || rows.length > 16000) return null;
+    esSnapshot = {refresh: now + 300000, observed, rows};
+    return esSnapshot;
+  } catch {
+    return null;
+  }
+}
 async function handleEspagne(request, ctx, headers) {
   var url2 = new URL(request.url);
   var lat = parseFloat(url2.searchParams.get("lat"));
@@ -141,19 +170,25 @@ async function handleEspagne(request, ctx, headers) {
     return fetchProvinceEs(p.code, ctx);
   }));
   var stationsParId = /* @__PURE__ */ new Map();
-  reponses.forEach(function(r) {
-    if (r.status !== "fulfilled" || !r.value || !Array.isArray(r.value.ListaEESSPrecio)) return;
-    r.value.ListaEESSPrecio.forEach(function(raw) {
-      var st = normaliserStationEs(raw, lat, lon);
-      if (!st) return;
-      if (st.distance > dist) return;
-      stationsParId.set(st.id, st);
-    });
-  });
+  const disponible = reponses.filter(r => r.status === "fulfilled" && Array.isArray(r.value?.ListaEESSPrecio));
+  const snapshot = disponible.length < provinces.length ? await getSpainSnapshot() : null;
+  if (provinces.length && !snapshot && disponible.length === 0) {
+    return new Response(JSON.stringify({error: "spain_prices_unavailable"}), {status: 503, headers});
+  }
+  const sources = snapshot ? [snapshot.rows] : disponible.map(r => r.value.ListaEESSPrecio);
+  for (const rows of sources) {
+    for (const raw of rows) {
+      if (String(raw["Tipo Venta"] || "").trim().toUpperCase() === "R") continue;
+      const st = normaliserStationEs(raw, lat, lon);
+      if (st && st.distance <= dist) stationsParId.set(st.id, st);
+    }
+  }
   var resultats = Array.from(stationsParId.values()).sort(function(a, b) {
     return a.distance - b.distance;
   }).slice(0, limit);
-  return new Response(JSON.stringify({ results: resultats }), { headers });
+  return new Response(JSON.stringify({results: resultats, ...(snapshot && {
+    source: "official_snapshot", observedAt: new Date(snapshot.observed).toISOString(),
+  }), ...(!snapshot && disponible.length < provinces.length && {partial: true})}), {headers});
 }
 // ==================== FIN ESPAGNE ====================
 

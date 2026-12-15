@@ -182,11 +182,29 @@ def load_with_cache(root, rel, max_days, fetch, parse, local=False, complete=Non
 def load_es(args, root, known):
     """Espagne : API officielle ; à défaut, dernier jeu complet publié."""
     def stamp(raw, latest):
-        if data_es._fecha(raw.get("Fecha")) is None:
-            from datetime import timezone
-            raw = dict(raw, Fecha=latest.astimezone(timezone.utc).strftime("%d/%m/%Y %H:%M:%S"))
+        return dict(raw, observedAt=latest.isoformat())
+
+    def official_data():
+        from datetime import datetime, timedelta, timezone
+        from es_export import fetch as fetch_export
+
+        try:
+            raw = data_es._get(data_es.URL, 15)
+            dated = data_es._fecha(raw.get("Fecha"))
+            if not dated or datetime.now(timezone.utc) - dated > timedelta(days=ES_CACHE_MAX_DAYS):
+                raise ValueError("Flux REST espagnol sans date exploitable")
+            data_es.load_raw(raw, known)
+            return raw
+        except (OSError, ValueError, RuntimeError) as error:
+            print(f"Flux REST espagnol indisponible ({type(error).__name__}), lecture de l’export officiel.")
+        raw = fetch_export()
+        dated = data_es._fecha(raw["Fecha"])
+        age = datetime.now(timezone.utc) - dated
+        if age > timedelta(days=ES_CACHE_MAX_DAYS) or age < -timedelta(hours=1):
+            raise ValueError("Date de l’export espagnol hors fenêtre")
         return raw
-    fetch = (lambda: json.load(open(args.data_es, encoding="utf-8"))) if args.data_es else data_es.fetch
+
+    fetch = (lambda: json.load(open(args.data_es, encoding="utf-8"))) if args.data_es else official_data
     return load_with_cache(root, ES_CACHE, ES_CACHE_MAX_DAYS, fetch, lambda raw: data_es.load_raw(raw, known),
                            local=bool(args.data_es), complete=lambda: not data_es.DIAG.get("provinces_failed"), stamp=stamp)
 

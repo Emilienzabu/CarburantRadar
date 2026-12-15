@@ -1731,12 +1731,21 @@ function obtenirPosition(succes,erreur,forcer){
     {enableHighAccuracy:true,timeout:30000}
   );
 }
+var esObservedAt = null;
+function esSnapshotLabel(observedAt) {
+  if (!observedAt || !Number.isFinite(Date.parse(observedAt))) return '';
+  return ' · Datos oficiales del ' + new Intl.DateTimeFormat('es-ES', {
+    dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Madrid'
+  }).format(new Date(observedAt));
+}
 function load(){
+  esObservedAt = null;
   sstat('Cargando precios...');scontent('<div class="empty"><div class="spinner"></div><div style="font-size:14px;color:var(--text)">Buscando...</div></div>');
   document.getElementById('stats').className='stats';
-  fetch(PROXY+'/es?lat='+la+'&lon='+lo+'&dist='+ra+'&limit=100').then(function(r){if(!r.ok)throw new Error();return r.json();})
+  fetch(PROXY+'/es?lat='+la+'&lon='+lo+'&dist='+ra+'&limit=100').then(function(r){if(!r.ok)throw new Error('prices_unavailable');return r.json();})
   .then(function(raw){
     if(!raw||!Array.isArray(raw.results))throw new Error();
+    esObservedAt = raw.observedAt || null;
     st=[];
     raw.results.forEach(function(r){
       var rl=r.geom?r.geom.lat:parseFloat(r.latitude)/100000,rn=r.geom?r.geom.lon:parseFloat(r.longitude)/100000,px=parseFloat(r[PK[fu]]);
@@ -1745,7 +1754,7 @@ function load(){
     });
     var top10=st.filter(function(s){return s.prix>0;}).sort(function(a,b){return a.prix-b.prix;}).slice(0,10);
     sstat('Calcul des temps de trajet...');fetchOSRM(top10);
-  }).catch(function(){sstat('Error - comprueba tu conexión');scontent('<div class="empty"><div style="font-size:30px">!</div><div style="color:var(--text);font-weight:700;margin:8px 0">Error</div><div style="font-size:13px">Actualiza para volver a intentar</div></div>');});
+  }).catch(function(){sstat('Precios temporalmente no disponibles');scontent('<div class="empty"><div style="font-size:30px">!</div><div style="color:var(--text);font-weight:700;margin:8px 0">Error</div><div style="font-size:13px">Actualiza para volver a intentar</div></div>');});
 }
 function fetchOSRM(top10){
   if(!top10.length){render();return;}
@@ -1773,7 +1782,7 @@ function render(){
   document.getElementById('sm').textContent=mnP.toFixed(3)+' EUR';
   document.getElementById('sa').textContent=(ps.reduce(function(a,b){return a+b;},0)/ps.length).toFixed(3)+' EUR';
   document.getElementById('stats').className='stats on';
-  sstat(all.length+' stations ouvertes - '+FL[fu]+' - '+ra+' km');
+  sstat(all.length+' estaciones abiertas - '+FL[fu]+' - '+ra+' km'+esSnapshotLabel(esObservedAt));
 
   // Calculate average price for savings
   var avgPrice = ps.reduce(function(a,b){return a+b;},0)/ps.length;
@@ -1829,7 +1838,7 @@ function autocomplete(){
   var sug=document.getElementById('suggestions');
   if(val.length<3){sug.style.display='none';return;}
   autocompleteTimer=setTimeout(function(){
-    fetch('https://nominatim.openstreetmap.org/search?q='+encodeURIComponent(val)+'&countrycodes=fr&limit=5&format=json',{headers:{'Accept-Language':'es'}})
+    fetch('https://nominatim.openstreetmap.org/search?q='+encodeURIComponent(val)+'&countrycodes=es&limit=5&format=json',{headers:{'Accept-Language':'es'}})
     .then(function(r){return r.json();})
     .then(function(results){
       if(!results||!results.length){sug.style.display='none';return;}
@@ -1915,7 +1924,7 @@ function lancerTrajetSuite(dest){
   btn.textContent='Recherche en cours...';btn.disabled=true;
   res.innerHTML='<div class="empty"><div class="spinner"></div><div style="font-size:13px;color:var(--text)">Géocodage de la destination...</div></div>';
   (trajetDestCoords?Promise.resolve([{lat:trajetDestCoords.lat,lon:trajetDestCoords.lon}]):
-    fetch('https://nominatim.openstreetmap.org/search?q='+encodeURIComponent(dest)+'&countrycodes=fr&limit=1&format=json',{headers:{'Accept-Language':'es'}}).then(function(r){return r.json();})
+    fetch('https://nominatim.openstreetmap.org/search?q='+encodeURIComponent(dest)+'&countrycodes=es&limit=1&format=json',{headers:{'Accept-Language':'es'}}).then(function(r){return r.json();})
   )
   .then(function(geo){
     if(!geo||!geo.length)throw new Error('dest_not_found');
@@ -1930,7 +1939,7 @@ function lancerTrajetSuite(dest){
       var distKm=hv(la,lo,dLat,dLon),rayonPt=Math.max(10,Math.min(distKm*0.3,40));
       var pts=[{lat:la,lon:lo},{lat:(la+dLat)/2,lon:(lo+dLon)/2},{lat:dLat,lon:dLon}];
       return Promise.all(pts.map(function(pt){
-        return fetch(PROXY+'/es?lat='+pt.lat+'&lon='+pt.lon+'&dist='+rayonPt).then(function(r){return r.json();}).catch(function(){return {results:[]};});
+        return fetch(PROXY+'/es?lat='+pt.lat+'&lon='+pt.lon+'&dist='+rayonPt).then(function(r){if(!r.ok)throw new Error('prices_unavailable');return r.json();});
       })).then(function(results){
         var seen={},stations=[];
         results.forEach(function(raw){
@@ -1940,7 +1949,7 @@ function lancerTrajetSuite(dest){
             var px=parseFloat(r[champPrix]);
             if(isNaN(px)||px<=0||!isOpen(r.horaires))return;
             var rl=r.geom?r.geom.lat:parseFloat(r.latitude)/100000,rn=r.geom?r.geom.lon:parseFloat(r.longitude)/100000;
-            stations.push({id:r.id,adresse:r.adresse||'',ville:r.ville||'',cp:r.cp||'',lat:rl,lon:rn,prix:px});
+            stations.push({id:r.id,adresse:r.adresse||'',ville:r.ville||'',cp:r.cp||'',lat:rl,lon:rn,prix:px,observedAt:raw.observedAt});
           });
         });
         if(!stations.length)throw new Error('no_stations');
@@ -1977,7 +1986,7 @@ function lancerTrajetSuite(dest){
             '<div class="m"><div class="ml">Prix/L</div><div class="mv p">'+best.prix.toFixed(3)+' €</div></div>'+
             '<div class="m"><div class="ml">Détour</div><div class="mv t">'+(detourMin!==null?(detourMin<=1?'Aucun':'+'+detourMin+' min'):'--')+'</div></div>'+
             '<div class="m"><div class="ml">Durée totale</div><div class="mv d">'+(dureeAvecMin!==null?dureeAvecMin+' min':'--')+'</div></div></div>'+
-            '<div style="font-size:11px;color:var(--text-muted);text-align:center;margin-bottom:10px">Ruta directa: '+dureeDirecteMin+' min · Puntuación: '+best.score+'/100</div>'+
+            '<div style="font-size:11px;color:var(--text-muted);text-align:center;margin-bottom:10px">Ruta directa: '+dureeDirecteMin+' min · Puntuación: '+best.score+'/100'+esSnapshotLabel(best.observedAt)+'</div>'+
             '<a class="go" href="'+navUrl+'" target="_blank">'+ic('compass','14px')+' Abrir ruta completa</a>'+
             '<button class="add-btn" style="margin-top:8px" onclick="enregistrerDestinationFavorite()">'+ic('star','13px')+' Añadir este destino a favoritos</button></div>';
           btn.textContent='Trouver la meilleure station';btn.disabled=false;
@@ -1986,6 +1995,7 @@ function lancerTrajetSuite(dest){
     });
   }).catch(function(e){
     var msg=e.message==='dest_not_found'?'Destino no encontrado — prueba con una dirección más precisa':
+      e.message==='prices_unavailable'?'Precios temporalmente no disponibles':
       e.message==='no_stations'?'No se encontró ninguna estación — prueba con un destino más lejano':'Error — comprueba tu conexión';
     res.innerHTML='<div class="empty"><div style="color:var(--text);font-weight:700;margin-bottom:8px">'+msg+'</div></div>';
     btn.textContent='Trouver la meilleure station';btn.disabled=false;

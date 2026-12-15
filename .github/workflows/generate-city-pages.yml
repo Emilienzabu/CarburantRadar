@@ -48,6 +48,9 @@ jobs:
         id: generation-base
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+      - name: Installer le lecteur du fichier officiel espagnol
+        run: python3 -m pip install xlrd==2.0.2
+
       - name: Générer les pages (télécharge les prix officiels)
         run: python3 generate.py
 
