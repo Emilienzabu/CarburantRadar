@@ -1,6 +1,6 @@
 # SEO_REPORT — pages générées
 
-Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 15/12/2026 09:19 UTC. Rapport déterministe (aucun horodatage de génération).
+Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 15/12/2026 09:49 UTC. Rapport déterministe (aucun horodatage de génération).
 
 ## Volumétrie
 
@@ -19,14 +19,15 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 | — dont E85 | 14 |
 | — dont GPL | 0 |
 | Pages hub (liste des villes France) | 1 |
-| Pages Espagne / Italie (pipeline inchangé) | 1271 villes, 159 hubs |
-| URLs dans le sitemap | 1717 |
+| Pages Espagne / Italie (pipeline inchangé) | 1273 villes, 159 hubs |
+| URLs dans le sitemap | 1719 |
 | Stations analysées (jeu de données) | 9841 |
 | Jours d'historique enregistrés | 30 (du 2026-11-14 au 2026-12-15) |
 
 ## Espagne (pages enrichies)
 
-- **Source indisponible : 509 pages indexables de la veille réutilisées** : RuntimeError: RuntimeError: Téléchargement impossible (HTTP Error 503: Service Unavailable) ; provinces en échec : ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '50', '51', '52'] ; cache indisponible (https://carburantradar.fr/donnees/espagne-precios.json.gz : HTTP Error 404: Not Found)
+- Source : API officielle du Ministerio ; 11545 stations exploitables ; données du 15/12/2026 09:00 UTC.
+- Pages villes : 461 dont 460 indexables (358 ajoutées automatiquement) ; pages provinces : 50.
 
 ## Italie (pages enrichies)
 
@@ -88,7 +89,7 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 - Pages villes : contenu unique moyen 51 % (min 41 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
 - Pages ville + carburant : contenu unique moyen 33 % (min 24 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
-- Pages départements / régions : contenu unique moyen 45 % (min 33 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
+- Pages départements / régions : contenu unique moyen 45 % (min 34 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
 
 ## Validation
 
