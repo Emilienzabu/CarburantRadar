@@ -815,9 +815,11 @@ button:active{transform:scale(.97)}
 </div>
 
 <script>
-var la=null,lo=null,fu=localStorage.getItem('cr_fu')||'GasoleoA',ra=parseInt(localStorage.getItem('cr_ra')||'5'),st=[];
 var PK={GasoleoA:'gasoleoA_prix',GasoleoPremium:'gasoleoPremium_prix',Gasolina95:'gasolina95_prix',Gasolina98:'gasolina98_prix',GLP:'glp_prix'};
 var FL={GasoleoA:'Diesel',GasoleoPremium:'Diesel+',Gasolina95:'SP95',Gasolina98:'SP98',GLP:'GLP'};
+var ES_FUEL_KEY='cr_fu_espagne';
+var savedEsFuel=localStorage.getItem(ES_FUEL_KEY) || localStorage.getItem('cr_fu');
+var la=null,lo=null,fu=Object.hasOwn(PK,savedEsFuel)?savedEsFuel:'GasoleoA',ra=parseInt(localStorage.getItem('cr_ra')||'5'),st=[];
 var PROXY='https://carburant-proxy.emilienzabukovec09.workers.dev';
 var OSRM='https://router.project-osrm.org/table/v1/driving/';
 var map=null,mapInit=false,userMarker=null,stationMarkers=[];
@@ -1170,7 +1172,7 @@ function initMap(){
 }
 function initMapCore(){
   mapInit=true;
-  map=L.map('map').setView([46.6,2.3],6);
+  map=L.map('map').setView([40.4168,-3.7038],6);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}).addTo(map);
   if(la){map.setView([la,lo],13);addUserMarker();}
   updateMapMarkers();
@@ -1179,7 +1181,7 @@ function initMapCore(){
 function addUserMarker(){
   if(!map)return;if(userMarker)userMarker.remove();
   var icon=L.divIcon({html:'<div style="width:16px;height:16px;background:var(--success);border:3px solid #fff;border-radius:50%;box-shadow:0 0 8px rgba(61,220,151,0.8)"></div>',iconSize:[16,16],iconAnchor:[8,8],className:''});
-  userMarker=L.marker([la,lo],{icon:icon}).addTo(map).bindPopup(ic('pin','14px')+' Ma position');
+  userMarker=L.marker([la,lo],{icon:icon}).addTo(map).bindPopup(ic('pin','14px')+' Mi ubicación');
 }
 function updateMapMarkers(){
   if(!map)return;
@@ -1274,34 +1276,35 @@ function setDestFavs(v){setLs('cr_dest_favs',v);}
 function sstat(m){var e=document.getElementById('status');e.textContent=m;e.className='on';}
 function scontent(h){document.getElementById('content').innerHTML=h;}
 
-function isOpen(horairesStr){
-  if(!horairesStr)return true;
-  try{
-    var h=typeof horairesStr==='string'?JSON.parse(horairesStr):horairesStr;
-    if(h['@automate-24-24']==='1')return true;
-    var now=new Date(),day=now.getDay(),apiDay=day===0?7:day,jours=h.jour;
-    if(!jours)return true;
-    if(!Array.isArray(jours))jours=[jours];
-    for(var i=0;i<jours.length;i++){
-      if(parseInt(jours[i]['@id'])===apiDay){
-        if(jours[i]['@ferme']==='1')return false;
-        var horaire=jours[i].horaire;
-        if(!horaire)return true;
-        if(!Array.isArray(horaire))horaire=[horaire];
-        var nowMin=now.getHours()*60+now.getMinutes();
-        for(var j=0;j<horaire.length;j++){
-          var ouv=horaire[j]['@ouverture'],fer=horaire[j]['@fermeture'];
-          if(ouv&&fer){
-            var ouvMin=parseInt(ouv)*60+parseInt((ouv.split('.')[1])||0);
-            var ferMin=parseInt(fer)*60+parseInt((fer.split('.')[1])||0);
-            if(nowMin>=ouvMin&&nowMin<=ferMin)return true;
-          }
-        }
-        return false;
-      }
+// Spanish schedules use L-M-X-J-V-S-D, with optional ranges and midnight closing.
+function isOpen(horairesStr,lon,now=new Date()){
+  if(typeof horairesStr!=='string'||!horairesStr.trim())return true;
+  var clock=new Intl.DateTimeFormat('en-GB',{
+    timeZone:lon<-13?'Atlantic/Canary':'Europe/Madrid',weekday:'short',
+    hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+  }).formatToParts(now);
+  var parts=Object.fromEntries(clock.map(function(part){return [part.type,part.value];}));
+  var day=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].indexOf(parts.weekday);
+  var previous=(day+6)%7,minute=Number(parts.hour)*60+Number(parts.minute),week='LMXJVSD';
+  var clauses=horairesStr.toUpperCase().split(';').map(function(clause){return clause.trim();}).filter(Boolean);
+  if(!clauses.length||day<0)return true;
+  for(var clause of clauses){
+    var match=clause.match(/^([LMXJVSD])(?:\s*-\s*([LMXJVSD]))?\s*:\s*(.+)$/);
+    if(!match)return true;
+    var start=week.indexOf(match[1]),end=week.indexOf(match[2]||match[1]);
+    var includes=function(d){return (d-start+7)%7<=(end-start+7)%7;};
+    if(/^24\s*H(?:ORAS)?$/.test(match[3])){if(includes(day))return true;continue;}
+    var hours=match[3].split(/\s+(?:Y)\s+|\s*,\s*/);
+    for(var hour of hours){
+      var range=hour.match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/);
+      if(!range)return true;
+      var open=Number(range[1])*60+Number(range[2]),close=Number(range[3])*60+Number(range[4]);
+      if(open>=1440||close>1440||Number(range[2])>=60||Number(range[4])>=60)return true;
+      if(close>open&&includes(day)&&minute>=open&&minute<close)return true;
+      if(close<=open&&(includes(day)&&minute>=open||includes(previous)&&minute<close))return true;
     }
-    return true;
-  }catch(e){return true;}
+  }
+  return false;
 }
 
 // Accordéon exclusif
@@ -1331,7 +1334,7 @@ function appliquerDonneesServeur(d){
   if(d.names)setNames(d.names);
   if(d.reps)setReps(d.reps);
   if(d.prefs){
-    if(d.prefs.fu){fu=d.prefs.fu;localStorage.setItem('cr_fu',fu);}
+    if(Object.hasOwn(PK,d.prefs.fu)){fu=d.prefs.fu;localStorage.setItem(ES_FUEL_KEY,fu);}
     if(d.prefs.ra){ra=d.prefs.ra;localStorage.setItem('cr_ra',ra);}
   }
 }
@@ -1427,6 +1430,7 @@ function setPreferredFuel(button) {
   // Store preference
   var fuel = button.dataset.f;
   localStorage.setItem('cr_preferred_fuel', fuel);
+  localStorage.setItem(ES_FUEL_KEY, fuel);
 
   // Update global fuel variable if needed
   fu = fuel;
@@ -1699,7 +1703,7 @@ function toggleCtx(id,fav){
   setTimeout(function(){document.addEventListener('click',closeAllCtx,{once:true});},10);
 }
 function doFav(id){toggleFav(id);closeAllCtx();render();renderFavList();if(document.getElementById('analyseList'))renderAnalyseListe();synchroniserVersServeur();}
-function sf(b){document.querySelectorAll('.fb').forEach(function(x){x.classList.remove('a');});b.classList.add('a');fu=b.dataset.f;localStorage.setItem('cr_fu',fu);if(st.length)render();synchroniserVersServeur();}
+function sf(b){document.querySelectorAll('.fb').forEach(function(x){x.classList.remove('a');});b.classList.add('a');fu=b.dataset.f;localStorage.setItem(ES_FUEL_KEY,fu);if(st.length)render();synchroniserVersServeur();}
 function sr(b){document.querySelectorAll('.rb').forEach(function(x){x.classList.remove('a');});b.classList.add('a');ra=parseInt(b.dataset.k);localStorage.setItem('cr_ra',ra);if(la!=null)load();synchroniserVersServeur();}
 function hv(a,b,c,d){var R=6371,dL=(c-a)*Math.PI/180,dO=(d-b)*Math.PI/180;var x=Math.sin(dL/2)*Math.sin(dL/2)+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(dO/2)*Math.sin(dO/2);return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));}
 function fmtTime(sec){if(sec<60)return sec+'s';var m=Math.round(sec/60);if(m<60)return m+' min';return Math.floor(m/60)+'h'+String(m%60).padStart(2,'0');}
@@ -1749,7 +1753,7 @@ function load(){
     st=[];
     raw.results.forEach(function(r){
       var rl=r.geom?r.geom.lat:parseFloat(r.latitude)/100000,rn=r.geom?r.geom.lon:parseFloat(r.longitude)/100000,px=parseFloat(r[PK[fu]]);
-      if(r.horaires_automate_24_24==='Oui'||isOpen(r.horaires)){}else return;
+      if(r.horaires_automate_24_24==='Oui'||isOpen(r.horaires,rn)){}else return;
       st.push({id:r.id,adresse:r.adresse||'',ville:r.ville||'',cp:r.cp||'',lat:rl,lon:rn,prix:isNaN(px)?null:px,distance:hv(la,lo,rl,rn),duree:null,distRoute:null,automate:r.horaires_automate_24_24==='Oui'});
     });
     var top10=st.filter(function(s){return s.prix>0;}).sort(function(a,b){return a.prix-b.prix;}).slice(0,10);
@@ -1782,7 +1786,7 @@ function render(){
   document.getElementById('sm').textContent=mnP.toFixed(3)+' EUR';
   document.getElementById('sa').textContent=(ps.reduce(function(a,b){return a+b;},0)/ps.length).toFixed(3)+' EUR';
   document.getElementById('stats').className='stats on';
-  sstat(all.length+' estaciones abiertas - '+FL[fu]+' - '+ra+' km'+esSnapshotLabel(esObservedAt));
+  sstat(all.length+' estaciones encontradas - '+FL[fu]+' - '+ra+' km'+esSnapshotLabel(esObservedAt));
 
   // Calculate average price for savings
   var avgPrice = ps.reduce(function(a,b){return a+b;},0)/ps.length;
@@ -1846,7 +1850,7 @@ function autocomplete(){
       results.forEach(function(r){
         var nom=r.display_name.split(',').slice(0,3).join(', ');
         var div=document.createElement('div');div.className='suggest-item';div.textContent=nom;
-        div.onclick=function(){document.getElementById('trajetDest').value=nom;sug.style.display='none';};
+        div.onclick=function(){document.getElementById('trajetDest').value=nom;trajetDestCoords={lat:Number(r.lat),lon:Number(r.lon)};sug.style.display='none';};
         sug.appendChild(div);
       });
       sug.style.display='block';
@@ -1865,7 +1869,7 @@ function initTrajetPage(){
   if(!crTrajetInitialized){
     var info=getLs('cr_alert_info');
     var carb=document.getElementById('trajetCarb');
-    carb.value=(info&&info.carburant)?info.carburant:fu;
+    carb.value=info&&Object.hasOwn(PK,info.carburant)?info.carburant:fu;
     crUi.refreshSelect(carb);
     crTrajetInitialized=true;
   }
@@ -1947,8 +1951,8 @@ function lancerTrajetSuite(dest){
           raw.results.forEach(function(r){
             if(seen[r.id])return;seen[r.id]=true;
             var px=parseFloat(r[champPrix]);
-            if(isNaN(px)||px<=0||!isOpen(r.horaires))return;
             var rl=r.geom?r.geom.lat:parseFloat(r.latitude)/100000,rn=r.geom?r.geom.lon:parseFloat(r.longitude)/100000;
+            if(isNaN(px)||px<=0||!isOpen(r.horaires,rn))return;
             stations.push({id:r.id,adresse:r.adresse||'',ville:r.ville||'',cp:r.cp||'',lat:rl,lon:rn,prix:px,observedAt:raw.observedAt});
           });
         });
@@ -1980,8 +1984,8 @@ function lancerTrajetSuite(dest){
           var dureeDirecteMin=Math.round(dureeDirecte/60);
           var avert=detourMin!==null&&detourMin>10?'<div style="background:var(--warning-bg);border:1px solid var(--accent);border-radius:8px;padding:8px 10px;font-size:11px;color:var(--accent);margin-bottom:10px">'+ic('warning','12px')+' Aucune station idéale trouvée. Meilleure option disponible (+'+detourMin+' min).</div>':'';
           var navUrl = getNavigationUrlWithWaypoints(la, lo, best.lat, best.lon, dest);
-          res.innerHTML='<div class="card best" style="margin-top:16px"><div class="badge">MEILLEURE STATION SUR LA ROUTE</div><br>'+avert+
-            '<div class="name">'+nom+'</div><div class="addr">'+best.cp+' '+best.ville+'</div>'+
+          res.innerHTML='<div class="card best" style="margin-top:16px"><div class="badge">MEJOR GASOLINERA EN RUTA</div><br>'+avert+
+            '<div class="name">'+echapperHTML(nom)+'</div><div class="addr">'+echapperHTML(best.cp)+' '+echapperHTML(best.ville)+'</div>'+
             '<div class="metrics" style="margin-top:10px">'+
             '<div class="m"><div class="ml">Prix/L</div><div class="mv p">'+best.prix.toFixed(3)+' €</div></div>'+
             '<div class="m"><div class="ml">Détour</div><div class="mv t">'+(detourMin!==null?(detourMin<=1?'Aucun':'+'+detourMin+' min'):'--')+'</div></div>'+
@@ -2420,7 +2424,7 @@ function dessinerGraphique(dates,serieStation,serieMoy,periode,labelMain,labelRe
     }
     if(nbPointsStation<=1){
       ctx.fillStyle=couleurTexte;ctx.font='10px sans-serif';ctx.textAlign='center';
-      ctx.fillText('Une seule mise à jour de prix sur cette période',W/2,H/2);
+      ctx.fillText('Solo hay un día de datos en este periodo',W/2,H/2);
     }
     majBoutonReset();
   }
