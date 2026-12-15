@@ -41,7 +41,7 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 ## Correctifs appliqués aux applications
 
 - france : véhicules et classement par coût total : déjà intégré dans le fichier
-- espagne : véhicules et classement par coût total : appliqué
+- espagne : véhicules et classement par coût total : NON appliqué, texte du code modifié : changement de carburant : recharger les prix (introuvable)
 - italie : véhicules et classement par coût total : appliqué
 
 ## Unicité des balises (pages générées France)
