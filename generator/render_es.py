@@ -191,16 +191,18 @@ def city_texts(c, ctx):
 
 def title_desc_city(c):
     nom, F = c["nom"], c["fuels"]
-    t = f"Precio gasolina y diésel en {nom}: gasolineras más baratas" if c["n_scope"] >= 15 else f"Precio del carburante en {nom}: gasolineras y tarifas"
+    if c["n_scope"] >= 15 and "gazole" in F and any(f in F for f in ("sp95", "e10", "sp98")):
+        t = f"Precio gasolina y diésel en {nom}: gasolineras más baratas"
+    else:
+        t = f"Precio del carburante en {nom}: gasolineras y tarifas"
     if len(t) + 17 <= 62:
         t += " | CarburantRadar"
     parts = []
     if F:
-        parts.append(f"Compara los precios de {join_fr([LABEL[f] for f in REF_ORDER if f in F], 'y')} en {nom}.")
-        parts.append(f"{plural(c['n_scope'], 'gasolinera registrada', 'gasolineras registradas')} {where(c)}.")
         rf = ref_fuels(F, 1)[0]
-        parts.append(f"{LABEL[rf]} desde {fr_price(F[rf]['min'])} €/L.")
-        parts.append("Consulta las gasolineras más baratas y las tarifas disponibles.")
+        parts.append(f"{LABEL[rf]} desde {fr_price(F[rf]['min'])} €/L {where_short(c)}.")
+        parts.append(f"Compara los precios de {join_fr([LABEL[f] for f in REF_ORDER if f in F], 'y')}.")
+        parts.append(f"{plural(c['n_scope'], 'gasolinera registrada', 'gasolineras registradas')} {where(c)}.")
     else:
         parts.append(f"Precio del carburante en {nom}: los datos de precios no están disponibles para esta zona por ahora.")
     return t, fit_desc(parts)
