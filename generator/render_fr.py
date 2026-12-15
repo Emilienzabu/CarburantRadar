@@ -108,7 +108,7 @@ def stations_list(items, cur, show_fuel=None):
 
 
 def live_block(cfg, v):
-    """Bloc dynamique existant (prix en direct via le Worker) : conservé à l'identique."""
+    """Actualise le prix en direct après un retour valable du Worker."""
     return f"""<script>
 (function(){{
   var PROXY="https://carburant-proxy.emilienzabukovec09.workers.dev";
@@ -122,6 +122,7 @@ def live_block(cfg, v):
   var NO_DATA_TXT={json.dumps(cfg["no_data_txt"], ensure_ascii=False)};
   var ERROR_TXT={json.dumps(cfg["error_txt"], ensure_ascii=False)};
   var el=document.getElementById("live-data");
+  var heroLabel=document.getElementById("hero-label");
   var heroPrice=document.getElementById("hero-price");
   var heroFuel=document.getElementById("hero-fuel");
   var heroStation=document.getElementById("hero-station");
@@ -129,7 +130,6 @@ def live_block(cfg, v):
   .then(function(raw){{
     if(!raw||!Array.isArray(raw.results)||!raw.results.length){{
       el.innerHTML="<div class=\\"live-status\\">"+NO_DATA_TXT+"</div>";
-      heroPrice.textContent="—";heroFuel.textContent=NO_DATA_TXT;
       return;
     }}
     var st=[];
@@ -140,12 +140,12 @@ def live_block(cfg, v):
     }});
     if(!st.length){{
       el.innerHTML="<div class=\\"live-status\\">"+NO_DATA_TXT+"</div>";
-      heroPrice.textContent="—";heroFuel.textContent=NO_DATA_TXT;
       return;
     }}
     st.sort(function(a,b){{return a.prix-b.prix;}});
     var top=st.slice(0,5);
-    heroPrice.textContent=top[0].prix.toFixed(3)+" €";
+    heroLabel.textContent="Minimum des résultats Radar";
+    heroPrice.textContent=top[0].prix.toFixed(3).replace(".",",")+" €";
     heroFuel.textContent=FUEL_LABEL+" — "+HERO_SUFFIX;
     heroStation.textContent=(top[0].ville||top[0].adresse||"");
     var html="";
@@ -155,7 +155,6 @@ def live_block(cfg, v):
     el.innerHTML=html;
   }}).catch(function(){{
     el.innerHTML="<div class=\\"live-status\\">"+ERROR_TXT+"</div>";
-    heroPrice.textContent="—";heroFuel.textContent=ERROR_TXT;
   }});
 }})();
 </script>"""
@@ -390,11 +389,19 @@ def render_city(c, ctx):
     body.append(f'<div class="subtitle">{esc(cfg["subtitle"])}</div>')
     body.append(f'<div class="badges"><div class="badge">{esc(cfg["badge_gratuit"])}</div><div class="badge">{esc(cfg["badge_sans_compte"])}</div>'
                 f'<div class="badge">{esc(cfg["badge_donnees"])}</div></div>\n</header>')
+    fuel = cfg["fuel_defaut"].lower()
+    snapshot_price, snapshot_fuel, snapshot_station = "—", "Aucun prix local enregistré pour ce carburant", ""
+    if fuel in F:
+        price, _, station = F[fuel]["cheapest"][0]
+        recorded = fmt_date_str(station["m"].get(fuel))
+        snapshot_price = f"{fr_price(price)} €"
+        snapshot_fuel = f"{FUEL_LABEL[fuel]} — minimum {where_short(c)}"
+        snapshot_station = label(station) + (f" · prix déclaré le {recorded}" if recorded else "")
     body.append(f'''<div class="hero-price">
-    <div class="label">{esc(cfg["hero_label"])}</div>
-    <div class="price" id="hero-price">…</div>
-    <div class="fuel" id="hero-fuel">{esc(cfg["loading_txt"])}</div>
-    <div class="station" id="hero-station"></div>
+    <div class="label" id="hero-label">Dernier relevé disponible</div>
+    <div class="price" id="hero-price">{esc(snapshot_price)}</div>
+    <div class="fuel" id="hero-fuel">{esc(snapshot_fuel)}</div>
+    <div class="station" id="hero-station">{esc(snapshot_station)}</div>
   </div>
 <a class="cta-primary" href="{rel(cur, "/france/")}">{esc(cfg["cta_top_txt"])}</a>
 <div class="card">

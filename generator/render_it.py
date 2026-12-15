@@ -235,7 +235,7 @@ def render_city(c, ctx):
     rf = ref_fuels(F, 1)
     if rf:
         p, d, s = F[rf[0]]["cheapest"][0]
-        body.append(f'<div class="hero-price"><div class="label">Prezzo più basso rilevato oggi</div><div class="price">{fr_price(p)} €</div>'
+        body.append(f'<div class="hero-price"><div class="label">Minimo dell’ultimo dataset disponibile</div><div class="price">{fr_price(p)} €</div>'
                     f'<div class="fuel">{esc(LABEL[rf[0]])} — {"il chilo" if rf[0] == "e85" else "il litro"} più economico {esc(where_short(c))}</div>'
                     f'<div class="station">{esc(label(s))}</div></div>')
     body.append(f'<a class="cta-primary" href="{rel(cur, BASE)}">{esc(cfg["cta_top_txt"])}</a>')
@@ -337,6 +337,10 @@ def render_dep(info, cities, ctx):
             f"<h1>Prezzo del carburante in provincia di {esc(name)}</h1>", f'<div class="subtitle">{esc(cfg["subtitle"])}</div>\n</header>', "<main>",
             f'<section aria-labelledby="intro"><h2 id="intro">Il carburante in provincia di {esc(name)} in cifre</h2>']
     body.extend(f"<p>{esc(t)}</p>" for t in intro)
+    city = next((c for c in cities if c["slug"] == info["slug"]), None)
+    if city:
+        city_url = f"{HUB}{city['slug']}/"
+        body.append(f'<p><a href="{rel(cur, city_url)}">Consulta i prezzi nella città di {esc(city["nom"])}</a></p>')
     body.append("</section>")
     if F and rf:
         body.append(f'<section aria-labelledby="prezzi"><h2 id="prezzi">Prezzi per carburante in provincia di {esc(name)}</h2>'

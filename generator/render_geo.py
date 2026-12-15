@@ -3,7 +3,7 @@ from data_fr import FUELS, FUEL_LABEL
 from geo import fr_price, fr_cents, plural, join_fr
 from render_common import (SITE_URL, esc, rel, breadcrumb, item_list, faq_ld, faq_html, fit_desc, shell, jsonld)
 from render_fr import (FUEL_LE, FUEL_DE, REF_ORDER, ref_fuels, source_line, stations_list, footer_boilerplate,
-                       a_ville, fmt_dt)
+                       a_ville, de_ville, fmt_dt)
 from stats_fr import commune_ranking, pretty
 
 
@@ -64,6 +64,10 @@ def render_dep(info, cities, ctx):
             f'<div class="subtitle">{esc(cfg["subtitle"])}</div>\n</header>', "<main>",
             f'<section aria-labelledby="intro"><h2 id="intro">Le carburant dans le département {esc(name)} en chiffres</h2>']
     body.extend(f"<p>{esc(t)}</p>" for t in intro)
+    city = next((c for c in cities if c["slug"] == info["slug"]), None)
+    if city:
+        city_url = f"/france/prix-carburant/{city['slug']}/"
+        body.append(f'<p><a href="{rel(cur, city_url)}">Voir les prix dans la commune {esc(de_ville(city["nom"]))}</a></p>')
     body.append("</section>")
     if F:
         body.append(f'<section aria-labelledby="prix"><h2 id="prix">Prix par carburant dans le département {esc(name)}</h2>'
@@ -187,6 +191,7 @@ def render_hub_fr(ctx, cities_idx, dep_pages_list, reg_pages_list):
             f'<div class="subtitle">{esc(cfg["subtitle"])}</div>\n</header>', "<main>",
             '<section aria-labelledby="intro"><h2 id="intro">Choisissez votre ville</h2>']
     body.extend(f"<p>{esc(t)}</p>" for t in intro)
+    body.append(f'<p><a href="{rel(cur, "/guide/")}">Comment comparer le prix d’un plein et le coût du détour</a></p>')
     body.append("</section>")
     by_reg = {}
     for c in cities_idx:
