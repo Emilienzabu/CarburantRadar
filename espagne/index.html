@@ -2006,24 +2006,11 @@ function lancerTrajetSuite(dest){
 var analyseItems={}; // id ('ZONE' ou id station) -> {periode:7, rayon:5}
 var analyseOpenId=null;
 
-function etatParDefaut(){return {periode:7,rayon:5,carburant:fu};}
+function etatParDefaut(){return {periode:7,rayon:5,carburant:fu==="GasoleoPremium"?"GasoleoA":fu};}
 function initAnalysePage(){
   if(!analyseItems.ZONE)analyseItems.ZONE=etatParDefaut();
   renderAnalyseListe();
   if(analyseOpenId)chargerAnalyseItem(analyseOpenId);
-}
-
-function recupererStationParId(id){
-  // Recupere adresse/ville/cp/lat/lon d'une station via son historique (utile pour un favori
-  // enregistre avec l'ancien format qui ne stockait pas ces infos).
-  var url='https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/prix-des-carburants-j-1/records?limit=1&where=id%3D%22'+id+'%22&order_by=update%20DESC&select=adresse%2Cville%2Ccp%2Cgeo_point';
-  return fetch(url).then(function(r){return r.json();}).then(function(d){
-    if(d&&d.results&&d.results.length&&d.results[0].geo_point){
-      var r=d.results[0];
-      return {id:id,lat:r.geo_point.lat,lon:r.geo_point.lon,adresse:r.adresse||'',ville:r.ville||'',cp:r.cp||'',prix:null};
-    }
-    return null;
-  }).catch(function(){return null;});
 }
 
 // Ouvre l'analyse d'une station depuis le menu ⋮ du Radar
@@ -2053,7 +2040,7 @@ function setRayonItem(id,r){analyseItems[id].rayon=r;renderAnalyseListe();charge
 function setCarburantItem(id,c){analyseItems[id].carburant=c;renderAnalyseListe();chargerAnalyseItem(id);}
 
 function selecteurPeriode(id,periodeActuelle){
-  var opts=[[7,'7 jours'],[30,'1 mois'],[90,'3 mois'],[365,'1 an']];
+  var opts=[[7,'7 días'],[30,'1 mes'],[90,'3 meses'],[365,'1 año']];
   return '<div class="seg" data-seg="periode-'+id+'" style="display:flex;gap:4px;background:var(--bg-sunken);border:1px solid var(--border);border-radius:10px;padding:4px;margin-bottom:8px;overflow-x:auto">'+
     opts.map(function(o){return '<button class="rb'+(o[0]===periodeActuelle?' a':'')+'" onclick="event.stopPropagation();setPeriodeItem(\''+id+'\','+o[0]+')">'+o[1]+'</button>';}).join('')+
     '</div>';
@@ -2065,7 +2052,7 @@ function selecteurRayon(id,rayonActuel){
     '</div>';
 }
 function selecteurCarburant(id,carburantActuel){
-  var opts=Object.keys(FL);
+  var opts=Object.keys(esHistoryFuel);
   return '<div class="seg" data-seg="carburant-'+id+'" style="display:flex;gap:4px;background:var(--bg-sunken);border:1px solid var(--border);border-radius:10px;padding:4px;margin-bottom:10px;overflow-x:auto">'+
     opts.map(function(c){return '<button class="fb'+(c===carburantActuel?' a':'')+'" onclick="event.stopPropagation();setCarburantItem(\''+id+'\',\''+c+'\')">'+FL[c]+'</button>';}).join('')+
     '</div>';
@@ -2131,21 +2118,31 @@ function moyenneEtEvolution(serie){
   return{moyenne:moyenne,evolution:evolution,dernier:valid[valid.length-1]};
 }
 function grille3(stat){
-  return '<div class="indic"><div class="indic-label">Prix actuel</div><div class="indic-val neu">'+(stat.dernier?stat.dernier.toFixed(3)+'€':'--')+'</div></div>'+
-    '<div class="indic"><div class="indic-label">Variation</div><div class="indic-val '+(stat.evolution===null?'neu':stat.evolution<=0?'pos':'neg')+'">'+(stat.evolution!==null?(stat.evolution>=0?'+':'')+stat.evolution.toFixed(1)+'%':'--')+'</div></div>'+
-    '<div class="indic"><div class="indic-label">Moyenne période</div><div class="indic-val neu">'+(stat.moyenne?stat.moyenne.toFixed(3)+'€':'--')+'</div></div>';
+  return '<div class="indic"><div class="indic-label">Último precio</div><div class="indic-val neu">'+(stat.dernier?stat.dernier.toFixed(3)+'€':'--')+'</div></div>'+
+    '<div class="indic"><div class="indic-label">Variación</div><div class="indic-val '+(stat.evolution===null?'neu':stat.evolution<=0?'pos':'neg')+'">'+(stat.evolution!==null?(stat.evolution>=0?'+':'')+stat.evolution.toFixed(1)+'%':'--')+'</div></div>'+
+    '<div class="indic"><div class="indic-label">Media del periodo</div><div class="indic-val neu">'+(stat.moyenne?stat.moyenne.toFixed(3)+'€':'--')+'</div></div>';
 }
 function grille3Station(stat,classement){
   var texte='--';
   if(classement&&classement.rang)texte=classement.rang+'ᵉ / '+classement.total;
   var bon=classement&&classement.rang&&classement.total?classement.rang<=Math.max(1,Math.ceil(classement.total/3)):null;
-  return '<div class="indic"><div class="indic-label">Prix actuel</div><div class="indic-val neu">'+(stat.dernier?stat.dernier.toFixed(3)+'€':'--')+'</div></div>'+
-    '<div class="indic"><div class="indic-label">Variation</div><div class="indic-val '+(stat.evolution===null?'neu':stat.evolution<=0?'pos':'neg')+'">'+(stat.evolution!==null?(stat.evolution>=0?'+':'')+stat.evolution.toFixed(1)+'%':'--')+'</div></div>'+
-    '<div class="indic"><div class="indic-label">Classement zone</div><div class="indic-val '+(bon===null?'neu':bon?'pos':'neg')+'">'+texte+'</div></div>';
+  return '<div class="indic"><div class="indic-label">Último precio</div><div class="indic-val neu">'+(stat.dernier?stat.dernier.toFixed(3)+'€':'--')+'</div></div>'+
+    '<div class="indic"><div class="indic-label">Variación</div><div class="indic-val '+(stat.evolution===null?'neu':stat.evolution<=0?'pos':'neg')+'">'+(stat.evolution!==null?(stat.evolution>=0?'+':'')+stat.evolution.toFixed(1)+'%':'--')+'</div></div>'+
+    '<div class="indic"><div class="indic-label">Puesto en la zona</div><div class="indic-val '+(bon===null?'neu':bon?'pos':'neg')+'">'+texte+'</div></div>';
 }
 
-var pkHist={Gazole:'price_gazole',SP95:'price_sp95',SP98:'price_sp98',E10:'price_e10',E85:'price_e85',GPLc:'price_gplc'};
-var ANALYSE_BASE='https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/prix-des-carburants-j-1/records';
+var esHistoryFuel={GasoleoA:0,Gasolina95:1,Gasolina98:2,GLP:5};
+var esHistoryFiles=new Map();
+function readEsHistory(name){
+  if(!esHistoryFiles.has(name)){
+    esHistoryFiles.set(name,fetch('../donnees/espagne-historique/'+name+'.json.gz')
+      .then(function(response){
+        if(!response.ok||!response.body)throw new Error('history_unavailable');
+        return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
+      }).catch(function(error){esHistoryFiles.delete(name);throw error;}));
+  }
+  return esHistoryFiles.get(name);
+}
 var STATION_ZONE_RAYON_KM=5; // rayon fixe utilisé pour la courbe de référence et le classement d'une station
 
 function chargerAnalyseItem(id){
@@ -2165,55 +2162,53 @@ function chargerAnalyseItem(id){
   if(s){chargerSerieStation(s,etat.periode,etat.carburant,reqId);return;}
   var favs=getFavs(),info=favs[id];
   if(info&&info.lat){chargerSerieStation({id:id,lat:info.lat,lon:info.lon,adresse:info.adresse||'',ville:info.ville||'',cp:info.cp||''},etat.periode,etat.carburant,reqId);return;}
-  recupererStationParId(id).then(function(recupere){
-    if(reqId!==analyseReqId)return;
-    if(recupere){
-      var f=getFavs();f[id]={lat:recupere.lat,lon:recupere.lon,adresse:recupere.adresse,ville:recupere.ville,cp:recupere.cp};setFavs(f);
-      chargerSerieStation(recupere,etat.periode,etat.carburant,reqId);
-    }else{
-      var c=document.getElementById('analyseLoading');
-      if(c)c.outerHTML='<div style="text-align:center;padding:20px;font-size:12px;color:var(--danger)">Station introuvable. Fais une recherche Radar puis re-ajoute-la aux favoris.</div>';
-    }
-  });
+  var loading=document.getElementById('analyseLoading');
+  if(loading)loading.textContent='Busca la estación en Radar para volver a abrir su historial.';
 }
 
-// Récupère les enregistrements bruts d'une zone (rayon en km autour de lat/lon), avec pagination
-// pour ne pas se limiter à une seule page de résultats sur les longues périodes. Le filtrage
-// géographique se fait maintenant CÔTÉ SERVEUR (comparaisons lat/lon dans le where), car filtrer
-// après coup sur des résultats déjà limités au niveau national ne laissait quasiment aucune donnée
-// pour une petite zone sur une longue période (des milliers de stations mettent à jour leur prix
-// chaque jour en France, donc les X résultats "les plus récents" nationaux ne couvraient en
-// pratique que les tout derniers jours). Un filtrage circulaire précis est encore appliqué
-// côté client ensuite, pour affiner les coins de la zone rectangulaire.
-// Récupère l'historique des stations d'une zone en passant par le Radar (qui, lui, sait déjà
-// trouver géographiquement les stations d'une zone via le dataset "temps réel" — le dataset
-// HISTORIQUE (prix-des-carburants-j-1) n'a pas de coordonnées GPS exploitables (champ geo_point
-// systématiquement vide), donc impossible d'y filtrer par zone directement. On récupère donc
-// d'abord les identifiants des stations du coin via le Radar, puis on interroge l'historique
-// pour CES identifiants précis.
-function fetchZoneBrut(lat,lon,rayonKm,dateStr,champHist){
-  return fetch(PROXY+'/es?lat='+lat+'&lon='+lon+'&dist='+rayonKm+'&limit=100')
-    .then(function(r){return r.json();})
-    .then(function(raw){
-      if(!raw||!Array.isArray(raw.results)||!raw.results.length)return [];
-      var ids=raw.results.map(function(r){return String(r.id);}).slice(0,60); // borne raisonnable pour la taille de la requête
-      var whereId='('+ids.map(function(id){return 'id%3D%22'+id+'%22';}).join('%20OR%20')+')';
-      var whereClause=whereId+'%20AND%20update%3E%3D%22'+dateStr+'%22';
-      var joursDepuisDebut=Math.ceil((new Date()-new Date(dateStr))/86400000);
-      var nbPages=1;
-      if(joursDepuisDebut>90)nbPages=5;else if(joursDepuisDebut>30)nbPages=3;else if(joursDepuisDebut>7)nbPages=2;
-      var promesses=[];
-      for(var p=0;p<nbPages;p++){
-        var url=ANALYSE_BASE+'?limit=100&offset='+(p*100)+
-          '&where='+whereClause+'&order_by=update%20DESC&select=update%2Cid%2C'+champHist;
-        promesses.push(fetch(url).then(function(r){return r.json();}).catch(function(){return null;}));
-      }
-      return Promise.all(promesses).then(function(pages){
-        var enregistrements=[];
-        pages.forEach(function(d){if(d&&d.results)enregistrements=enregistrements.concat(d.results);});
-        return enregistrements;
+function fetchZoneBrut(lat,lon,rayonKm,dateStr,fuel,stationId){
+  // Province bounding boxes are a coarse filter only. Apply the actual radius per station.
+  var dLat=rayonKm/110, dLon=rayonKm/(110*Math.cos(lat*Math.PI/180));
+  return readEsHistory('index').then(function(index){
+    var provinces=Object.keys(index).filter(function(code){
+      var b=index[code];
+      return b[0]<=lat+dLat&&b[2]>=lat-dLat&&b[1]<=lon+dLon&&b[3]>=lon-dLon;
+    });
+    return Promise.all(provinces.map(readEsHistory));
+  }).then(function(parts){
+    var enregistrements=[],seen=new Set();
+    parts.forEach(function(province){
+      Object.entries(province).forEach(function(pair){
+        var id=pair[0], row=pair[1];
+        if(id!==stationId&&hv(lat,lon,row[0],row[1])>rayonKm)return;
+        Object.entries(row[5]).forEach(function(measurement){
+          var day=measurement[0],price=measurement[1][fuel],key=id+'|'+day;
+          if(day<dateStr||!price||seen.has(key))return;
+          seen.add(key);
+          enregistrements.push({id:id,update:day,price:price/1000});
+        });
       });
-    }).catch(function(){return [];});
+    });
+    return enregistrements;
+  });
+}
+function esDateRange(periode){
+  var today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  var end=Date.parse(today+'T00:00:00Z'),dates=[];
+  for(var i=periode-1;i>=0;i--)dates.push(new Date(end-i*86400000).toISOString().slice(0,10));
+  return dates;
+}
+function esHistoryError(reqId){
+  if(reqId!==analyseReqId)return;
+  var loading=document.getElementById('analyseLoading');
+  if(loading)loading.textContent='El historial no está disponible en este momento.';
+}
+function esHistoryCoverage(dates,serie){
+  var summary=document.getElementById('analyseSummary');
+  if(!summary)return;
+  var days=serie.filter(function(value){return value!==null;}).length;
+  summary.style.display='block';
+  summary.textContent='Datos oficiales de España · '+days+' de '+dates.length+' días con datos.';
 }
 function moyParJour(enregistrements,champHist){
   var parDate={};
@@ -2245,38 +2240,17 @@ function classementParStation(enregistrements,champHist,stationId){
 }
 
 function chargerSerieStation(s,periode,carburant,reqId){
-  var dateDebut=new Date();dateDebut.setDate(dateDebut.getDate()-periode);
-  var dateStr=dateDebut.toISOString().split('T')[0];
-  var champHist=pkHist[carburant]||'price_gazole';
-  var nbPagesStation=1;
-  if(periode>90)nbPagesStation=5;else if(periode>30)nbPagesStation=3;else if(periode>7)nbPagesStation=2;
-  var promessesStation=[];
-  for(var p=0;p<nbPagesStation;p++){
-    var url=ANALYSE_BASE+'?limit=100&offset='+(p*100)+'&where=id%3D%22'+s.id+'%22%20AND%20update%3E%3D%22'+dateStr+'%22&order_by=update%20DESC&select=update%2C'+champHist;
-    promessesStation.push(fetch(url).then(function(r){return r.json();}).catch(function(){return null;}));
-  }
-  Promise.all([Promise.all(promessesStation),fetchZoneBrut(s.lat,s.lon,STATION_ZONE_RAYON_KM,dateStr,champHist)])
-  .then(function(results){
-    if(reqId!==analyseReqId)return;
-    var stationPrix={};
-    results[0].forEach(function(page){
-      if(page&&page.results){page.results.forEach(function(r){
-        var d=r.update?r.update.split('T')[0]:null,p=parseFloat(r[champHist]);
-        if(d&&!isNaN(p)&&p>0)stationPrix[d]=p;
-      });}
-    });
-    var enregistrementsZone=results[1];
-    var moyPrix=moyParJour(enregistrementsZone,champHist);
-    var classement=classementParStation(enregistrementsZone,champHist,s.id);
-    var dates=[],serieStation=[],serieMoy=[];
-    var d=new Date(dateStr),fin=new Date();
-    while(d<=fin){var ds=d.toISOString().split('T')[0];dates.push(ds);serieStation.push(stationPrix[ds]||null);serieMoy.push(moyPrix[ds]||null);d.setDate(d.getDate()+1);}
-    afficherResultatStation(dates,serieStation,serieMoy,periode,classement);
-  }).catch(function(){
-    if(reqId!==analyseReqId)return;
-    var c=document.getElementById('analyseLoading');
-    if(c)c.outerHTML='<div style="text-align:center;color:var(--danger);padding:20px;font-size:12px">Erreur de chargement</div>';
-  });
+  var dates=esDateRange(periode),stationId=String(s.id);
+  fetchZoneBrut(s.lat,s.lon,STATION_ZONE_RAYON_KM,dates[0],esHistoryFuel[carburant],stationId)
+    .then(function(rows){
+      if(reqId!==analyseReqId)return;
+      var station=moyParJour(rows.filter(function(r){return r.id===stationId;}),'price');
+      var zone=moyParJour(rows,'price');
+      var serie=dates.map(function(d){return station[d]??null;});
+      var moyenne=dates.map(function(d){return zone[d]??null;});
+      afficherResultatStation(dates,serie,moyenne,periode,classementParStation(rows,'price',stationId));
+      esHistoryCoverage(dates,serie);
+    }).catch(function(){esHistoryError(reqId);});
 }
 
 function afficherResultatStation(dates,serieStation,serieMoy,periode,classement){
@@ -2287,25 +2261,18 @@ function afficherResultatStation(dates,serieStation,serieMoy,periode,classement)
   if(indic){indic.style.display='grid';indic.innerHTML=grille3Station(statStation,classement);}
   var gc=document.getElementById('analyseGraphContainer');
   if(gc){gc.style.display='block';gc.innerHTML='<canvas id="analyseGraph"></canvas><div id="analyseTooltip" style="display:none;position:absolute;background:var(--bg-sunken);border:1px solid var(--accent);border-radius:8px;padding:6px 10px;font-size:11px;pointer-events:none;white-space:nowrap;z-index:10"></div>';}
-  dessinerGraphique(dates,remplirTrous(serieStation),remplirTrous(serieMoy),periode,'Cette station','Moyenne zone (5 km)');
+  dessinerGraphique(dates,serieStation,serieMoy,periode,'Esta gasolinera','Media de la zona (5 km)');
 }
 
 function chargerSerieZone(lat,lon,rayon,periode,carburant,reqId){
-  var dateDebut=new Date();dateDebut.setDate(dateDebut.getDate()-periode);
-  var dateStr=dateDebut.toISOString().split('T')[0];
-  var champHist=pkHist[carburant]||'price_gazole';
-  fetchZoneBrut(lat,lon,rayon,dateStr,champHist).then(function(enregistrements){
+  var dates=esDateRange(periode);
+  fetchZoneBrut(lat,lon,rayon,dates[0],esHistoryFuel[carburant]).then(function(rows){
     if(reqId!==analyseReqId)return;
-    var moyPrix=moyParJour(enregistrements,champHist);
-    var dates=[],serie=[];
-    var d2=new Date(dateStr),fin=new Date();
-    while(d2<=fin){var ds=d2.toISOString().split('T')[0];dates.push(ds);serie.push(moyPrix[ds]||null);d2.setDate(d2.getDate()+1);}
+    var zone=moyParJour(rows,'price');
+    var serie=dates.map(function(d){return zone[d]??null;});
     afficherResultatZone(dates,serie,periode);
-  }).catch(function(){
-    if(reqId!==analyseReqId)return;
-    var c=document.getElementById('analyseLoading');
-    if(c)c.outerHTML='<div style="text-align:center;color:var(--danger);padding:20px;font-size:12px">Erreur de chargement</div>';
-  });
+    esHistoryCoverage(dates,serie);
+  }).catch(function(){esHistoryError(reqId);});
 }
 
 function afficherResultatZone(dates,serie,periode){
@@ -2316,27 +2283,19 @@ function afficherResultatZone(dates,serie,periode){
   if(indic){indic.style.display='grid';indic.innerHTML=grille3(stat);}
   var gc=document.getElementById('analyseGraphContainer');
   if(gc){gc.style.display='block';gc.innerHTML='<canvas id="analyseGraph"></canvas><div id="analyseTooltip" style="display:none;position:absolute;background:var(--bg-sunken);border:1px solid var(--accent);border-radius:8px;padding:6px 10px;font-size:11px;pointer-events:none;white-space:nowrap;z-index:10"></div>';}
-  dessinerGraphique(dates,remplirTrous(serie),serie.map(function(){return null;}),periode,'Moyenne zone',null);
+  dessinerGraphique(dates,serie,serie.map(function(){return null;}),periode,'Media de la zona',null);
 }
 
-function remplirTrous(arr){
-  var out=arr.slice(),last=null;
-  for(var i=0;i<out.length;i++){
-    if(out[i]!==null)last=out[i];
-    else if(last!==null)out[i]=last;
-  }
-  return out;
-}
 function fmtDateLabel(ds,periode){
   var p=ds.split('-'),jj=p[2],mm=p[1],aa=p[0];
-  var moisAbr=['Jan','Fev','Mar','Avr','Mai','Jun','Jul','Aou','Sep','Oct','Nov','Dec'];
+  var moisAbr=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
   if(periode<=31)return jj+' '+moisAbr[parseInt(mm)-1];
   return moisAbr[parseInt(mm)-1]+' '+aa;
 }
 function fmtDateComplete(ds){
-  var p=ds.split('-'),jours=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
+  var p=ds.split('-'),jours=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
   var dt=new Date(ds+'T12:00:00');
-  var moisAbr=['Jan','Fev','Mar','Avr','Mai','Jun','Jul','Aou','Sep','Oct','Nov','Dec'];
+  var moisAbr=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
   return jours[dt.getDay()]+' '+parseInt(p[2])+' '+moisAbr[parseInt(p[1])-1];
 }
 

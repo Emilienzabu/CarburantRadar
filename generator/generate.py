@@ -464,6 +464,10 @@ def main():
         es_err = f"{type(e).__name__}: {e}"
         es_reuse = bool(es_prev - {v["slug"] for v in es_legacy})   # des pages enrichies sont déjà en ligne : on les conserve
 
+    if not args.data_es:
+        from es_analysis import publish as publish_es_analysis
+        publish_es_analysis(root, es_stations if es_res else [], es_latest if es_res else None)
+
     # 1 ter) Italie : même principe que l'Espagne (CSV du MIMIT)
     it_cfg = pays_cfg["italie"]
     it_legacy = [v for v in villes if v["pays"] == "italie"]
