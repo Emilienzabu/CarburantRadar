@@ -10,6 +10,9 @@
     cancel:'Cancelar', saved:'Alertas guardadas', edit:'Editar', pause:'Pausar', resume:'Reactivar', remove:'Eliminar',
     active:'Activa', inactive:'En pausa', notEnough:'No tienes créditos disponibles.', use:'Usar 1 crédito', later:'Más tarde',
     confirm:'Activar una alerta utiliza 1 crédito, no dinero real.', removeConfirm:'¿Eliminar esta alerta?', geo:'No se pudo obtener la ubicación.',
+    enablePush:'Activar notificaciones', pushNeeded:'Notificaciones pendientes',
+    pushBlocked:'Permite las notificaciones de CarburantRadar en los ajustes del navegador.',
+    pushUnavailable:'No se pudieron activar las notificaciones en este dispositivo. En iPhone, abre CarburantRadar desde la pantalla de inicio.',
     empty:'Todavía no hay alertas.', select:'Lugar actual de la alerta', plus:'Acceso Plus activo', noPlus:'Cuenta gratuita',
   }:{
     credits:'I miei crediti', available:'Crediti disponibili', claim:'Ottieni 1 credito gratuito', next:'Prossimo credito:',
@@ -42,7 +45,24 @@
   const claim=make('button',{type:'button','data-plus-claim':''},words.claim);credits.append(claim);
   const cooldown=make('p',{class:'cr-money-notice'}), plan=make('p',{class:'cr-money-notice'});credits.append(cooldown,plan);
   const creditNote=make('p',{role:'status',class:'cr-money-notice'});credits.append(creditNote);
-  const alertNote=make('p',{role:'status',class:'cr-money-notice'});alerts.append(make('p',{class:'cr-money-notice'},words.notice),alertNote);
+  const alertNote=make('p',{role:'status',class:'cr-money-notice'});
+  const previewNote=make('p',{class:'cr-money-notice'},words.notice);
+  alerts.append(previewNote,alertNote);
+  const liveAlerts=value=>es&&value?.liveAlertCountries?.includes(country);
+  async function pushSubscription(){
+    if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))throw new Error(words.pushUnavailable);
+    const permission=Notification.permission==='default'?await Notification.requestPermission():Notification.permission;
+    if(permission!=='granted')throw new Error(words.pushBlocked);
+    try{
+      const worker=new URL('../service-worker.js',location.href);
+      await navigator.serviceWorker.register(worker);
+      const registration=await navigator.serviceWorker.ready;
+      const key=window.urlBase64ToUint8Array(window.VAPID_PUBLIC_KEY);
+      const sub=await registration.pushManager.getSubscription()||
+        await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+      return sub.toJSON();
+    }catch{throw new Error(words.pushUnavailable);}
+  }
   for(const section of [credits,alerts]){
     const login=make('button',{type:'button','data-migration-login':''},t.login);login.onclick=()=>onboardingOuvrirCompte('login');section.append(login);
   }
@@ -103,9 +123,13 @@
   }
   function render(value){
     state=value;
+    previewNote.hidden=!value||liveAlerts(value);
+    const alertsAvailable=Array.isArray(value?.alerts);
     const logged=!!getToken();
     for(const node of document.querySelectorAll('[data-migration-login]'))node.hidden=logged&&!!value;
-    claim.hidden=!value?.canClaimToday;form.hidden=!value;saved.hidden=!value;
+    claim.hidden=!value?.canClaimToday;form.hidden=!alertsAvailable;saved.hidden=!alertsAvailable;
+    if(value&&!alertsAvailable)alertNote.textContent=t.unavailable;
+    else if(alertNote.textContent===t.unavailable)alertNote.textContent='';
     balance.textContent=value?String(value.credits):'—';coin.lastElementChild.textContent=balance.textContent;
     cooldown.textContent=value&&!value.canClaimToday?words.next+' '+new Date(value.nextClaimAt).toLocaleString(es?'es-ES':'it-IT'):'';
     plan.textContent=value?(value.plus.active?words.plus:words.noPlus):'';
@@ -115,16 +139,27 @@
     for(const item of listItems){
       const card=make('li',{class:'cr-money-panel cr-alert-card','data-alert-id':item.id});
       const row=make('div',{class:'cr-alert-card-head'});row.append(make('h3',{},item.name),
-        make('span',{class:'cr-alert-badge'+(item.active?' is-active':'')},item.active?words.active:words.inactive));
+        make('span',{class:'cr-alert-badge'+(item.active?' is-active':'')},item.active?words.active:liveAlerts(value)&&item.needsNotifications?words.pushNeeded:words.inactive));
       const metrics=make('p',{},(FL[item.carburant]||item.carburant)+' · '+item.rayon+' km · '+item.seuil+' %');
       const buttons=make('div',{class:'cr-alert-card-actions'});
-      for(const [action,label] of [['edit',words.edit],['toggle',item.active?words.pause:words.resume],['remove',words.remove]]){
+      for(const [action,label] of [['edit',words.edit],['toggle',item.active?words.pause:liveAlerts(value)&&item.needsNotifications?words.enablePush:words.resume],['remove',words.remove]]){
         const button=make('button',{type:'button','data-alert-action':action},label);
         button.onclick=async()=>{
           if(busy)return;
           if(action==='edit'){resetForm(item);form.scrollIntoView({behavior:'smooth'});return;}
           if(action==='remove'&&!await ask(words.remove,words.removeConfirm,words.remove))return;
-          await mutate('alerts/'+action,{id:item.id,...(action==='toggle'&&{active:!item.active})},alertNote);
+          const token=getToken();
+          const body={id:item.id};
+          if(action==='toggle'){
+            body.active=!item.active;
+            if(body.active&&liveAlerts(state)){
+              button.disabled=true;
+              try{body.sub=await pushSubscription();}
+              catch(error){alertNote.textContent=error.message;return;}
+              finally{button.disabled=false;}
+            }
+          }
+          if(token===getToken())await mutate('alerts/'+action,body,alertNote);
         };buttons.append(button);
       }
       card.append(row,metrics,buttons);list.append(card);
@@ -155,21 +190,30 @@
     return new Promise((resolve,reject)=>navigator.geolocation?.getCurrentPosition(p=>resolve({lat:p.coords.latitude,lon:p.coords.longitude,name:words.position}),
       ()=>reject(new Error(words.geo)),{timeout:7000})??(navigator.geolocation?undefined:reject(new Error(words.geo))));
   }
+  let preparingAlert=false;
   form.onsubmit=async event=>{
-    event.preventDefault();if(busy||!state)return;
+    event.preventDefault();if(busy||preparingAlert||!state)return;
+    preparingAlert=true;
     const token=getToken(), previous=editing;
     try{
       if(!previous&&!state.plus.active){
         if(state.credits<1){alertNote.textContent=words.notEnough;return;}
         if(!await ask(words.activate,words.confirm,words.use)||token!==getToken())return;
       }
+      let sub;
+      if(liveAlerts(state)&&!previous){
+        try{sub=await pushSubscription();}
+        catch(error){alertNote.textContent=error.message;return;}
+      }
       const chosen=await point();if(token!==getToken())return;
       const settings={...chosen,name:String(chosen.name).slice(0,80),country,carburant:fuel.value,rayon:Number(radius.value),seuil:Number(threshold.value)};
       const hash=JSON.stringify(settings);
+      if(sub)settings.sub=sub;
       if(!retry||retry.hash!==hash||retry.token!==token)retry={hash,token,id:crypto.randomUUID()};
       const result=await mutate(previous?'alerts/edit':'alerts/add',{id:previous?.id||retry.id,settings,confirm:true},alertNote);
       if(result)resetForm();
     }catch{alertNote.textContent=words.geo;}
+    finally{preparingAlert=false;}
   };
   let observedToken=getToken();
   window.addEventListener('cr-account-updated',()=>{

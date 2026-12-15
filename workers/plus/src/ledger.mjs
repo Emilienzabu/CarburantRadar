@@ -355,9 +355,10 @@ export class PlusLedger {
     return this.sql.exec('SELECT * FROM extra_alert WHERE account = ? AND removed = 0 ORDER BY id', account)
       .toArray().map(row => {
         const {sub, ...settings} = JSON.parse(row.data);
+        const previewMode = typeof preview === 'function' ? preview(settings.country || 'france') : preview;
         return {...settings, id: row.id, until: row.until, paused: !!row.paused,
-          active: this.isAlertActive(row, now, state.plus.active) && (preview || !!sub),
-          needsNotifications: !preview && !sub};
+          active: this.isAlertActive(row, now, state.plus.active) && (previewMode || !!sub),
+          needsNotifications: !previewMode && !sub};
       });
   }
 
@@ -365,9 +366,9 @@ export class PlusLedger {
     return !row.paused && (row.activated || plusActive || row.until > now);
   }
 
-  findAlert(account, id) {
+  findAlert(account, id, required = true) {
     const row = this.row('SELECT * FROM extra_alert WHERE account = ? AND id = ? AND removed = 0', account, id);
-    if (!row) throw new LedgerError('extra_alert_missing', 404);
+    if (!row && required) throw new LedgerError('extra_alert_missing', 404);
     return row;
   }
 

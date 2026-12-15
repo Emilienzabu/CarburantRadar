@@ -1,3 +1,4 @@
+import {alertDeliveryEnabled} from './alert-delivery-mode.mjs';
 import {contestAdminAction, contestAdminRoutes, contestWindow, registerContest} from './contest.mjs';
 import { LedgerError } from './ledger.mjs';
 import { beginCheckout, billingPortal, billingAmounts, billingMode, checkoutEnabled, eraseBillingAccount, reconcileBilling, stripeWebhook } from './billing.mjs';
@@ -38,10 +39,10 @@ function accountStatus(ledger, env, account, now, created, simulation) {
   if (env.PLUS_ANALYSIS_PREVIEW === '1') status.analysis = analysis;
   if (env.PLUS_RADAR_PREVIEW === '1') status.radar = ledger.radar(account, now);
   if (env.PLUS_TRIP_PREVIEW === '1') status.trip = true;
-  if (env.PLUS_ALERTS_PREVIEW === '1') {
-    const preview = env.PLUS_ALERTS_DELIVERY !== '1';
-    status.alerts = ledger.alerts(account, now, created, preview);
-    if (preview) status.alertsPreview = true;
+  if (env.PLUS_ALERTS_PREVIEW === '1' || alertDeliveryEnabled(env)) {
+    status.alerts = ledger.alerts(account, now, created, country => !alertDeliveryEnabled(env, country));
+    if (env.PLUS_ALERTS_DELIVERY !== '1') status.alertsPreview = true;
+    if (alertDeliveryEnabled(env, 'espagne')) status.liveAlertCountries = ['espagne'];
   }
   const mode = billingMode(env);
   if (mode) {
@@ -85,13 +86,14 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
           (typeof data.id !== 'string' || !/^[a-f0-9]{64}$/.test(data.id))) throw new LedgerError('invalid_request');
       return reply(pathname === '/gifts' ? ledger.adminGifts(offset) : ledger.adminGiftUses(data.id, offset));
     }
-    if (pathname.startsWith('/scheduled/') && billingEnv.PLUS_ALERTS_DELIVERY !== '1') {
+    if (pathname.startsWith('/scheduled/') && !alertDeliveryEnabled(billingEnv)) {
       throw new LedgerError('extra_alert_unavailable', 503);
     }
     if (pathname === '/scheduled/alerts') {
       const after = data.cursor ?? '';
       if (typeof after !== 'string' || after.length > 300) throw new LedgerError('invalid_request');
-      return reply(ledger.scheduledAlerts(after, now));
+      const page = ledger.scheduledAlerts(after, now);
+      return reply({...page, alerts: page.alerts.filter(alert => alertDeliveryEnabled(billingEnv, alert.country || 'france'))});
     }
     const {account, code, created} = data;
     if (typeof account !== 'string' || !account.trim() || account.length > 256) {
@@ -190,8 +192,18 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
       case '/alerts/renew':
       case '/alerts/toggle':
       case '/alerts/remove': {
-        if (billingEnv.PLUS_ALERTS_PREVIEW !== '1') throw new LedgerError('extra_alert_unavailable', 503);
-        const preview = billingEnv.PLUS_ALERTS_DELIVERY !== '1';
+        if (billingEnv.PLUS_ALERTS_PREVIEW !== '1' && !alertDeliveryEnabled(billingEnv)) {
+          throw new LedgerError('extra_alert_unavailable', 503);
+        }
+        const removing = pathname === '/alerts/remove';
+        const existing = pathname === '/alerts/add' ? null : ledger.findAlert(account, data.id, !removing);
+        if (removing && !existing) {
+          ledger.removeAlert(account, data.id);
+          return reply(status());
+        }
+        const country = (existing ? JSON.parse(existing.data) : data.settings)?.country || 'france';
+        const preview = !alertDeliveryEnabled(billingEnv, country);
+        if (preview && billingEnv.PLUS_ALERTS_PREVIEW !== '1') throw new LedgerError('extra_alert_unavailable', 503);
         if (pathname === '/alerts/add') ledger.addAlert(account, data.id, data.settings, now, created, data.confirm === true, preview);
         if (pathname === '/alerts/edit') ledger.editAlert(account, data.id, data.settings, preview);
         if (pathname === '/alerts/renew') ledger.setAlertActive(account, data.id, true, data.sub, preview);

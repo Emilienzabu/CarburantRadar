@@ -1,3 +1,4 @@
+import {alertDeliveryEnabled} from './alert-delivery-mode.mjs';
 import {deliverExtraAlerts, scheduledAlertPages} from './scheduled-alerts.mjs';
 import {sendNotification} from './web-push.mjs';
 
@@ -8,14 +9,16 @@ export async function runCutoverAlerts(event, env, ctx, legacyScheduled, {
   const subscriptions = env.LEGACY_SUBS;
   const runLegacy = () => legacyScheduled(event, {...env, SUBS: subscriptions}, ctx);
   if (env.REHEARSAL_FIXTURE_ONLY === '1') return;
-  if (env.PLUS_ALERTS_DELIVERY !== '1' || !env.PLUS || !env.PLUS_ADMIN_TOKEN ||
+  if (!alertDeliveryEnabled(env) || !env.PLUS || !env.PLUS_ADMIN_TOKEN ||
       !env.VAPID_PRIVATE_KEY || !env.VAPID_PUBLIC_KEY || !env.MIGRATION_REGISTRY) return runLegacy();
 
   // Take a single snapshot. Alerts activated during this cron can join the next one.
   const pages = [];
   const transferred = new Set();
   try {
-    for await (const page of loadPages(env)) pages.push(page);
+    for await (const page of loadPages(env)) {
+      pages.push(page.filter(alert => alertDeliveryEnabled(env, alert.country || 'france')));
+    }
     const active = new Set(pages.flat().map(alert => alert.account + ':' + alert.id));
     if (active.size) {
       const inventory = await subscriptions.list();

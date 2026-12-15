@@ -545,6 +545,43 @@ test('la migration conserve les alertes existantes et leur seuil historique', ()
   assert.equal(store.status('legacy', ends).credits, 5);
 });
 
+test('les alertes espagnoles demandent une autorisation et sont livrées indépendamment', async () => {
+  const store = ledger();
+  const id = crypto.randomUUID();
+  const spain = {PLUS_ALERTS_ES_LIVE: '1'};
+  const {sub, ...settings} = {...fixtureAlert, country: 'espagne', name: 'Madrid',
+    lat: 40.41, lon: -3.70, carburant: 'GasoleoA'};
+  const call = (path, body, env = spain) =>
+    handleRequest(request(path, {account: 'a', id, ...body}), store, adminToken, start, env);
+  const old = await call('/alerts/add', {settings, confirm: true}, {PLUS_ALERTS_PREVIEW: '1'});
+  assert.equal(old.status, 200);
+  const status = await (await call('/status', {})).json();
+  assert.deepEqual(status.liveAlertCountries, ['espagne']);
+  assert.equal(status.alerts[0].needsNotifications, true);
+  assert.equal(status.alerts[0].active, false);
+  assert.equal((await call('/alerts/add', {id: crypto.randomUUID(), settings: {...settings, rayon: 10}, confirm: true})).status, 400);
+  assert.equal((await call('/alerts/add', {id: crypto.randomUUID(), settings: fixtureAlert, confirm: true})).status, 503);
+  assert.equal((await call('/alerts/renew', {})).status, 400);
+  const renewed = await (await call('/alerts/renew', {sub})).json();
+  assert.equal(renewed.alerts[0].active, true);
+  assert.equal(renewed.credits, 4);
+  store.addAlert('b', crypto.randomUUID(), fixtureAlert, start, null, true);
+  const env = {...spain, PLUS_ADMIN_TOKEN: adminToken,
+    PLUS: {fetch: (url, init) => handleRequest(new Request(url, init), store, adminToken, start, spain)}};
+  const rows = [
+    {id: '1001', adresse: 'Madrid A', geom: {lat: 40.41, lon: -3.70}, gasoleoA_prix: 1.50},
+    {id: '1002', adresse: 'Madrid B', geom: {lat: 40.42, lon: -3.71}, gasoleoA_prix: 1.70},
+  ];
+  const sends = [];
+  const send = async (...args) => {sends.push(args);return {ok: true};};
+  const nearby = async alert => {assert.equal(alert.country, 'espagne');return rows;};
+  await deliverExtraAlerts(env, send, nearby);
+  await deliverExtraAlerts(env, send, nearby);
+  assert.equal(sends.length, 1);
+  assert.equal(sends[0][2], 'Diésel · 1,500 €/L · Madrid A');
+  assert.equal(sends[0][4].country, 'espagne');
+});
+
 test('le traitement planifié envoie une fois par jour et transmet la station cible', async () => {
   const store = ledger();
   const id = crypto.randomUUID();
