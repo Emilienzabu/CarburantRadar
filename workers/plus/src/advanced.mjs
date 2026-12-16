@@ -114,11 +114,20 @@ export async function detailedTrip(params, route, load = fetch) {
   const fields = Object.hasOwn(countryFuels, country) ? countryFuels[country] : {};
   const field = international ? (Object.hasOwn(fields, fuel) ? fields[fuel] : null) : fuelField(fuel) + '_prix';
   if (!field) throw new LedgerError('advanced_input_invalid');
-  if (international && !route) route = 'https://router.project-osrm.org/route/v1/driving/';
+  const publicRoute = 'https://router.project-osrm.org/route/v1/driving/';
+  const alternativeRoute = 'https://routing.openstreetmap.de/routed-car/route/v1/driving/';
+  if (international && !route) route = publicRoute;
   if (!location(origin) || !location(destination) || !between(liters, 0, 500) || !between(consumption, 0.1, 100)) {
     throw new LedgerError('advanced_input_invalid');
   }
-  const direct = await road([origin, destination], true, load, route);
+  let direct;
+  try {
+    direct = await road([origin, destination], true, load, route);
+  } catch (error) {
+    if (!international || route !== publicRoute) throw error;
+    route = alternativeRoute;
+    direct = await road([origin, destination], true, load, route);
+  }
   const line = direct.geometry?.coordinates;
   if (!Array.isArray(line) || line.length < 2 || !line.every(point =>
     Array.isArray(point) && location({lon: point[0], lat: point[1]}))) {
@@ -163,8 +172,14 @@ export async function detailedTrip(params, route, load = fetch) {
   for (let offset = 0; offset < selected.length; offset += 4) {
     const results = await Promise.allSettled(selected.slice(offset, offset + 4).map(async (station, index) => {
       // L’IGN autorise cinq départs de requêtes par seconde et par adresse IP.
-      if (!route) await new Promise(resolve => setTimeout(resolve, index * 260 + (offset === 0 ? 260 : 0)));
-      const detour = await road([origin, station, destination], false, load, route);
+      if (!route || international) await new Promise(resolve => setTimeout(resolve, index * 360 + (offset === 0 ? 360 : 0)));
+      const points = [origin, station, destination];
+      let detour;
+      try { detour = await road(points, false, load, route); }
+      catch (error) {
+        if (!international || route !== publicRoute) throw error;
+        detour = await road(points, false, load, alternativeRoute);
+      }
       const km = Math.max(0, (detour.distance - direct.distance) / 1000);
       return {...station, km, minutes: Math.max(0, (detour.duration - direct.duration) / 60),
         total: cost(station.price, km)};
