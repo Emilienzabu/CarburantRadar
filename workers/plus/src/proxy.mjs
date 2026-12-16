@@ -1,3 +1,4 @@
+import {guestAccount} from './guest-credits.mjs';
 import {contestAdminRoutes} from './contest.mjs';
 
 const operationRoutes = new Set(['/trip', '/alerts/add', '/alerts/edit', '/alerts/renew', '/alerts/toggle', '/alerts/remove']);
@@ -45,13 +46,17 @@ export async function forwardPlus(request, env, headers, authenticate, isAdmin, 
     payload = await request.json().catch(() => null);
     if (!payload || Array.isArray(payload) || typeof payload !== 'object') return fail('invalid_request', 400);
   } else if (action !== '/contest/status') {
-    const identity = await authenticate(request, env);
+    const authorization = request.headers.get('Authorization');
+    const guest = authorization?.startsWith('Bearer guest.') ? await guestAccount(authorization, env.PLUS_ADMIN_TOKEN) : null;
+    if (guest && !['/status','/claim','/radar','/trip','/trip/available'].includes(action)) return fail('account_required', 401);
+    const identity = guest ? null : await authenticate(request, env);
     const email = typeof identity === 'string' ? identity : identity?.email;
-    if (typeof email !== 'string' || !email) return fail('account_required', 401);
+    if (!guest && (typeof email !== 'string' || !email)) return fail('account_required', 401);
     // The integrated secure proxy provides a single authenticated identity,
     // avoiding a second lookup that might see a re-created account.
     let created;
-    if (typeof identity === 'object') {
+    if (guest) created = null;
+    else if (typeof identity === 'object') {
       if (!Number.isSafeInteger(identity.created) || identity.created <= 0) return fail('account_required', 401);
       created = identity.created;
     } else {
@@ -60,7 +65,7 @@ export async function forwardPlus(request, env, headers, authenticate, isAdmin, 
       const account = JSON.parse(raw);
       created = Number.isSafeInteger(account.cree) && account.cree > 0 ? account.cree : null;
     }
-    payload = {account: await accountIdentity(email, created), created};
+    payload = {account: guest || await accountIdentity(email, created), created};
     if (action === '/contest/register') {
       const body = await request.json().catch(() => null);
       if (typeof body?.email !== 'string' || body.email.trim().toLowerCase() !== email.trim().toLowerCase()) {

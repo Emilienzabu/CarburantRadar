@@ -1103,3 +1103,24 @@ test('les alertes italiennes emploient une seule journée officielle récente', 
   assert.deepEqual(prices.map(station => [station.id,station.metano_prix]), [['1',1.2]]);
   assert.deepEqual(await italianAlertPrices(alert, now + 86400000, read), []);
 });
+
+test('un invité conserve ses crédits et reste exclu des opérations liées au compte', async () => {
+  const {issueGuestToken} = await import('../src/guest-credits.mjs');
+  const token = await issueGuestToken(adminToken);
+  const store = ledger();
+  store.initialCredits = 10;
+  const env = {PLUS_ADMIN_TOKEN: adminToken, PLUS: {
+    fetch: (url, init) => handleRequest(new Request(url, init), store, adminToken, start),
+  }};
+  const call = (action, bearer = token) => forwardPlus(new Request('https://test.invalid/plus/' + action, {
+    method:'POST', headers:{authorization:'Bearer ' + bearer}, body:'{}',
+  }), env, {}, async () => null, async () => false);
+  assert.equal((await (await call('status')).json()).credits, 10);
+  assert.equal((await (await call('claim')).json()).credits, 11);
+  assert.equal((await (await call('status')).json()).credits, 11);
+  assert.equal((await call('checkout')).status, 401);
+  assert.equal((await call('status', token.slice(0, -1) + (token.endsWith('a') ? 'b' : 'a'))).status, 401);
+  assert.equal(store.status('existing', start).credits, 10);
+  store.debit('existing', 1, 'trip', start);
+  assert.equal(store.status('existing', start).credits, 9);
+});

@@ -126,12 +126,13 @@
     ct.textContent=title;cp.textContent=detail;yes.textContent=button;confirm.returnValue='';confirm.showModal();
     return new Promise(resolve=>confirm.addEventListener('close',()=>resolve(confirm.returnValue==='use'),{once:true}));
   }
+  window.addEventListener('cr-international-credit-state',event=>render(event.detail));
   function render(value){
     state=value;
     previewNote.hidden=!value||liveAlerts(value);
     const alertsAvailable=Array.isArray(value?.alerts);
     const logged=!!getToken();
-    for(const node of document.querySelectorAll('[data-migration-login]'))node.hidden=logged&&!!value;
+    for(const node of document.querySelectorAll('[data-migration-login]'))node.hidden=(logged||credits.contains(node))&&!!value;
     claim.hidden=!value?.canClaimToday;form.hidden=!alertsAvailable;saved.hidden=!alertsAvailable;
     if(value&&!alertsAvailable)alertNote.textContent=t.unavailable;
     else if(alertNote.textContent===t.unavailable)alertNote.textContent='';
@@ -171,18 +172,21 @@
     }
   }
   async function request(action,body={}){
-    const token=getToken(), order=++sequence;
+    const wallet=action==='claim'||(action==='status'&&pageActuelle()==='credits');
+    const current=()=>wallet?window.crCreditIdentity?.current()||getToken():getToken();
+    const token=wallet&&window.crCreditIdentity?await window.crCreditIdentity.ensure():getToken();
+    const order=++sequence;
     if(!token){render(null);return null;}
     const res=await fetch(new URL('/plus/'+action,document.documentElement.dataset.accountProxy||location.origin),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
       body:JSON.stringify(body),cache:'no-store'});
     const data=await res.json();
-    if(token!==getToken()||order!==sequence)return null;
+    if(token!==current()||order!==sequence)return null;
     if(!res.ok)throw new Error(data.error||t.unavailable);
     render(data);return data;
   }
   async function refresh(){if(busy)return;try{await request('status');}catch{render(null);creditNote.textContent=t.unavailable;}}
   async function mutate(action,body,note){
-    if(busy||!getToken())return null;busy=true;claim.disabled=true;submit.disabled=true;note.textContent=t.loading;
+    if(busy||(!getToken()&&action!=='claim'))return null;busy=true;claim.disabled=true;submit.disabled=true;note.textContent=t.loading;
     try{const result=await request(action,body);note.textContent='';return result;}
     catch(error){note.textContent=error.message==='credits_insufficient'?words.notEnough:t[error.message]||t.unavailable;return null;}
     finally{busy=false;claim.disabled=false;submit.disabled=false;}

@@ -1746,7 +1746,7 @@ function fmtTime(sec){if(sec<60)return sec+'s';var m=Math.round(sec/60);if(m<60)
 function locate(){
   var btn=document.getElementById('locBtn');btn.disabled=true;btn.textContent='Localizzazione...';sstat('Accesso alla tua posizione...');
   obtenirPosition(function(){
-    btn.textContent='Aggiorna';btn.disabled=false;if(map){map.setView([la,lo],13);addUserMarker();}load();
+    btn.textContent='Aggiorna';btn.disabled=false;if(map){map.setView([la,lo],13);addUserMarker();}load(true);
   },function(err){
     var msg='Errore di localizzazione';
     if(err&&err.code===1)msg='Posizione negata - consentila nelle impostazioni del browser per questo sito';
@@ -1770,31 +1770,37 @@ function obtenirPosition(succes,erreur,forcer){
     {enableHighAccuracy:true,timeout:30000}
   );
 }
-function load(){
+var internationalRadarRevision=0;
+function load(activate){
+  if(window.crInternationalBalance && !activate && !window.crInternationalBalance.canSearch())return;
+  var searchId=++internationalRadarRevision, query={lat:la,lon:lo,radius:ra,fuel:fu,country:'italie'};
   sstat('Caricamento prezzi...');scontent('<div class="empty"><div class="spinner"></div><div style="font-size:14px;color:var(--text)">Ricerca in corso...</div></div>');
   document.getElementById('stats').className='stats cr-stats-compact';
-  fetch(PROXY+'/it?lat='+la+'&lon='+lo+'&dist='+ra+'&limit=100').then(function(r){if(!r.ok)throw new Error();return r.json();})
+  (window.crInternationalBalance ? window.crInternationalBalance.radar(query,activate===true) :
+fetch(PROXY+'/it?lat='+la+'&lon='+lo+'&dist='+ra+'&limit=100').then(function(r){if(!r.ok)throw new Error();return r.json();}))
   .then(function(raw){
+    if(searchId!==internationalRadarRevision)return;
     if(!raw||!Array.isArray(raw.results))throw new Error();
     st=[];
     raw.results.forEach(function(r){
-      var rl=r.geom?r.geom.lat:parseFloat(r.latitude)/100000,rn=r.geom?r.geom.lon:parseFloat(r.longitude)/100000,px=parseFloat(r[PK[fu]]);
+      var rl=r.geom?r.geom.lat:parseFloat(r.latitude)/100000,rn=r.geom?r.geom.lon:parseFloat(r.longitude)/100000,px=parseFloat(r[PK[query.fuel]]);
       if(r.horaires_automate_24_24==='Oui'||isOpen(r.horaires)){}else return;
-      st.push({id:r.id,adresse:r.adresse||'',ville:r.ville||'',cp:r.cp||'',lat:rl,lon:rn,prix:isNaN(px)?null:px,distance:hv(la,lo,rl,rn),duree:null,distRoute:null,automate:r.horaires_automate_24_24==='Oui'});
+      st.push({id:r.id,adresse:r.adresse||'',ville:r.ville||'',cp:r.cp||'',lat:rl,lon:rn,prix:isNaN(px)?null:px,distance:hv(query.lat,query.lon,rl,rn),duree:null,distRoute:null,automate:r.horaires_automate_24_24==='Oui'});
     });
     var top10=st.filter(function(s){return s.prix>0;}).sort(function(a,b){return a.prix-b.prix;}).slice(0,10);
-    sstat('Calcul des temps de trajet...');fetchOSRM(top10);
-  }).catch(function(){sstat('Errore - controlla la tua connessione');scontent('<div class="empty"><div style="font-size:30px">!</div><div style="color:var(--text);font-weight:700;margin:8px 0">Errore</div><div style="font-size:13px">Aggiorna per riprovare</div></div>');});
+    render();updateMapMarkers();fetchOSRM(top10,searchId,query);
+  }).catch(function(error){if(searchId!==internationalRadarRevision)return;if(window.crInternationalBalance?.showError(error))return;sstat('Errore - controlla la tua connessione');scontent('<div class="empty"><div style="font-size:30px">!</div><div style="color:var(--text);font-weight:700;margin:8px 0">Errore</div><div style="font-size:13px">Aggiorna per riprovare</div></div>');});
 }
-function fetchOSRM(top10){
+function fetchOSRM(top10,searchId,query){
   if(!top10.length){render();return;}
-  var coords=lo+','+la+';'+top10.map(function(s){return s.lon+','+s.lat;}).join(';');
+  var coords=query.lon+','+query.lat+';'+top10.map(function(s){return s.lon+','+s.lat;}).join(';');
   fetch(OSRM+coords+'?sources=0&annotations=duration,distance').then(function(r){return r.json();}).then(function(data){
+    if(searchId!==internationalRadarRevision)return;
     var dur=data.durations?data.durations[0]:null,dis=data.distances?data.distances[0]:null;
     top10.forEach(function(s,i){s.duree=dur?(dur[i+1]||null):null;s.distRoute=dis?(dis[i+1]||null):null;});
     top10.forEach(function(s){st.forEach(function(x){if(x.id===s.id){x.duree=s.duree;x.distRoute=s.distRoute;}});});
     render();updateMapMarkers();
-  }).catch(function(){render();updateMapMarkers();});
+  }).catch(function(){if(searchId===internationalRadarRevision){render();updateMapMarkers();}});
 }
 function render(){
   var names=getNames(),favs=getFavs(),wp=st.filter(function(s){return s.prix>0;}),ps=wp.map(function(s){return s.prix;});
@@ -2712,6 +2718,7 @@ if(!estEnModeStandalone()){var bo=document.getElementById('btnOnboardingInstall'
 </script>
 <script src="../track.js"></script>
 <script src="../france/app-navigation.js"></script>
+<script src="../france/guest-credits.js"></script>
 <script src="../france/app-country.js"></script>
 </body>
 </html>

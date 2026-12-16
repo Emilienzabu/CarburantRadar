@@ -1,3 +1,4 @@
+import {countryFuels, internationalPrices} from './international-prices.mjs';
 import {nearby} from './advanced.mjs';
 import {LedgerError} from './features.mjs';
 
@@ -9,12 +10,13 @@ const franceClock = new Intl.DateTimeFormat('en-GB', {
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export function radarParameters(params) {
-  const {lat, lon, radius, fuel} = params || {};
+  const {lat, lon, radius, fuel, country = 'france'} = params || {};
+  const fields = country === 'france' ? fuels : Object.hasOwn(countryFuels, country) ? countryFuels[country] : {};
   if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lon) || Math.abs(lon) > 180 ||
-      ![5, 10, 20, 50].includes(radius) || !Object.hasOwn(fuels, fuel)) {
+      ![5, 10, 20, 50].includes(radius) || !Object.hasOwn(fields, fuel)) {
     throw new LedgerError('radar_input_invalid');
   }
-  return {lat, lon, radius, fuel};
+  return {lat, lon, radius, fuel, country};
 }
 
 function timeMinutes(value) {
@@ -42,7 +44,14 @@ function stationOpen(hours, day, minute) {
 }
 
 export async function searchRadar(params, clock) {
-  const {lat, lon, radius, fuel} = params;
+  const {lat, lon, radius, fuel, country} = params;
+  if (country !== 'france') {
+    const data = await internationalPrices(country, {lat, lon}, radius);
+    const field = countryFuels[country][fuel];
+    return {results:data.results, observedAt:data.observedAt, completedAt:clock(),
+      usable:data.results.some(row => Number(row[field]) > 0 && Number(row[field]) < 20 &&
+        Number.isFinite(row.geom?.lat) && Number.isFinite(row.geom?.lon))};
+  }
   const stations = await nearby({lat, lon}, radius);
   const completedAt = clock();
   const time = Object.fromEntries(franceClock.formatToParts(completedAt).map(part => [part.type, part.value]));

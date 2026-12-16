@@ -336,7 +336,7 @@
       }
       billing.querySelector('[data-plus-test-notice]').hidden = !testBilling;
       portal.textContent = testBilling ? 'Gérer mon abonnement de test' : 'Gérer mon abonnement';
-      status.textContent = plus.lifetime ? 'Ton accès Plus est actif à vie.'
+      status.textContent = !getToken() ? 'Crédits invités sur cet appareil.' : plus.lifetime ? 'Ton accès Plus est actif à vie.'
         : plus.active ? 'Ton accès Plus est actif jusqu’au ' + date(plus.until) + '.'
         : !waiting.hidden ? 'Confirmation Stripe en cours'
         : 'Ton compte est en offre gratuite.';
@@ -444,7 +444,7 @@
       });
       const payload = await response.json();
       if (!response.ok) throw Object.assign(new Error(payload.error), {status: response.status});
-      if (token === getToken() && Number.isSafeInteger(payload.credits) && payload.plus) {
+      if (token === window.crCreditIdentity.current() && Number.isSafeInteger(payload.credits) && payload.plus) {
         const inquiry = action === 'status' || action === 'trip/available';
         if (!inquiry) balanceRevision++;
         const serverTime = payload.serverTime ?? Date.now();
@@ -468,7 +468,7 @@
     }
 
     function refreshHeader(force = false) {
-      const token = getToken();
+      const token = window.crCreditIdentity.current();
       if (token !== observedToken) {
         if (observedToken && window.CR_PLUS_PREVIEW) {
           document.getElementById('crTripAlternatives')?.dispatchEvent(new Event('cr-trip-reset'));
@@ -492,17 +492,18 @@
       const task = {token};
       headerRefresh = task;
       void requestPlus('status', token).catch(error => {
-        if (error.status === 401 && token === getToken()) showHeader();
+        if (error.status === 401 && token === window.crCreditIdentity.current()) showHeader();
       }).finally(() => { if (headerRefresh === task) headerRefresh = undefined; });
     }
-    window.addEventListener('cr-account-updated', () => refreshHeader(getToken() !== observedToken));
+    window.addEventListener('cr-account-updated', () => refreshHeader(window.crCreditIdentity.current() !== observedToken));
     window.addEventListener('storage', event => {
       if (event.key === CR_TOKEN_KEY) refreshHeader(true);
     });
 
     async function act(action, data = {}) {
       if (busy) return null;
-      const token = getToken();
+      const currentToken = () => action === 'claim' ? window.crCreditIdentity.current() : getToken();
+      const token = currentToken();
       if (!token) {
         status.textContent = errors.account_required;
         login.hidden = false;
@@ -514,10 +515,10 @@
       currentMessage('');
       try {
         const payload = await requestPlus(action, token, data, action === 'analysis' ? 35000 : 10000);
-        if (token !== getToken() || run !== panelRun) return null;
+        if (token !== currentToken() || run !== panelRun) return null;
         return payload;
       } catch (error) {
-        if (token === getToken() && run === panelRun) {
+        if (token === currentToken() && run === panelRun) {
           if (error.status === 401) login.hidden = false;
           currentMessage(errors[error.message] || 'Le service Plus est indisponible. Réessaie dans un instant.');
           if (action === 'status') status.textContent = 'Solde indisponible.';
@@ -677,7 +678,15 @@
     let statusRefresh;
     function refreshStatus(returned) {
       if (statusRefresh) return statusRefresh;
-      const token = getToken();
+      const onCredits = pageActuelle() === 'credits';
+      const currentToken = () => onCredits ? window.crCreditIdentity.current() : getToken();
+      const token = currentToken();
+      if (onCredits && !token) {
+        return window.crCreditIdentity.ensure().then(() => refreshStatus()).catch(() => {
+          creditNumber.textContent = '—';
+          currentMessage('Crédits invités indisponibles. Réessaie dans un instant.');
+        });
+      }
       if (!token) {
         status.textContent = errors.account_required;
         login.hidden = false;
@@ -685,7 +694,7 @@
       }
       const run = panelRun;
       const payment = returned === 'retour';
-      const isCurrent = () => run === panelRun && token === getToken();
+      const isCurrent = () => run === panelRun && token === currentToken();
       if (payment) {
         waiting.hidden = false;
         billing.hidden = true;
@@ -755,7 +764,7 @@
         toggle.setAttribute('aria-expanded', 'true');
         if (!getToken()) message.textContent = 'Connecte-toi pour activer ton code cadeau.';
       }
-      if (accountState && getToken()) showState(accountState);
+      if (accountState && (getToken() || page === 'credits')) showState(accountState);
       const returned = page === 'plus' ? billingReturn : null;
       if (page === 'plus' && getToken()) billingReturn = null;
       void refreshStatus(returned || (page === 'plus' ? 'gestion' : undefined));
@@ -1327,22 +1336,11 @@
     }
 
     window.crRunCreditTrip = async function (trip, run) {
-      const token = getToken();
-      const current = () => run === crTripRun && token === getToken();
-      if (!current() || pageActuelle() !== 'trajet') {
-        if (current()) crTripStatus('');
-        return;
-      }
-      if (!token) {
-        crTripStatus('Connecte-toi pour accéder au calcul de trajet.');
-        const loginButton = document.createElement('button');
-        loginButton.type = 'button';
-        loginButton.className = 'add-btn';
-        loginButton.textContent = 'Me connecter';
-        loginButton.addEventListener('click', () => openMenu('compte'));
-        document.getElementById('trajetStatus').append(' ', loginButton);
-        return;
-      }
+      let token;
+      try { token = await window.crCreditIdentity.ensure(); }
+      catch { if (run === crTripRun) crTripStatus('Crédits invités indisponibles. Réessaie dans un instant.'); return; }
+      const current = () => run === crTripRun && token === window.crCreditIdentity.current();
+      if (!current() || pageActuelle() !== 'trajet') return;
       const vehicle = radarVehicleConfig();
       if (!vehicle) {
         crTripStatus('Configure ton véhicule pour calculer le coût du trajet.');

@@ -1,3 +1,4 @@
+import {issueGuestToken} from './guest-credits.mjs';
 import {contestAdminRoutes} from './contest.mjs';
 import {accountGateway, accountRequest} from './account-gateway.mjs';
 import {forwardPlus, accountIdentity} from './proxy.mjs';
@@ -114,6 +115,13 @@ export async function migrationProxyFetch(request, env, ctx) {
         return reply({error: 'not_found'}, 404);
       }
       if (request.method !== 'POST') return reply({error: 'method_not_allowed'}, 405);
+      if (pathname === '/plus/guest') {
+        if (!env.PLUS_ADMIN_TOKEN) return reply({error:'plus_unavailable'}, 503);
+        if (!network || !await registry(env).limit('guest-credits-network', ip, 30, 86400000)) {
+          return reply({error:'rate_limited'}, 429);
+        }
+        return reply({token:await issueGuestToken(env.PLUS_ADMIN_TOKEN)});
+      }
       if (contestAdminRoutes.has(pathname.slice(5)) || ['/plus/issue', '/plus/gifts', '/plus/gifts/uses'].includes(pathname)) {
         if (!network) return reply({error: 'rate_limited'}, 429);
         if (!await isAdmin()) {

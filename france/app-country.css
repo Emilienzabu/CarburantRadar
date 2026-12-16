@@ -21,3 +21,4 @@
 .cr-fill-gauge{display:grid;justify-items:center;flex:none;width:52px;font-size:11px}
 .cr-fill-gauge svg{width:48px;height:30px}
 .cr-fill-gauge .cr-needle{transform-origin:44px 44px;transform:rotate(var(--needle))}
+.cr-local-credit-note{margin:-4px 0 10px;text-align:center;color:var(--text-muted);font-size:12px}

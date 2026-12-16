@@ -6,7 +6,7 @@ import { verifyBillingPrices } from './billing.mjs';
 export class PlusState extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.ledger = new PlusLedger(ctx.storage.sql, callback => ctx.storage.transactionSync(callback));
+    this.ledger = new PlusLedger(ctx.storage.sql, callback => ctx.storage.transactionSync(callback), 10);
   }
 
   get preview() { return false; }

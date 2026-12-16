@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const out = fileURLToPath(new URL('.preprod-assets/', import.meta.url));
 const files = [
-  'france/plus.js', 'france/plus.css', 'france/plus-rewarded.mjs',
+  'france/plus.js','france/guest-credits.js', 'france/plus.css', 'france/plus-rewarded.mjs',
   'france/ui.js', 'france/ui.css', 'france/swipe.js', 'france/swipe.css', 'france/app-navigation.js', 'france/app-navigation.css', 'service-worker.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-512-maskable.png', 'icons/icon-96.png',
 ];

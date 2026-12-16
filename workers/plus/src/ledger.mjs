@@ -32,9 +32,10 @@ function plusMonths(now, months) {
 }
 
 export class PlusLedger {
-  constructor(sql, transaction) {
+  constructor(sql, transaction, initialCredits = 5) {
     this.sql = sql;
     this.transaction = transaction;
+    this.initialCredits = initialCredits;
     this.subscriptionUpdates = new Map();
     this.billingRefreshes = new Map();
     this.checkoutLocks = new Set();
@@ -186,7 +187,7 @@ export class PlusLedger {
     const existing = this.row('SELECT * FROM member WHERE account = ?', account);
     if (existing) return existing;
     // L’ancienne colonne reste présente pour les bases déjà déployées.
-    this.sql.exec("INSERT INTO member(account, last_claim) VALUES (?, '')", account);
+    this.sql.exec("INSERT INTO member(account, credits, last_claim) VALUES (?, ?, '')", account, this.initialCredits);
     return this.row('SELECT * FROM member WHERE account = ?', account);
   }
 

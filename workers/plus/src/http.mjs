@@ -45,6 +45,12 @@ function accountStatus(ledger, env, account, now, created, simulation) {
     const countries = ['espagne', 'italie'].filter(country => alertDeliveryEnabled(env, country));
     if (countries.length) status.liveAlertCountries = countries;
   }
+  if (account.startsWith('guest:')) {
+    delete status.alerts;
+    delete status.alertsPreview;
+    delete status.liveAlertCountries;
+    return status;
+  }
   const mode = billingMode(env);
   if (mode) {
     status.billing = {test: mode === 'test', amounts: billingAmounts(mode), hasCustomer: !!ledger.customer(account),
@@ -144,9 +150,9 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
         const params = radarParameters(data.params);
         const activate = data.activate === true;
         ledger.checkRadar(account, now, created, activate);
-        const {results, completedAt, usable} = await searchRadar(params, clock);
+        const {results, completedAt, usable, observedAt} = await searchRadar(params, clock);
         ledger.completeRadar(account, completedAt, created, activate, usable);
-        return reply({...status(completedAt), results});
+        return reply({...status(completedAt), results, observedAt});
       }
       case '/analysis': {
         if (billingEnv.PLUS_ANALYSIS_PREVIEW !== '1') throw new LedgerError('analysis_unavailable', 503);
@@ -164,11 +170,11 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
       case '/trip':
       case '/trip/available': {
         if (billingEnv.PLUS_TRIP_PREVIEW !== '1') throw new LedgerError('trip_unavailable', 503);
-        const {origin, destination, fuel, liters, consumption} = data.params || {};
+        const {origin, destination, fuel, liters, consumption, country} = data.params || {};
         const encoded = new TextEncoder().encode(JSON.stringify({
           origin: origin && {lat: origin.lat, lon: origin.lon},
           destination: destination && {lat: destination.lat, lon: destination.lon},
-          fuel, liters, consumption,
+          fuel, liters, consumption, country: country === 'france' ? undefined : country,
         }));
         const params = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', encoded)),
           byte => byte.toString(16).padStart(2, '0')).join('');

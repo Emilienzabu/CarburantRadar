@@ -1,3 +1,4 @@
+import {countryFuels, internationalPrices} from './international-prices.mjs';
 import { LedgerError } from './features.mjs';
 
 const dayMs = 86400000;
@@ -108,8 +109,12 @@ async function road(points, geometry, load, route) {
 }
 
 export async function detailedTrip(params, route, load = fetch) {
-  const {origin, destination, fuel, liters, consumption} = params || {};
-  const field = fuelField(fuel) + '_prix';
+  const {origin, destination, fuel, liters, consumption, country = 'france'} = params || {};
+  const international = country !== 'france';
+  const fields = Object.hasOwn(countryFuels, country) ? countryFuels[country] : {};
+  const field = international ? (Object.hasOwn(fields, fuel) ? fields[fuel] : null) : fuelField(fuel) + '_prix';
+  if (!field) throw new LedgerError('advanced_input_invalid');
+  if (international && !route) route = 'https://router.project-osrm.org/route/v1/driving/';
   if (!location(origin) || !location(destination) || !between(liters, 0, 500) || !between(consumption, 0.1, 100)) {
     throw new LedgerError('advanced_input_invalid');
   }
@@ -136,7 +141,9 @@ export async function detailedTrip(params, route, load = fetch) {
     next++;
   }
   function cost(price, km) { return price * (liters + km * consumption / 100); }
-  const responses = await Promise.allSettled([...points.values()].map(([lon, lat]) => nearby({lat, lon}, 9, load)));
+  const responses = await Promise.allSettled([...points.values()].map(([lon, lat]) => international
+    ? internationalPrices(country, {lat, lon}, 9, load).then(data => data.results)
+    : nearby({lat, lon}, 9, load)));
   if (responses.every(response => response.status === 'rejected')) {
     throw new LedgerError('advanced_service_unavailable', 503);
   }

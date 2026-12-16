@@ -339,6 +339,7 @@
   }
 
   // ------------------------------------------------------------ interface exposée aux correctifs de synchronisation
+  W.crActiveVehicle = getActive;
   W.crGetVehicles = function () { return getVehicles(); };
   W.crGetDefaultId = function () { return getDefaultId(); };
   W.crApplyServer = function (list, defId) {
