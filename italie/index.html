@@ -831,9 +831,9 @@ button:active{transform:scale(.97)}
 </div>
 
 <script>
+var PK={benzina:'benzina_prix',gasolio:'gasolio_prix',gpl:'gpl_prix',metano:'metano_prix'};
 var savedItFuel=localStorage.getItem('cr_fu');
 var la=null,lo=null,fu=Object.hasOwn(PK,savedItFuel)?savedItFuel:'benzina',ra=parseInt(localStorage.getItem('cr_ra')||'5'),st=[];
-var PK={benzina:'benzina_prix',gasolio:'gasolio_prix',gpl:'gpl_prix',metano:'metano_prix'};
 var FL={benzina:'Benzina',gasolio:'Gasolio',gpl:'GPL',metano:'Metano'};
 var PROXY='https://carburant-proxy.emilienzabukovec09.workers.dev';
 var OSRM='https://router.project-osrm.org/table/v1/driving/';
