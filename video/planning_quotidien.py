@@ -51,14 +51,15 @@ def fiches_communes(villes, stations, maintenant):
                 cle = s["id"] or adresse.casefold()
                 precedent = prix[carburant].get(cle)
                 if precedent is None or maj > precedent[0]:
-                    prix[carburant][cle] = (maj, valeur, adresse)
+                    prix[carburant][cle] = (maj, valeur, adresse, s["lat"], s["lon"])
         for carburant in CARBURANTS:
             stations_valides = prix[carburant].values()
             if len(stations_valides) >= 2:
-                maj, valeur, adresse = min(stations_valides, key=lambda ligne: (ligne[1], ligne[2]))
+                maj, valeur, adresse, lat, lon = min(stations_valides, key=lambda ligne: (ligne[1], ligne[2]))
                 sujet = Sujet("ville_du_jour", (ville["slug"],), carburant)
                 yield sujet, {"commune": ville["nom"], "adresse": adresse, "prix_litre": valeur,
                               "stations": len(stations_valides), "prix_releve_le": maj.isoformat(),
+                              "position": {"lat": lat, "lon": lon},
                               "verifie_le": maintenant.isoformat()}
 
 

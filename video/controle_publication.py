@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 LARGEUR, HAUTEUR = 1080, 1920
+DUREE_MIN_PRIX_LOCAL = 7.0
 DUREE_MIN, DUREE_MAX = 12.0, 60.0        # secondes (Shorts <= 60 s ; Reels : 3 s minimum)
 FPS_MIN, FPS_MAX = 24.0, 60.0
 AUDIO_HZ_MAX = 48000                      # Meta : « AAC, 48khz sample rate maximum, 1 or 2 channels »
@@ -298,7 +299,8 @@ def verifier_manifeste(manifeste, mp4, *, exiger_slot=False):
 # ---------- point d'entrée unique ----------
 
 def valider_avant_publication(mp4, manifeste, *, sonder_fn=sonder, conteneur_fn=verifier_conteneur,
-                              decodage_fn=verifier_decodage, audio_fn=verifier_audio, exiger_slot=False):
+                              decodage_fn=verifier_decodage, audio_fn=verifier_audio, exiger_slot=False,
+                              duree_min=DUREE_MIN):
     """Exécute TOUS les contrôles sans s'arrêter au premier échec ; toute exception devient une erreur."""
     mp4, manifeste = Path(mp4), Path(manifeste)
     if not mp4.is_file():
@@ -316,7 +318,7 @@ def valider_avant_publication(mp4, manifeste, *, sonder_fn=sonder, conteneur_fn=
         except Exception as exc:  # noqa: BLE001 - fail closed : une panne de contrôle refuse la publication
             erreurs.append(f"{nom}:exception_{type(exc).__name__}")
 
-    etape("sonde", lambda: verifier_sonde(sonder_fn(mp4)))
+    etape("sonde", lambda: verifier_sonde(sonder_fn(mp4), duree_min=duree_min))
     etape("conteneur", lambda: conteneur_fn(mp4))
     etape("decodage", lambda: decodage_fn(mp4))
     etape("audio", lambda: audio_fn(mp4))

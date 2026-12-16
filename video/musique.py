@@ -112,9 +112,9 @@ def _reverb(stereo, wet=0.22, seconds=1.6, seed=1):
     return out
 
 
-def render_music(duration, seed=0):
+def render_music(duration, seed=0, *, rythme=False):
     """float32 (n, 2) de `duration` secondes. Le style dépend de la graine : deux publications de suite ne se ressemblent pas."""
-    style = STYLES[seed % len(STYLES)]
+    style = STYLES[2 if rythme else seed % len(STYLES)]
     rng = np.random.default_rng(seed * 7919 + 13)
     bpm = int(rng.choice(style["bpm"]))
     root = int(rng.choice([46, 48, 50, 51, 53, 55]))
@@ -200,7 +200,7 @@ def render_music(duration, seed=0):
     stereo /= np.max(np.abs(stereo)) + 1e-9
     stereo *= 0.85
     stereo = stereo[: int(duration * SR)]
-    fi, fo = int(0.4 * SR), int(1.8 * SR)
+    fi, fo = (int(.025 * SR), int(.46 * SR)) if rythme else (int(.4 * SR), int(1.8 * SR))
     stereo[:fi] *= np.linspace(0, 1, fi)[:, None]
     stereo[-fo:] *= np.linspace(1, 0, fo)[:, None]
     return stereo.astype(np.float32)
