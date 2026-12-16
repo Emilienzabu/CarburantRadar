@@ -509,11 +509,15 @@ test('prix FR ES IT à partir du code intégré, limites et refus d’origine, s
   assert.equal(calls, before);
 });
 
-test('la publication des nouveaux comptes exige les liaisons et un inventaire terminé', async () => {
+test('la publication exige les liaisons, un inventaire terminé et des outils crédits actifs', async () => {
   let inventoried = false;
   const env = {
     PROXY_RELEASE_READY: '1', SECURE_ACCOUNTS: {}, LEGACY_USERS: {}, LEGACY_SUBS: {},
-    DB_STATS: {}, DB_ITALIE: {}, PLUS: {}, VERIFICATION_MAIL: {},
+    DB_STATS: {}, DB_ITALIE: {}, VERIFICATION_MAIL: {},
+    PLUS: {fetch: async url => {
+      assert.equal(new URL(url).pathname, '/internal/credit-tools-ready');
+      return Response.json({ready: true});
+    }},
     MIGRATION_REGISTRY: {getByName: () => ({inventoryReady: async () => inventoried})},
   };
   const readiness = overrides => migrationProxyFetch(new Request(fixtureOrigin + '/release-ready'), {...env, ...overrides});
@@ -522,6 +526,8 @@ test('la publication des nouveaux comptes exige les liaisons et un inventaire te
   assert.equal((await readiness({VERIFICATION_MAIL: undefined})).status, 503);
   assert.equal((await readiness({REHEARSAL_FIXTURE_ONLY: '1'})).status, 503);
   assert.equal((await readiness({PROXY_RELEASE_READY: '0'})).status, 503);
+  assert.equal((await readiness({PLUS: {fetch: async () => Response.json({ready: false}, {status: 503})}})).status, 503);
+  assert.equal((await readiness({PLUS: {fetch: async () => new Response('indisponible')}})).status, 503);
   const ready = await readiness();
   assert.equal(ready.status, 200);
   assert.deepEqual(await ready.json(), {ready: true});
