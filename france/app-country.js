@@ -4,13 +4,13 @@
     es: {locate:'Localizarme', search:'Buscar gasolineras', refresh:'Actualizar', busy:'Buscando…',
       address:'Introduce una dirección o ciudad.', notFound:'Dirección no encontrada.',
       destination:'Indica un destino.', credits:'1 crédito · 10 min', low:'No tienes créditos disponibles.',
-      confirm:'Usar 1 crédito para comparar las estaciones de esta ruta', missing:'No hay suficientes estaciones con precios para comparar.',
-      unavailable:'El servicio no está disponible. Vuelve a intentarlo.', results:'Estaciones en la ruta', gps:'No se pudo obtener tu ubicación.'},
+      missing:'No hay suficientes estaciones con precios para comparar.',
+      unavailable:'El servicio no está disponible. Vuelve a intentarlo.', gps:'No se pudo obtener tu ubicación.'},
     it: {locate:'Localizzami', search:'Cerca distributori', refresh:'Aggiorna', busy:'Ricerca in corso…',
       address:'Inserisci un indirizzo o una città.', notFound:'Indirizzo non trovato.',
       destination:'Inserisci una destinazione.', credits:'1 credito · 10 min', low:'Non hai crediti disponibili.',
-      confirm:'Usa 1 credito per confrontare i distributori lungo il percorso', missing:'Dati insufficienti per confrontare i distributori.',
-      unavailable:'Servizio non disponibile. Riprova.', results:'Distributori sul percorso', gps:'Impossibile ottenere la posizione.'},
+      missing:'Dati insufficienti per confrontare i distributori.',
+      unavailable:'Servizio non disponibile. Riprova.', gps:'Impossibile ottenere la posizione.'},
   }[language];
   if (!text) return;
 
@@ -193,67 +193,18 @@
     try {
       const coordinates = !originGroup.hidden ? await geocode(origin.value)
         : !radarAddressUsed && Number.isFinite(la) && Number.isFinite(lo) ? [la, lo] : await obtainGps();
-      if (!managed) {
-        lancerTrajetSuite(dest, ...coordinates);
-        return;
-      }
-      const target = trajetDestCoords ? [trajetDestCoords.lat, trajetDestCoords.lon] : await geocode(dest);
-      trajetDestLat = Number(target[0]); trajetDestLon = Number(target[1]);
-      const vehicle = window.crActiveVehicle?.();
-      const fill = Number(document.querySelector('#crVehicleBar2 input[type=range]')?.value || 80) / 100;
-      const params = {country, origin:{lat:coordinates[0],lon:coordinates[1]},
-        destination:{lat:trajetDestLat,lon:trajetDestLon}, fuel:document.getElementById('trajetCarb').value,
-        liters:(vehicle?.reservoir || 50) * fill, consumption:vehicle?.conso || 6};
-      const token = await window.crCreditIdentity.ensure();
-      let state = await creditRequest('trip/available', {params});
-      if (!state.result) {
-        if (!state.plus.active && state.credits < 1) throw new Error('credits_insufficient');
-        if (!state.plus.active && !await crUi.confirm({title:text.confirm,confirmLabel:language==='es'?'Continuar':'Continua'})) return;
-        if (token !== window.crCreditIdentity.current() || pageActuelle() !== 'trajet') return;
-        state = await creditRequest('trip', {params,id:crypto.randomUUID(),confirm:true}, 55000);
-      }
-      if (pageActuelle() === 'trajet') renderTrip(state.result, params);
+      lancerTrajetSuite(dest, ...coordinates);
     } catch (error) {
       const message = {credits_insufficient:text.low, advanced_no_data:text.missing}[error.message] ||
         ([text.address,text.gps,text.notFound].includes(error.message) ? error.message : text.unavailable);
       crUi.notify({type:'error', message});
     } finally {
-      if (managed || trip.textContent === text.busy) {
+      if (trip.textContent === text.busy) {
         trip.textContent = label;
         trip.disabled = false;
       }
     }
   };
-
-  function renderTrip(result, params) {
-    const container = document.getElementById('trajetResult');
-    const heading = document.createElement('h2');
-    heading.textContent = text.results;
-    container.replaceChildren(heading);
-    const stations = new Map(result.choices.map(({station}) => [station.id, station]));
-    const priceUnit = params.fuel === 'metano' ? 'kg' : 'L';
-    for (const station of stations.values()) {
-      const row = document.createElement('a');
-      row.className = 'cr-trip-option';
-      row.href = getNavigationUrlWithWaypoints(params.origin.lat, params.origin.lon, station.lat, station.lon,
-        params.destination.lat + ',' + params.destination.lon);
-      row.target = '_blank';
-      row.rel = 'noopener noreferrer';
-      const name = document.createElement('strong');
-      name.textContent = station.address || station.city;
-      const cost = document.createElement('span');
-      cost.textContent = station.price.toFixed(3) + ' €/' + priceUnit + ' · +' + Math.round(station.minutes) +
-        ' min · ' + station.total.toFixed(2) + ' €';
-      row.append(name,cost);
-      container.append(row);
-    }
-    const favorite = document.createElement('button');
-    favorite.className = 'add-btn';
-    favorite.type = 'button';
-    favorite.textContent = language === 'es' ? 'Añadir el destino a favoritos' : 'Aggiungi la destinazione ai preferiti';
-    favorite.onclick = enregistrerDestinationFavorite;
-    container.append(favorite);
-  }
 
   for (const [input, action] of [[address, window.locate], [origin, window.lancerTrajet]]) {
     input.addEventListener('keydown', event => {
