@@ -1,4 +1,5 @@
 import {alertDeliveryEnabled} from './alert-delivery-mode.mjs';
+import {italianAlertPrices} from './italian-alert-prices.mjs';
 import {handleEspagne} from './legacy-prices.mjs';
 
 const fuelFields = {
@@ -20,6 +21,7 @@ async function stationsFor(alert, env) {
         !(Date.now() - Date.parse(data.observedAt) < 26 * 3600000))) return [];
     return data.results || [];
   }
+  if (alert.country === 'italie' && env.PLUS_ALERTS_IT_LIVE === '1') return italianAlertPrices(alert);
   if (alert.country && alert.country !== 'france') {
     // Non-French delivery remains fail-closed until the private price
     // service and explicit notification authorization are configured.
@@ -79,9 +81,10 @@ export async function deliverExtraAlerts(env, sendNotification, loadStations = s
       const {station} = best;
       const fuel = {GasoleoA: 'Diésel', GasoleoPremium: 'Diésel prémium', Gasolina95: 'Gasolina 95',
         Gasolina98: 'Gasolina 98'}[alert.carburant] || alert.carburant;
-      const fallback = alert.country === 'espagne' ? 'Gasolinera' : 'Station-service';
+      const fallback = {espagne:'Gasolinera',italie:'Distributore'}[alert.country] || 'Station-service';
+      const unit = alert.carburant === 'metano' ? 'kg' : 'L';
       const result = await sendNotification(alert.sub, '⛽ ' + alert.name,
-        `${fuel} · ${best.price.toFixed(3).replace('.', ',')} €/L · ${station.adresse || station.ville || fallback}`,
+        `${fuel} · ${best.price.toFixed(3).replace('.', ',')} €/${unit} · ${station.adresse || station.ville || fallback}`,
         env, {stationId: String(station.id), lat: station.geom.lat, lon: station.geom.lon,
           carburant: alert.carburant, country: alert.country || 'france'});
       if (result?.expire) await call(env, 'remove', {account, id, endpoint});

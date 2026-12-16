@@ -1085,3 +1085,21 @@ test('one verified winner gets a one-month code bound to their account', async (
   assert.equal(store.contestAdmin(contestStart, 0).winner.delivery, 'sent');
   assert.throws(() => store.startContestDelivery(contestStart), {message: 'contest_delivery_unavailable'});
 });
+
+test('les alertes italiennes emploient une seule journée officielle récente', async () => {
+  const {italianAlertPrices} = await import('../src/italian-alert-prices.mjs');
+  const now = Date.parse('2026-12-16T05:10:00Z');
+  const alert = {lat:41.90,lon:12.49,rayon:5};
+  const files = {
+    index:{RM:[41.8,12.4,42,12.8]},
+    RM:{
+      '1':[41.90,12.49,'','Roma A','Roma',{'2026-12-15':[1500,1700,null,null,1200,700]}],
+      '2':[41.91,12.49,'','Roma B','Roma',{'2026-12-14':[1600,1800,null,null,1200,700]}],
+      '3':[41.99,12.75,'','Roma C','Roma',{'2026-12-15':[1400,1600,null,null,1200,700]}],
+    },
+  };
+  const read = async name => files[name];
+  const prices = await italianAlertPrices(alert, now, read);
+  assert.deepEqual(prices.map(station => [station.id,station.metano_prix]), [['1',1.2]]);
+  assert.deepEqual(await italianAlertPrices(alert, now + 86400000, read), []);
+});

@@ -853,7 +853,7 @@ function urlBase64ToUint8Array(base64String){
 setTimeout(function(){var s=document.getElementById('splash');if(s)s.style.display='none';},3000);
 
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('../service-worker.js',{scope:'/CarburantRadar/italie/'}).catch(function(){});
+  navigator.serviceWorker.register('../service-worker.js').catch(function(){});
   // Ecouteur pour les messages du service worker (notifications)
   navigator.serviceWorker.addEventListener('message', function(event) {
     if (event.data.type === 'NOTIFICATION_CLICK' && event.data.stationId) {

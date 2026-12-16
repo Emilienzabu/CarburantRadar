@@ -21,6 +21,9 @@
     cancel:'Annulla', saved:'Avvisi salvati', edit:'Modifica', pause:'Metti in pausa', resume:'Riattiva', remove:'Elimina',
     active:'Attivo', inactive:'In pausa', notEnough:'Non hai crediti disponibili.', use:'Usa 1 credito', later:'Più tardi',
     confirm:'Attivare un avviso utilizza 1 credito, non denaro reale.', removeConfirm:'Eliminare questo avviso?', geo:'Posizione non disponibile.',
+    enablePush:'Attiva le notifiche', pushNeeded:'Notifiche da attivare',
+    pushBlocked:'Consenti le notifiche di CarburantRadar nelle impostazioni del browser.',
+    pushUnavailable:'Impossibile attivare le notifiche. Su iPhone, apri CarburantRadar dalla schermata Home.',
     empty:'Non ci sono ancora avvisi.', select:'Luogo attuale dell’avviso', plus:'Accesso Plus attivo', noPlus:'Account gratuito',
   };
   const make=(tag,attrs={},label)=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);
@@ -48,7 +51,7 @@
   const alertNote=make('p',{role:'status',class:'cr-money-notice'});
   const previewNote=make('p',{class:'cr-money-notice'},words.notice);
   alerts.append(previewNote,alertNote);
-  const liveAlerts=value=>es&&value?.liveAlertCountries?.includes(country);
+  const liveAlerts=value=>value?.liveAlertCountries?.includes(country);
   async function pushSubscription(){
     if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))throw new Error(words.pushUnavailable);
     const permission=Notification.permission==='default'?await Notification.requestPermission():Notification.permission;

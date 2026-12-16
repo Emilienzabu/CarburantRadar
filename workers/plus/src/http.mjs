@@ -42,7 +42,8 @@ function accountStatus(ledger, env, account, now, created, simulation) {
   if (env.PLUS_ALERTS_PREVIEW === '1' || alertDeliveryEnabled(env)) {
     status.alerts = ledger.alerts(account, now, created, country => !alertDeliveryEnabled(env, country));
     if (env.PLUS_ALERTS_DELIVERY !== '1') status.alertsPreview = true;
-    if (alertDeliveryEnabled(env, 'espagne')) status.liveAlertCountries = ['espagne'];
+    const countries = ['espagne', 'italie'].filter(country => alertDeliveryEnabled(env, country));
+    if (countries.length) status.liveAlertCountries = countries;
   }
   const mode = billingMode(env);
   if (mode) {
