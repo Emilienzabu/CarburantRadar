@@ -1,3 +1,4 @@
+import {internationalTripReceipt} from './international-trip-receipt.mjs';
 import {alertDeliveryEnabled} from './alert-delivery-mode.mjs';
 import {contestAdminAction, contestAdminRoutes, contestWindow, registerContest} from './contest.mjs';
 import { LedgerError } from './ledger.mjs';
@@ -16,6 +17,7 @@ const sensitiveLimits = new Map([
   ['/radar', ['advanced', 60, 300000]],
   ['/analysis', ['advanced', 60, 300000]],
   ['/trip', ['advanced', 60, 300000]],
+  ['/trip/complete', ['advanced', 60, 300000]],
 ]);
 
 async function prepareAdvanced(ledger, account, work) {
@@ -168,6 +170,7 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
         return reply({...status(), result});
       }
       case '/trip':
+      case '/trip/complete':
       case '/trip/available': {
         if (billingEnv.PLUS_TRIP_PREVIEW !== '1') throw new LedgerError('trip_unavailable', 503);
         const {origin, destination, fuel, liters, consumption, country} = data.params || {};
@@ -178,7 +181,7 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
         }));
         const params = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', encoded)),
           byte => byte.toString(16).padStart(2, '0')).join('');
-        const existing = (pathname === '/trip' && ledger.tripResult(account, data.id, params, now)) ||
+        const existing = (pathname !== '/trip/available' && ledger.tripResult(account, data.id, params, now)) ||
           ledger.availableTrip(account, params, now);
         if (pathname === '/trip/available') {
           return reply({...status(), result: existing});
@@ -188,7 +191,9 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
         if (!state.plus.active && data.confirm !== true) throw new LedgerError('confirmation_required', 409);
         if (!state.plus.active && state.credits < 1) throw new LedgerError('credits_insufficient', 409);
         return await prepareAdvanced(ledger, account, async () => {
-          const result = await detailedTrip(data.params, billingEnv.PLUS_OSRM_URL);
+          const result = pathname === '/trip/complete'
+            ? await internationalTripReceipt(data.params, data.comparison)
+            : await detailedTrip(data.params, billingEnv.PLUS_OSRM_URL);
           const completedAt = clock();
           const saved = ledger.saveTripResult(account, data.id, params, result, completedAt, created, data.confirm === true);
           return reply({...status(completedAt), result: saved});
@@ -230,7 +235,7 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
       return reply({error: 'radar_unavailable'}, 503);
     }
     if (error instanceof LedgerError) return reply({error: error.code}, error.status);
-    if (pathname === '/analysis' || pathname === '/trip') return reply({error: 'advanced_service_unavailable'}, 503);
+    if (pathname === '/analysis' || pathname === '/trip' || pathname === '/trip/complete') return reply({error: 'advanced_service_unavailable'}, 503);
     throw error;
   }
 }

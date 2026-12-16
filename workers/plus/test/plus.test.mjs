@@ -1124,3 +1124,34 @@ test('un invité conserve ses crédits et reste exclu des opérations liées au 
   store.debit('existing', 1, 'trip', start);
   assert.equal(store.status('existing', start).credits, 9);
 });
+
+test('un trajet international utilise les prix officiels avant de débiter et se rejoue sans nouveau débit', async () => {
+  const store = ledger();
+  const id = crypto.randomUUID();
+  const env = {PLUS_TRIP_PREVIEW:'1'};
+  const params = {country:'italie',origin:{lat:41.9,lon:12.49},destination:{lat:41.95,lon:12.62},
+    fuel:'gasolio',liters:40,consumption:6};
+  const stations = [
+    {id:'roma-a',lat:41.9,lon:12.49,km:1,minutes:3,price:0.01},
+    {id:'roma-b',lat:41.91,lon:12.5,km:2,minutes:4},
+  ];
+  const comparison = {direct:{km:15,minutes:20},stations};
+  const original = globalThis.fetch;
+  let available = false;
+  globalThis.fetch = async () => Response.json({results:available ? stations.map((station,index) => ({
+    id:station.id, geom:{lat:station.lat,lon:station.lon}, gasolio_prix:1.55+index/10,
+  })) : []});
+  try {
+    const run = value => handleRequest(request('/trip/complete',{account:'guest:fixture',id,params,comparison:value,confirm:true}),
+      store,adminToken,start,env);
+    assert.equal((await run(comparison)).status,422);
+    assert.equal(store.status('guest:fixture',start).credits,5);
+    available = true;
+    const response = await run(comparison);
+    assert.equal(response.status,200);
+    const completed = await response.json();
+    assert.equal(completed.credits,4);
+    assert.equal(completed.result.choices[0].station.price,1.55);
+    assert.equal((await (await run(comparison)).json()).credits,4);
+  } finally { globalThis.fetch = original; }
+});

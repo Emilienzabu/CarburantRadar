@@ -1,7 +1,7 @@
 import {guestAccount} from './guest-credits.mjs';
 import {contestAdminRoutes} from './contest.mjs';
 
-const operationRoutes = new Set(['/trip', '/alerts/add', '/alerts/edit', '/alerts/renew', '/alerts/toggle', '/alerts/remove']);
+const operationRoutes = new Set(['/trip', '/trip/complete', '/alerts/add', '/alerts/edit', '/alerts/renew', '/alerts/toggle', '/alerts/remove']);
 const routes = new Set(['/contest/status', '/contest/register', '/status', '/claim', '/preview', '/redeem', '/issue', '/gifts', '/gifts/uses', '/checkout', '/portal',
   '/stripe/webhook', '/radar', '/analysis', '/trip/available', '/simulation/start', '/simulation/finish', ...operationRoutes, ...contestAdminRoutes]);
 
@@ -48,7 +48,7 @@ export async function forwardPlus(request, env, headers, authenticate, isAdmin, 
   } else if (action !== '/contest/status') {
     const authorization = request.headers.get('Authorization');
     const guest = authorization?.startsWith('Bearer guest.') ? await guestAccount(authorization, env.PLUS_ADMIN_TOKEN) : null;
-    if (guest && !['/status','/claim','/radar','/trip','/trip/available'].includes(action)) return fail('account_required', 401);
+    if (guest && !['/status','/claim','/radar','/trip','/trip/available','/trip/complete'].includes(action)) return fail('account_required', 401);
     const identity = guest ? null : await authenticate(request, env);
     const email = typeof identity === 'string' ? identity : identity?.email;
     if (!guest && (typeof email !== 'string' || !email)) return fail('account_required', 401);
@@ -101,11 +101,15 @@ export async function forwardPlus(request, env, headers, authenticate, isAdmin, 
         if (typeof body?.id !== 'string' || body.id.length !== 36) return fail('operation_invalid', 400);
         payload.id = body.id;
       }
-      if (action === '/trip' || action === '/trip/available' || action === '/analysis') {
+      if (action === '/trip' || action === '/trip/complete' || action === '/trip/available' || action === '/analysis') {
         payload.confirm = body?.confirm === true;
         const params = body?.params;
         if (!params || JSON.stringify(params).length > 512) return fail('advanced_input_invalid', 400);
         payload.params = params;
+        if (action === '/trip/complete') {
+          if (!body.comparison || JSON.stringify(body.comparison).length > 1800) return fail('advanced_input_invalid',400);
+          payload.comparison = body.comparison;
+        }
       }
       if (action === '/alerts/add') payload.confirm = body.confirm === true;
       if (action === '/alerts/add' || action === '/alerts/edit') {
@@ -126,7 +130,7 @@ export async function forwardPlus(request, env, headers, authenticate, isAdmin, 
     const result = await env.PLUS.fetch('https://plus.internal' + action, {
       method: 'POST', headers: forwardedHeaders, body: action === '/stripe/webhook' ? payload : JSON.stringify(payload),
     });
-    if (result.status >= 500 && !['/analysis', '/trip', '/radar'].includes(action)) return fail('plus_unavailable', 503);
+    if (result.status >= 500 && !['/analysis', '/trip', '/trip/complete', '/radar'].includes(action)) return fail('plus_unavailable', 503);
     return new Response(result.body, {status: result.status, headers: responseHeaders});
   } catch {
     return fail('plus_unavailable', 503);
