@@ -155,11 +155,15 @@ export class Accounts {
         if (this.scopedProfiles || data.country !== undefined) {
           if (!countryValid(data.country)) return json({error: 'invalid_data'}, 400);
           const currentProfile=JSON.parse(account.data);
-          if(countryNeedsDecision(currentProfile,data.country))return json({error:'historical_profile_pending'},409);
-          const profile = mergeCountryProfile(currentProfile, data.country, data.data);
+          const vehicleEdit = data.data.prefs?.vehicleEdit;
+          const pending = countryNeedsDecision(currentProfile,data.country);
+          if(pending&&!vehicleEdit)return json({error:'historical_profile_pending'},409);
+          const profile = mergeCountryProfile(currentProfile, data.country, pending ? {prefs:{vehicleEdit}} : data.data);
+          if (pending) profile.countries = currentProfile.countries;
           const saved = JSON.stringify(profile);
           if (saved.length > 64000) return json({error: 'invalid_data'}, 400);
           this.sql.exec('UPDATE account SET data = ? WHERE email = ? AND deleting = 0', saved, account.email);
+          if (vehicleEdit) return json({ok:true,vehicles:profile.vehiclePool.vehicles,vehicleDefault:profile.vehiclePool.vehicleDefault});
         } else {
           this.sql.exec('UPDATE account SET data = ? WHERE email = ? AND deleting = 0', JSON.stringify(data.data), account.email);
         }

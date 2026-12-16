@@ -526,3 +526,19 @@ test('la publication des nouveaux comptes exige les liaisons et un inventaire te
   assert.equal(ready.status, 200);
   assert.deepEqual(await ready.json(), {ready: true});
 });
+
+test('les véhicules sont communs aux pays et les favoris restent locaux', async () => {
+  const {countryProfile,mergeCountryProfile}=await import('../src/country-profile.mjs');
+  const car=(id,nom)=>({id,nom,reservoir:50,conso:6,type:'diesel'});
+  const france=car('v1','Clio'),italie=car('v2','Panda'),espagne=car('v3','Ibiza');
+  let profile={countries:{france:{favs:{'1':true},prefs:{fu:'Gazole',vehicles:[france],vehicleDefault:'v1'}},
+    italie:{favs:{'2':true},prefs:{fu:'gasolio',vehicles:[italie]}}}};
+  assert.deepEqual(countryProfile(profile,'espagne').prefs.vehicles,[france,italie]);
+  profile=mergeCountryProfile(profile,'espagne',{prefs:{fu:'GasoleoA',vehicleEdit:{upsert:[espagne],defaultId:'v3'}}});
+  profile=mergeCountryProfile(profile,'france',{prefs:{vehicles:[france],vehicleDefault:'v1',ra:20}});
+  assert.equal(countryProfile(profile,'italie').prefs.vehicleDefault,'v3');
+  assert.deepEqual(countryProfile(profile,'italie').favs,{'2':true});
+  profile=mergeCountryProfile(profile,'italie',{prefs:{vehicleEdit:{remove:['v2']}}});
+  assert.deepEqual(countryProfile(profile,'france').prefs.vehicles,[france,espagne]);
+  assert.equal(countryProfile(profile,'france').prefs.fu,'Gazole');
+});

@@ -85,7 +85,8 @@
   // ------------------------------------------------------------ stockage
   function saveList(list, defId, quiet) {
     try { localStorage.setItem(LS_LIST, JSON.stringify(list)); localStorage.setItem(LS_DEF, defId); } catch (e) { }
-    if (!quiet && typeof W.synchroniserVersServeur === 'function') W.synchroniserVersServeur();
+    if (!quiet && typeof W.crSyncVehicles === 'function') W.crSyncVehicles();
+    else if (!quiet && typeof W.synchroniserVersServeur === 'function') W.synchroniserVersServeur();
   }
   function migrate() {
     // Premier lancement : l'ancien réglage unique (réservoir + consommation) devient le premier véhicule
