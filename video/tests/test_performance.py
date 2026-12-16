@@ -75,14 +75,14 @@ class TestPlanning(unittest.TestCase):
                      Sujet("ville_du_jour", ("49007",), "e10"),
                      Sujet("ville_du_jour", ("75056",), "sp98")]
         choisis = choisir(date(2026, 11, 1), candidats, historique)
-        self.assertEqual([s.carburant for s in choisis], ["e10", "sp98"])
+        self.assertEqual([s.carburant for s in choisis], ["e10", "gazole"])
 
-    def test_plafond_et_idempotence_pour_jour_complet(self):
+    def test_priorite_explicative_et_idempotence_pour_jour_complet(self):
         jour = date(2026, 11, 8)
         historique = [(date(2026, 11, 2), Sujet("astuce", sujet="a")),
                       (date(2026, 11, 5), Sujet("astuce", sujet="b"))]
         candidats = [Sujet("astuce", sujet="c"), Sujet("fonctionnement", sujet="radar"),
                      Sujet("fonctionnement", sujet="radar"), Sujet("ville_du_jour", ("35238",), "e10")]
         choix = choisir(jour, candidats, historique)
-        self.assertEqual([s.categorie for s in choix], ["fonctionnement", "ville_du_jour"])
+        self.assertEqual([s.categorie for s in choix], ["astuce", "fonctionnement"])
         self.assertEqual(choisir(jour, candidats, historique + [(jour, s) for s in choix]), [])

@@ -2,10 +2,12 @@
 import re
 from collections import Counter
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 LOCALES = {"ville_du_jour": 1, "ville_avant_maintenant": 1, "ville_contre_ville": 2}
-CATEGORIES = LOCALES.keys() | {"astuce", "fonctionnement", "avantage"}
+EXPLICATIVES = {"astuce", "fonctionnement", "avantage"}
+CATEGORIES = LOCALES.keys() | EXPLICATIVES
+CARBURANTS_VILLE = ("gazole", "e10")
 CARBURANTS = ("gazole", "e10", "sp98", "e85", "gplc", "sp95")
 SCENARIOS_APP = {
     "rayon": ("fonctionnement", "Comment élargir le rayon dans Radar",
@@ -37,7 +39,12 @@ def choisir(jour: date, candidats, historique):
     historique = list(historique)
     mois = Counter(s.categorie for d, s in historique if (d.year, d.month) == (jour.year, jour.month))
     villes = {identite_commune(ville) for _, s in historique for ville in s.villes}
-    sujets = {(s.categorie, s.sujet) for _, s in historique if s.sujet}
+    derniere_diffusion = {}
+    for d, s in historique:
+        if s.sujet:
+            cle = (s.categorie, s.sujet)
+            derniere_diffusion[cle] = max(d, derniere_diffusion.get(cle, date.min))
+    date_repetition = jour - timedelta(days=7)
     carburants = Counter((s.categorie, s.carburant) for _, s in historique if s.carburant)
     retenus = []
     selection_du_jour = [s for d, s in historique if d == jour]
@@ -47,19 +54,31 @@ def choisir(jour: date, candidats, historique):
                      and len(s.villes) == LOCALES.get(s.categorie, 0)
                      and len({identite_commune(v) for v in s.villes}) == len(s.villes)
                      and all(v and identite_commune(v) not in villes for v in s.villes)
-                     and (s.carburant in CARBURANTS if s.villes else s.carburant in (*CARBURANTS, None))
-                     and (s.categorie == "ville_du_jour" or mois[s.categorie] < 2)
-                     and (s.categorie in LOCALES or (s.sujet and (s.categorie, s.sujet) not in sujets))]
+                     and (s.carburant in CARBURANTS_VILLE if s.villes else s.carburant in (*CARBURANTS, None))
+                     and (s.categorie in EXPLICATIVES or s.categorie == "ville_du_jour" or mois[s.categorie] < 2)
+                     and (s.categorie in LOCALES or (s.sujet and
+                          derniere_diffusion.get((s.categorie, s.sujet), date.min) <= date_repetition))]
         if not eligibles:
             break
-        derniere = selection_du_jour[-1].categorie if selection_du_jour else None
-        categorie = next((s.categorie for s in eligibles if s.categorie != derniere), eligibles[0].categorie)
-        s = min((s for s in eligibles if s.categorie == categorie),
-                key=lambda s: carburants[s.categorie, s.carburant])
+        # Mercredi et dimanche sont consacrés aux formats explicatifs.
+        ville_prevue = jour.weekday() not in (2, 6) and not any(s.villes for s in selection_du_jour)
+        explicatives = [s for s in eligibles if s.categorie in EXPLICATIVES]
+        locales = [s for s in eligibles if s.categorie in LOCALES]
+        if explicatives and (not ville_prevue or not locales):
+            precedente = selection_du_jour[-1].categorie if selection_du_jour else None
+            s = min(explicatives, key=lambda s: (
+                s.categorie == precedente,
+                derniere_diffusion.get((s.categorie, s.sujet), date.min),
+            ))
+        else:
+            categorie = locales[0].categorie
+            s = min((s for s in locales if s.categorie == categorie),
+                    key=lambda s: carburants[s.categorie, s.carburant])
         retenus.append(s)
         selection_du_jour.append(s)
         villes.update(map(identite_commune, s.villes))
-        sujets.add((s.categorie, s.sujet))
+        if s.sujet:
+            derniere_diffusion[(s.categorie, s.sujet)] = jour
         mois[s.categorie] += 1
         carburants[s.categorie, s.carburant] += 1
     return retenus
