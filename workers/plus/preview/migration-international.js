@@ -95,6 +95,8 @@
   // Do not invoke the old unauthenticated /subscribe or the Push API.
   window.toggleAlert=window.activateAlert=window.deactivateAlert=()=>openPanel('alertes-plus');
   window.updateAlertUI=()=>{};
+  window.crInternationalMoney=openPanel;
+  window.crRegisterPlus?.(openPanel);
   function openPanel(id){const p=pageActuelle();if(!['credits','alertes-plus'].includes(p))back=p;closeMenu();showPage(id);void refresh();}
   coin.onclick=()=>openPanel('credits');
   function places(){

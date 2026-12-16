@@ -10,6 +10,8 @@ on:
       - 'generate.py'
       - 'index.html'
       - 'france/index.html'
+      - 'france/app-*.js'
+      - 'france/app-*.css'
       - 'espagne/index.html'
       - 'italie/index.html'
       - 'workers/plus/prepare-account-production.mjs'

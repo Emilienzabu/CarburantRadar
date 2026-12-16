@@ -78,7 +78,7 @@ COMMON_OPS = [
      "var dureeDirecte=route.routes[0].duration;var distDirecte=route.routes[0].distance;"),
     ("Trajet : présélection des stations", "texte",
      "stations.sort(function(a,b){return a.prix-b.prix;});",
-     "crTrajetPreSort(stations,la,lo,dLat,dLon);"),
+     "crTrajetPreSort(stations,originLat,originLon,dLat,dLon);"),
     ("Trajet : détour en km", "texte",
      "s.dureeAvec=data.routes[0].duration;s.detour=s.dureeAvec-dureeDirecte;return s;",
      "s.dureeAvec=data.routes[0].duration;s.detour=s.dureeAvec-dureeDirecte;s.detourKm=(data.routes[0].distance-distDirecte)/1000;return s;"),
@@ -98,7 +98,13 @@ def _script():
 
 def _operations(pays):
     old, new = ABOUT[pays]
-    return COMMON_OPS + [("texte d'aide", "texte", old, new)]
+    ops = COMMON_OPS
+    if pays == "espagne":
+        ops = [(name, kind, before.replace("'cr_fu',fu", "ES_FUEL_KEY,fu"),
+                after.replace("'cr_fu',fu", "ES_FUEL_KEY,fu"))
+               if name == "changement de carburant : recharger les prix" else (name, kind, before, after)
+               for name, kind, before, after in ops]
+    return ops + [("texte d'aide", "texte", old, new)]
 
 
 def _count(kind, pattern, text):

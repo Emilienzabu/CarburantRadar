@@ -1,0 +1,59 @@
+#sideMenu{display:flex;flex-direction:column;overflow:hidden;width:min(86vw,350px)}
+#sideMenu .cr-quick-menu,#sideMenu #menuTabs{display:none!important}
+#crV07Head{display:flex;align-items:center;gap:10px;padding:15px 16px;min-height:62px;border-bottom:1px solid var(--border)}
+#crV07Head strong{flex:1;font-size:17px}#crV07Head button{width:36px;height:36px;margin:0;padding:5px;background:transparent;color:var(--text);font-size:22px}
+#crV07Viewport{position:relative;flex:1;min-height:0;overflow:hidden}#crV07Main,#crV07Detail{position:absolute;inset:0;overflow-y:auto;transition:transform .27s cubic-bezier(.2,.8,.2,1),opacity .2s}#crV07Main{transform:translateX(0)}#crV07Detail{transform:translateX(105%);opacity:0;pointer-events:none}#sideMenu.cr-v07-detail #crV07Main{transform:translateX(-25%);opacity:0;pointer-events:none}#sideMenu.cr-v07-detail #crV07Detail{transform:translateX(0);opacity:1;pointer-events:auto}
+.cr-v07-row{width:100%;min-height:57px;display:flex;align-items:center;gap:12px;padding:13px 16px;margin:0;background:transparent;border:0;border-bottom:1px solid var(--border);border-radius:0;color:var(--text);font-size:14px;font-weight:600;text-align:left}.cr-v07-row .cr-v07-icon{width:22px;flex:none;text-align:center;color:var(--text-muted)}.cr-v07-row .cr-v07-label{flex:1}.cr-v07-row .cr-v07-chevron{color:var(--text-muted)}.cr-v07-row:active{background:var(--bg-sunken)}.cr-v07-section{padding:14px 15px}.cr-v07-section .acc-header{display:none}.cr-v07-section .acc-body{display:block!important;grid-template-rows:none!important;border:0!important}.cr-v07-section .acc-inner{overflow:visible}.cr-v07-section .acc-pad{opacity:1;transform:none;padding:0}.cr-v07-section .side-item{margin-bottom:10px}.cr-v07-section .menu-tab-group{display:block!important;animation:none!important}.cr-v07-section .menu-tab-group>.acc-header{display:none}.cr-v07-section .menu-tab-group>.acc-body{display:block!important}.cr-v07-section .menu-tab-group>.acc-body:not(.open){display:block!important}.cr-v07-section .acc-body .acc-inner{overflow:visible}.cr-v07-section .acc-body{overflow:visible}#crV07Detail .cr-v07-row{font-weight:500}
+#crV07AlertRange{width:100%;accent-color:var(--accent);margin:14px 0 5px}#crV07AlertEnds{display:flex;justify-content:space-between;color:var(--text-muted);font-size:11px}#crV07AlertValue{font-weight:700;color:var(--accent)}
+#sideMenu > .side-header,#sideMenu > .menu-tab-group,#sideMenu > .cr-quick-menu,#sideMenu > #menuTabs{display:none!important}
+#crV07Main{display:flex;flex-direction:column}#crV07Install{margin-top:auto!important;border-top:1px solid var(--border)}
+#page-map.active .cr-map-wrap{height:var(--cr-v07-map-height,calc(100dvh - 110px))}#page-map.active #map{height:100%}
+body:has(#page-map.active) .nav-bar{background:#1c1c25!important;border-color:#454552!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:0 6px 24px #0007!important}
+.cr-map-center{border-radius:50%!important;width:46px!important;height:46px!important;bottom:calc(100px + env(safe-area-inset-bottom,0px))!important;right:18px!important;background:#fff!important;color:#222!important;border:1px solid #ddd!important;box-shadow:0 2px 9px #0004!important;font-size:0!important;display:grid;place-items:center}
+.cr-map-center::before,.cr-map-center::after{content:none!important}
+.cr-map-center svg{display:block;width:25px;height:25px;pointer-events:none}
+
+#crGuideHalo{z-index:10002!important}#crGuideBubble{z-index:10003!important}#crGuideHalo:after{display:none!important}
+
+/* V07 mobile regression fixes */
+html:has(#page-map.active),body:has(#page-map.active){height:100%;overflow:hidden!important;overscroll-behavior:none}
+body:has(#page-map.active){padding-bottom:0!important}
+#page-map.active{overflow:hidden;touch-action:pan-x pan-y}
+#crV07Main,#crV07Detail{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;box-sizing:border-box;padding-bottom:calc(115px + env(safe-area-inset-bottom,0px))}
+#crV07Main{min-height:0}#crV07Detail{min-height:0}#crV07Install{margin-top:0!important;border-top:0!important}
+#crV07Detail .menu-tab-group[data-tab="infos"] > .acc-title{display:none!important}
+#crV07Detail #menuInstallBtn{display:none!important}
+@media(prefers-reduced-motion:reduce){#crV07Main,#crV07Detail{transition:none!important}}
+/* V07 : ergonomie tactile. La sélection reste possible dans les textes ordinaires. */
+:where(button,a,summary,select,label,[role="button"],[role="tab"],[role="menuitem"],[role="option"],[onclick],[data-action],.cr-v07-row,.nav-bar,.leaflet-control,.leaflet-interactive),
+:where(button,a,summary,select,label,[role="button"],[role="tab"],[role="menuitem"],[role="option"],[onclick],[data-action],.cr-v07-row,.nav-bar,.leaflet-control,.leaflet-interactive) :where(*) {
+  -webkit-user-select:none!important;
+  user-select:none!important;
+  -webkit-tap-highlight-color:transparent;
+  -webkit-touch-callout:none;
+}
+/* Les champs restent éditables et sélectionnables, y compris dans un composant cliquable. */
+:where(input,textarea,[contenteditable="true"]),
+:where(input,textarea,[contenteditable="true"]) :where(*) {
+  -webkit-user-select:text!important;
+  user-select:text!important;
+  -webkit-touch-callout:default;
+}
+/* Centrage géométrique indépendant des styles de bouton et des polices. */
+#page-map .cr-map-center {
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  box-sizing:border-box!important;
+  padding:0!important;
+  line-height:0!important;
+  text-align:center!important;
+}
+#page-map .cr-map-center svg {
+  display:block!important;
+  flex:0 0 24px!important;
+  width:24px!important;
+  height:24px!important;
+  margin:0!important;
+  transform:none!important;
+}

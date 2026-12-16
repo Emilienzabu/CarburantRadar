@@ -388,67 +388,7 @@ button:active{transform:scale(.97)}
 @media(prefers-reduced-motion:reduce){.cr-trip-choice,.cr-fill-gauge .cr-needle{transition:none!important}}
 .cr-quick-menu button:focus-visible,.cr-trip-choice:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 </style>
-<style id="crV07Styles">
-#sideMenu{display:flex;flex-direction:column;overflow:hidden;width:min(86vw,350px)}
-#sideMenu .cr-quick-menu,#sideMenu #menuTabs{display:none!important}
-#crV07Head{display:flex;align-items:center;gap:10px;padding:15px 16px;min-height:62px;border-bottom:1px solid var(--border)}
-#crV07Head strong{flex:1;font-size:17px}#crV07Head button{width:36px;height:36px;margin:0;padding:5px;background:transparent;color:var(--text);font-size:22px}
-#crV07Viewport{position:relative;flex:1;min-height:0;overflow:hidden}#crV07Main,#crV07Detail{position:absolute;inset:0;overflow-y:auto;transition:transform .27s cubic-bezier(.2,.8,.2,1),opacity .2s}#crV07Main{transform:translateX(0)}#crV07Detail{transform:translateX(105%);opacity:0;pointer-events:none}#sideMenu.cr-v07-detail #crV07Main{transform:translateX(-25%);opacity:0;pointer-events:none}#sideMenu.cr-v07-detail #crV07Detail{transform:translateX(0);opacity:1;pointer-events:auto}
-.cr-v07-row{width:100%;min-height:57px;display:flex;align-items:center;gap:12px;padding:13px 16px;margin:0;background:transparent;border:0;border-bottom:1px solid var(--border);border-radius:0;color:var(--text);font-size:14px;font-weight:600;text-align:left}.cr-v07-row .cr-v07-icon{width:22px;flex:none;text-align:center;color:var(--text-muted)}.cr-v07-row .cr-v07-label{flex:1}.cr-v07-row .cr-v07-chevron{color:var(--text-muted)}.cr-v07-row:active{background:var(--bg-sunken)}.cr-v07-section{padding:14px 15px}.cr-v07-section .acc-header{display:none}.cr-v07-section .acc-body{display:block!important;grid-template-rows:none!important;border:0!important}.cr-v07-section .acc-inner{overflow:visible}.cr-v07-section .acc-pad{opacity:1;transform:none;padding:0}.cr-v07-section .side-item{margin-bottom:10px}.cr-v07-section .menu-tab-group{display:block!important;animation:none!important}.cr-v07-section .menu-tab-group>.acc-header{display:none}.cr-v07-section .menu-tab-group>.acc-body{display:block!important}.cr-v07-section .menu-tab-group>.acc-body:not(.open){display:block!important}.cr-v07-section .acc-body .acc-inner{overflow:visible}.cr-v07-section .acc-body{overflow:visible}#crV07Detail .cr-v07-row{font-weight:500}
-#crV07AlertRange{width:100%;accent-color:var(--accent);margin:14px 0 5px}#crV07AlertEnds{display:flex;justify-content:space-between;color:var(--text-muted);font-size:11px}#crV07AlertValue{font-weight:700;color:var(--accent)}
-#sideMenu > .side-header,#sideMenu > .menu-tab-group,#sideMenu > .cr-quick-menu,#sideMenu > #menuTabs{display:none!important}
-#crV07Main{display:flex;flex-direction:column}#crV07Install{margin-top:auto!important;border-top:1px solid var(--border)}
-#page-map.active .cr-map-wrap{height:var(--cr-v07-map-height,calc(100dvh - 110px))}#page-map.active #map{height:100%}
-body:has(#page-map.active) .nav-bar{background:#1c1c25!important;border-color:#454552!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:0 6px 24px #0007!important}
-.cr-map-center{border-radius:50%!important;width:46px!important;height:46px!important;bottom:calc(100px + env(safe-area-inset-bottom,0px))!important;right:18px!important;background:#fff!important;color:#222!important;border:1px solid #ddd!important;box-shadow:0 2px 9px #0004!important;font-size:0!important;display:grid;place-items:center}
-.cr-map-center::before,.cr-map-center::after{content:none!important}
-.cr-map-center svg{display:block;width:25px;height:25px;pointer-events:none}
-
-#crGuideHalo{z-index:10002!important}#crGuideBubble{z-index:10003!important}#crGuideHalo:after{display:none!important}
-
-/* V07 mobile regression fixes */
-html:has(#page-map.active),body:has(#page-map.active){height:100%;overflow:hidden!important;overscroll-behavior:none}
-body:has(#page-map.active){padding-bottom:0!important}
-#page-map.active{overflow:hidden;touch-action:pan-x pan-y}
-#crV07Main,#crV07Detail{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;box-sizing:border-box;padding-bottom:calc(115px + env(safe-area-inset-bottom,0px))}
-#crV07Main{min-height:0}#crV07Detail{min-height:0}#crV07Install{margin-top:0!important;border-top:0!important}
-#crV07Detail .menu-tab-group[data-tab="infos"] > .acc-title{display:none!important}
-#crV07Detail #menuInstallBtn{display:none!important}
-@media(prefers-reduced-motion:reduce){#crV07Main,#crV07Detail{transition:none!important}}
-/* V07 : ergonomie tactile. La sélection reste possible dans les textes ordinaires. */
-:where(button,a,summary,select,label,[role="button"],[role="tab"],[role="menuitem"],[role="option"],[onclick],[data-action],.cr-v07-row,.nav-bar,.leaflet-control,.leaflet-interactive),
-:where(button,a,summary,select,label,[role="button"],[role="tab"],[role="menuitem"],[role="option"],[onclick],[data-action],.cr-v07-row,.nav-bar,.leaflet-control,.leaflet-interactive) :where(*) {
-  -webkit-user-select:none!important;
-  user-select:none!important;
-  -webkit-tap-highlight-color:transparent;
-  -webkit-touch-callout:none;
-}
-/* Les champs restent éditables et sélectionnables, y compris dans un composant cliquable. */
-:where(input,textarea,[contenteditable="true"]),
-:where(input,textarea,[contenteditable="true"]) :where(*) {
-  -webkit-user-select:text!important;
-  user-select:text!important;
-  -webkit-touch-callout:default;
-}
-/* Centrage géométrique indépendant des styles de bouton et des polices. */
-#page-map .cr-map-center {
-  display:flex!important;
-  align-items:center!important;
-  justify-content:center!important;
-  box-sizing:border-box!important;
-  padding:0!important;
-  line-height:0!important;
-  text-align:center!important;
-}
-#page-map .cr-map-center svg {
-  display:block!important;
-  flex:0 0 24px!important;
-  width:24px!important;
-  height:24px!important;
-  margin:0!important;
-  transform:none!important;
-}
-</style>
+<link rel="stylesheet" href="app-navigation.css">
 <link rel="stylesheet" href="ui.css">
 <script src="ui.js" defer></script>
 <link rel="stylesheet" href="swipe.css">
@@ -3931,56 +3871,7 @@ if(!estEnModeStandalone()){var bo=document.getElementById('btnOnboardingInstall'
   init();
 })();
 </script>
-<script id="crV07Script">
-(function(){
-function init(){
- var side=document.getElementById('sideMenu');if(!side||document.getElementById('crV07Head'))return;
- var groups={};side.querySelectorAll('.menu-tab-group').forEach(function(g){var k=g.dataset.tab;(groups[k]||(groups[k]=[])).push(g)});
- var header=document.createElement('div');header.id='crV07Head';header.innerHTML='<button id="crV07Back" aria-label="Retour" style="display:none">‹</button><strong id="crV07Title">Menu</strong><button id="crV07Close" aria-label="Fermer">×</button>';
- var view=document.createElement('div');view.id='crV07Viewport';var main=document.createElement('div');main.id='crV07Main';var detail=document.createElement('div');detail.id='crV07Detail';view.append(main,detail);side.prepend(view);side.prepend(header);
- var stash=document.createElement('div');stash.id='crV07Stash';stash.hidden=true;stash.style.display='none';side.append(stash);var openedSub=null;
- function clearDetail(){if(openedSub){openedSub.a.after(openedSub.body);openedSub=null}Array.from(detail.children).forEach(function(c){if(c.classList.contains('cr-v07-row'))c.remove();else if(c.classList.contains('cr-v07-section')){while(c.firstChild)stash.appendChild(c.firstChild);c.remove()}else stash.appendChild(c)})}
- var items=[['compte','Compte','♙'],['lieux','Lieux et favoris','⌖'],['perso','Véhicules et réglages','⚙'],['alertes','Mes alertes',ic('bell','19px')],['infos','Aide et informations','ⓘ']];
- function row(label,icon,action){var b=document.createElement('button');b.type='button';b.className='cr-v07-row';b.innerHTML='<span class="cr-v07-icon" aria-hidden="true">'+icon+'</span><span class="cr-v07-label"></span><span class="cr-v07-chevron" aria-hidden="true">›</span>';b.querySelector('.cr-v07-label').textContent=label;b.onclick=action;return b}
- var current='',sub='',moneyLinks=null;function setHead(t,back){document.getElementById('crV07Title').textContent=t;document.getElementById('crV07Back').style.display=back?'':'none'}
- function home(){current='';sub='';side.classList.remove('cr-v07-detail');setHead('Menu',false)}
- function section(key){current=key;sub='';clearDetail();setHead(items.find(function(x){return x[0]===key})[1],true);side.classList.add('cr-v07-detail');detail.scrollTop=0;
-  if(key==='alertes'){
-    var holder=document.createElement('div');
-    holder.className='cr-v07-section';
-    (groups.compte||[]).filter(function(g){return !!g.querySelector('#alertAcc')}).forEach(function(g){holder.append(g)});
-    detail.append(holder,row('Configurer les alertes','⚙',activateAlert));
-    return;
-  }
-  var gs=(groups[key]||[]).filter(function(g){return !g.querySelector('#alertAcc')});if(key==='compte'){gs.forEach(function(g){var h=document.createElement('div');h.className='cr-v07-section';h.append(g);detail.append(h)});if(moneyLinks){detail.append(row('CarburantRadar Plus',ic('star','19px'),function(){moneyLinks('plus','compte')}),row('Mes crédits',ic('coins','19px'),function(){moneyLinks('credits','compte')}))}return}
-  if(key==='perso'){gs.forEach(function(g){var h=document.createElement('div');h.className='cr-v07-section';h.append(g);detail.append(h)});return}
-  gs.forEach(function(g){var accs=Array.from(g.querySelectorAll(':scope > .acc-header'));if(accs.length){accs.forEach(function(a){var body=a.nextElementSibling;detail.append(row(a.querySelector('.acc-title')?.textContent.trim()||'Rubrique','•',function(){sub=a.querySelector('.acc-title')?.textContent.trim()||'Rubrique';clearDetail();openedSub={a:a,body:body};var h=document.createElement('div');h.className='cr-v07-section';h.append(body);detail.append(h);setHead(sub,true)}))})}else{var h=document.createElement('div');h.className='cr-v07-section';h.append(g);detail.append(h)}})
- }
- items.forEach(function(x){main.append(row(x[1],x[2],function(){
-   if(x[0]==='alertes'&&hasManagedAlerts())moneyLinks('alertes-plus',true);
-   else section(x[0]);
- }))});var install=row('Télécharger l’application','↓',function(){if(typeof installerApp==='function')installerApp()});install.id='crV07Install';install.style.marginTop='0';main.append(install);
- function hasManagedAlerts(){return moneyLinks&&(window.CR_PLUS_PREVIEW||Array.isArray(window.crPlusAccess?.status()?.alerts));}
- window.crRegisterPlus=function(open){moneyLinks=open};
- document.getElementById('crV07Back').onclick=function(){if(sub){section(current)}else home()};document.getElementById('crV07Close').onclick=function(){closeMenu()};
- var oldOpen=window.openMenu;window.openMenu=function(key){
-   if(oldOpen)oldOpen();
-   if(key)section(key);else home();
-   install.style.display=typeof estEnModeStandalone==='function'&&estEnModeStandalone()?'none':'';
- };
- var oldClose=window.closeMenu;window.closeMenu=function(){if(oldClose)oldClose();home()};
- window.crOpenAlertSettings=function(){
-   if(hasManagedAlerts())moneyLinks('alertes-plus');
-   else window.openMenu('alertes');
- };
- document.querySelectorAll('.nav-bar .nav-btn').forEach(function(b){b.addEventListener('click',function(){if(side.classList.contains('on'))window.closeMenu()},true)});
- function mapHeight(){var nav=document.querySelector('.nav-bar'),head=document.querySelector('header');if(!nav||!head)return;var h=Math.max(150,Math.round(window.innerHeight-head.getBoundingClientRect().bottom));document.documentElement.style.setProperty('--cr-v07-map-height',h+'px');if(window.map&&typeof map.invalidateSize==='function')setTimeout(function(){map.invalidateSize()},80)}
- window.addEventListener('resize',mapHeight);if(window.ResizeObserver){new ResizeObserver(mapHeight).observe(document.querySelector('.nav-bar'))}setTimeout(mapHeight,80);
- var sel=document.getElementById('alertSeuil');if(sel){var V=[2,3,5,8];sel.innerHTML=V.map(function(n){return '<option value="'+n+'">-'+n+'%</option>'}).join('');sel.value='3';var wrap=document.createElement('div');wrap.innerHTML='<div style="font-size:12px;margin-bottom:5px">Seuil : <span id="crV07AlertValue">3 %</span></div><input type="range" id="crV07AlertRange" min="0" max="3" step="1" value="1" aria-label="Seuil des alertes en pourcentage"><div id="crV07AlertEnds"><span>2 % · Plus d’alertes</span><span>8 % · Très rares</span></div><div id="crV07AlertFrequency" style="font-size:12px;margin:10px 0;color:var(--text-muted)">Équilibré</div>';sel.style.display='none';sel.parentNode.insertBefore(wrap,sel);var r=wrap.querySelector('input');function sync(v){v=Number(v);if(V.indexOf(v)<0)v=3;sel.value=String(v);r.value=String(V.indexOf(v));wrap.querySelector('#crV07AlertValue').textContent=v+' %';wrap.querySelector('#crV07AlertFrequency').textContent=({2:'Sensible',3:'Équilibré',5:'Sélectif',8:'Très sélectif'})[v]+' · fréquence indicative'}r.oninput=function(){sync(V[Number(r.value)])};sel.addEventListener('change',function(){sync(sel.value)});var modal=document.getElementById('alertModal');if(modal){new MutationObserver(function(){if(modal.classList.contains('on'))sync(sel.value)}).observe(modal,{attributes:true,attributeFilter:['class']})}}
-}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
-})();
-</script>
+<script src="app-navigation.js"></script>
 <script src="plus.js"></script>
 </body>
 </html>

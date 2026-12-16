@@ -1,4 +1,4 @@
-"""Publish measured daily prices for the Spanish Analysis screen."""
+"""Publish measured daily prices for the Spanish and Italian Analysis screens."""
 from datetime import timedelta
 import urllib.error
 import urllib.request
@@ -7,36 +7,41 @@ from zoneinfo import ZoneInfo
 import datacache
 from render_common import SITE_URL
 
-DIRECTORY = "donnees/espagne-historique"
-ARCHIVE = f"{DIRECTORY}/archive.json.gz"
+COUNTRIES = {
+    "espagne": ("Europe/Madrid", "ES"),
+    "italie": ("Europe/Rome", "IT"),
+}
 FUELS = ("gazole", "sp95", "sp98", "e10", "e85", "gplc")
-MADRID = ZoneInfo("Europe/Madrid")
 
 
-def previous_history():
+def previous_history(archive):
     try:
-        with urllib.request.urlopen(f"{SITE_URL}/{ARCHIVE}", timeout=25) as response:
+        with urllib.request.urlopen(f"{SITE_URL}/{archive}", timeout=25) as response:
             loaded = datacache.decode(response.read())
     except urllib.error.HTTPError as error:
         if error.code == 404:
             return {}
         raise
     if loaded.get("version") != 1 or not isinstance(loaded.get("provinces"), dict):
-        raise ValueError("Format inconnu de l’historique espagnol")
+        raise ValueError("Format inconnu de l’historique")
     return loaded["provinces"]
 
 
-def publish(root, stations, observed):
-    provinces = previous_history()
+def publish(root, stations, observed, country="espagne"):
+    timezone, prefix = COUNTRIES[country]
+    directory = f"donnees/{country}-historique"
+    archive = f"{directory}/archive.json.gz"
+    provinces = previous_history(archive)
     if stations:
-        day = observed.astimezone(MADRID).date()
+        day = observed.astimezone(ZoneInfo(timezone)).date()
         cutoff = (day - timedelta(days=365)).isoformat()
         day = day.isoformat()
         for station in stations:
             province = station["dep_code"]
-            if len(province) != 2 or not province.isascii() or not province.isdecimal() or not station["p"]:
+            valid_province = province.isdecimal() if country == "espagne" else province.isalpha()
+            if len(province) != 2 or not province.isascii() or not valid_province or not station["p"]:
                 continue
-            sid = station["id"].removeprefix("ES")
+            sid = station["id"].removeprefix(prefix)
             if not sid:
                 continue
             group = provinces.setdefault(province, {})
@@ -55,6 +60,6 @@ def publish(root, stations, observed):
         latitudes = [r[0] for r in group.values()]
         longitudes = [r[1] for r in group.values()]
         index[province] = [min(latitudes), min(longitudes), max(latitudes), max(longitudes)]
-        datacache.save(root, f"{DIRECTORY}/{province}.json.gz", group)
-    datacache.save(root, f"{DIRECTORY}/index.json.gz", index)
-    datacache.save(root, ARCHIVE, {"version": 1, "provinces": provinces})
+        datacache.save(root, f"{directory}/{province}.json.gz", group)
+    datacache.save(root, f"{directory}/index.json.gz", index)
+    datacache.save(root, archive, {"version": 1, "provinces": provinces})

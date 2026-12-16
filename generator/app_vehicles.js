@@ -11,7 +11,11 @@
   'use strict';
   var W = window;
   var LANG = (document.documentElement.getAttribute('lang') || 'fr').slice(0, 2);
-  var FILL = 0.8;     // part du réservoir remplie à chaque plein
+  var FILL = 0.8;
+  try {
+    var savedPercent = Number(localStorage.getItem('cr_fill_pct'));
+    if (savedPercent >= 5 && savedPercent <= 100) FILL = savedPercent / 100;
+  } catch (e) {}     // part du réservoir remplie à chaque plein
   var ROAD = 1.3;     // facteur route / vol d'oiseau, pour estimer quand la vraie route n'est pas calculée
   var NCAND = 20;     // nombre de stations dont on calcule la vraie route
   var LS_LIST = 'cr_vehicles', LS_DEF = 'cr_vehicle_default';
@@ -192,7 +196,7 @@
     if (W.crUi) W.crUi.refreshSelect(tc);
     if (W.fu === k) return false;
     W.fu = k;
-    try { localStorage.setItem('cr_fu', k); } catch (e) { }
+    try { localStorage.setItem(W.ES_FUEL_KEY || 'cr_fu', k); } catch (e) { }
     var bs = document.querySelectorAll('.fb');
     for (var i = 0; i < bs.length; i++) { bs[i].classList.remove('a'); if (bs[i].getAttribute('data-f') === k) bs[i].classList.add('a'); }
     return true;
@@ -210,6 +214,34 @@
   };
 
   // ------------------------------------------------------------ sélecteur de véhicule (onglets Radar et Trajet)
+  function renderFillControl(bar) {
+    var label = ({es:'Porcentaje del depósito a repostar', it:'Percentuale del serbatoio da riempire'})[LANG] ||
+      'Pourcentage du réservoir à acheter';
+    var control = document.createElement('label');
+    control.className = 'cr-fill';
+    control.innerHTML = '<input type="range" min="5" max="100" step="5" aria-label="' + esc(label) + '">' +
+      '<span class="cr-fill-gauge" aria-hidden="true"><svg viewBox="0 0 88 52"><path d="M8 44a36 36 0 0 1 72 0" fill="none" stroke="currentColor" stroke-width="4"/>' +
+      '<path class="cr-needle" d="M44 44V13" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"/></svg><span></span></span>';
+    function sync(value) {
+      control.querySelector('input').value = value;
+      control.querySelector('.cr-fill-gauge').style.setProperty('--needle', (value * 1.8 - 90) + 'deg');
+      control.querySelector('.cr-fill-gauge span').textContent = value + ' %';
+    }
+    sync(Math.round(FILL * 100));
+    control.querySelector('input').addEventListener('input', function () {
+      var value = Number(this.value);
+      FILL = value / 100;
+      try { localStorage.setItem('cr_fill_pct', String(value)); } catch (e) {}
+      document.querySelectorAll('#crVehicleBar .cr-fill,#crVehicleBar2 .cr-fill').forEach(function (element) {
+        element.querySelector('input').value = value;
+        element.querySelector('.cr-fill-gauge').style.setProperty('--needle', (value * 1.8 - 90) + 'deg');
+        element.querySelector('.cr-fill-gauge span').textContent = value + ' %';
+      });
+      if (W.st && W.st.length && typeof W.render === 'function') W.render();
+    });
+    bar.append(control);
+  }
+
   function renderBar() {
     var ids = [['crVehicleBar', 'crVehSel'], ['crVehicleBar2', 'crVehSel2']];
     var list = getVehicles(), a = getActive();
@@ -218,6 +250,7 @@
       if (!bar) return;
       bar.innerHTML = '<label id="' + pair[1] + 'Label" for="' + pair[1] + '">' + esc(T.radar) + '</label><select id="' + pair[1] + '" class="cr-vsel" data-cr-select aria-labelledby="' + pair[1] + 'Label">' +
         list.map(function (v) { return '<option value="' + esc(v.id) + '"' + (v.id === a.id ? ' selected' : '') + '>' + esc(v.nom) + '</option>'; }).join('') + '</select>';
+      renderFillControl(bar);
       document.getElementById(pair[1]).onchange = function () { W.crSetActive(this.value); };
       if (W.crUi) W.crUi.enhanceSelects(bar);
     });

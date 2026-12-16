@@ -480,6 +480,13 @@ def main():
         it_err = f"{type(e).__name__}: {e}"
         it_reuse = bool(it_prev - {v["slug"] for v in it_legacy})
 
+    if not args.data_it:
+        try:
+            from es_analysis import publish as publish_it_analysis
+            publish_it_analysis(root, it_stations if it_res else [], it_latest if it_res else None, country="italie")
+        except Exception as e:
+            print(f"Historique italien indisponible : {e}")
+
     # 2) villes
     cities = [communes_auto.build_city(v, stations) if v.get("auto") else S.build_city(v, stations)
               for v in fr_villes + auto_villes]

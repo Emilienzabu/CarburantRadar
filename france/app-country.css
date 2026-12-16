@@ -1,0 +1,23 @@
+#locBtn{display:flex;align-items:center;justify-content:center;gap:10px}
+.cr-radar-controls{display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--bg-surface);border:1px solid var(--border);border-radius:10px;margin-bottom:10px}
+.cr-radar-controls[hidden]{display:none}
+.cr-radar-controls button{width:auto;flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:4px;padding:8px 5px;margin:0;border-radius:7px;background:transparent;color:var(--text-muted);font-size:12px;line-height:1.3}
+.cr-radar-controls button[aria-pressed="true"]{color:var(--accent);background:var(--warning-bg)}
+.cr-radar-address{margin:0 0 10px;position:relative}
+.cr-radar-address input{width:100%;min-width:0;border:1px solid var(--border);border-radius:10px;background:var(--bg-surface);color:var(--text);padding:10px 12px;font:inherit;font-size:14px}
+.cr-radar-address input:focus-visible,.cr-radar-controls button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.cr-map-wrap{position:relative;width:100%;height:calc(100vh - 190px)}.cr-map-wrap #map{height:100%;width:100%}
+.cr-stats-compact{gap:6px!important;margin-top:8px!important;margin-bottom:10px!important}
+.cr-stats-compact .stat{padding:8px 5px!important;min-width:0!important}
+.cr-stats-compact .stat .sl{font-size:10px!important}
+.cr-stats-compact .stat .sv{font-size:15px!important}
+.cr-seo-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#trajetOrigineWrap label,#page-trajet legend{display:block;color:var(--text-muted);font-size:12px;margin:4px 0 6px}
+.cr-trip-options h2{font-size:15px;margin-top:18px}
+.cr-trip-option{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin:8px 0;padding:12px;border:1px solid var(--border);border-radius:11px;background:var(--bg-surface);color:var(--text);text-decoration:none;font-size:13px}
+.cr-trip-option span{color:var(--accent)}
+.cr-fill{display:flex;flex:1;align-items:center;gap:6px;min-width:0}
+.cr-fill input{width:100%;min-width:36px;accent-color:var(--accent)}
+.cr-fill-gauge{display:grid;justify-items:center;flex:none;width:52px;font-size:11px}
+.cr-fill-gauge svg{width:48px;height:30px}
+.cr-fill-gauge .cr-needle{transform-origin:44px 44px;transform:rotate(var(--needle))}
