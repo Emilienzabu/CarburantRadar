@@ -1212,7 +1212,7 @@ var TUTO_ETAPES=[
  {page:'trajet',target:'#trajetDest',titre:'Une destination',texte:'Saisis une destination pour trouver les stations sur ta route. Tu peux aussi utiliser tes repères.'},
  {page:'trajet',target:'#nav-analyse',titre:'Découvre Analyse',texte:'Appuie sur Analyse pour suivre les prix et les stations favorites.',action:'click'},
  {page:'analyse',target:'#analyseList',titre:'Suivre les évolutions',texte:'Tu peux consulter les prix moyens et l’historique disponible pour les stations suivies.'},
- {page:'analyse',target:'#nav-radar',titre:'À toi de jouer !',texte:'Retourne au Radar. Tu peux refaire cette visite depuis le menu Infos.',action:'click'}
+ {page:'analyse',target:'#nav-radar',titre:'À toi de jouer !',texte:'Retourne au Radar. Tu peux refaire cette visite dans Aide et informations.',action:'click'}
 ];
 var tutoIndex=0,tutoActif=false,tutoLastAction=0;
 function tutoElements(){return {b:document.getElementById('crGuideBubble'),h:document.getElementById('crGuideHalo')};}
@@ -1230,27 +1230,29 @@ function ouvrirTuto(){
 }
 function tutoPlace(){
  if(!tutoActif)return;
- var e=TUTO_ETAPES[tutoIndex],target=document.querySelector(e.target),els=tutoElements();
- if(!target||!target.getClientRects().length){els.h.style.display='none';return;}
- var r=target.getBoundingClientRect(),pad=5;
- if(target.closest('.nav-bar')){pad=2;}
- els.h.style.display='block';els.h.style.left=Math.max(3,r.left-pad)+'px';els.h.style.top=Math.max(3,r.top-pad)+'px';els.h.style.width=Math.min(innerWidth-6,r.width+pad*2)+'px';els.h.style.height=Math.max(18,r.height+pad*2)+'px';
- if(target.closest('.nav-bar')){els.h.style.borderRadius='16px';}else{els.h.style.borderRadius='12px';}
- // Le panneau reste toujours lisible, hors de la zone des boutons surlignés.
- var b=els.b,bh=b.offsetHeight||190,bw=Math.min(340,innerWidth-28);
- var nav=document.querySelector('.nav-bar'),navTop=nav?nav.getBoundingClientRect().top:innerHeight-80;
- var top=Math.max(12,Math.min(navTop-bh-12,innerHeight-bh-12));
- if(r.top<top+bh+12 && r.bottom>top-12){
-   if(r.bottom+bh+18<navTop)top=r.bottom+14;
-   else if(r.top-bh-16>=12)top=r.top-bh-14;
- }
- b.style.width=bw+'px';b.style.left=Math.round((innerWidth-bw)/2)+'px';b.style.right='auto';b.style.top=Math.max(10,top)+'px';
+ var step=TUTO_ETAPES[tutoIndex],target=document.querySelector(step.target),els=tutoElements(),bubble=els.b;
+ var width=Math.min(340,innerWidth-24);
+ bubble.style.width=width+'px';
+ bubble.style.left=Math.round((innerWidth-width)/2)+'px';
+ bubble.style.right='auto';
+ var height=bubble.offsetHeight;
+ var nav=document.querySelector('.nav-bar'),bottom=nav&&nav.getClientRects().length?nav.getBoundingClientRect().top-10:innerHeight-10;
+ var rect=target&&target.getClientRects().length?target.getBoundingClientRect():null;
+ var top=Math.max(10,bottom-height);
+ if(rect && rect.bottom>0 && rect.top<innerHeight){
+   var edge=Math.max(3,rect.top-4),end=Math.min(innerHeight-3,rect.bottom+4),left=Math.max(3,rect.left-4),right=Math.min(innerWidth-3,rect.right+4);
+   Object.assign(els.h.style,{display:'block',top:edge+'px',height:(end-edge)+'px',left:left+'px',width:(right-left)+'px'});
+   if(rect.bottom+height+14<=bottom)top=rect.bottom+10;
+   else if(rect.top-height-12>=10)top=rect.top-height-10;
+   else if(rect.height>innerHeight/2)top=10;
+ }else els.h.style.display='none';
+ bubble.style.top=Math.max(10,Math.min(top,innerHeight-height-10))+'px';
 }
 function renderTutoEtape(){
  if(!tutoActif)return;
  var e=TUTO_ETAPES[tutoIndex],active=document.querySelector('.page.active');
  var current=active?active.id.replace('page-',''):'';
- if(e.page!==current && !(e.action==='click'&&e.target.indexOf('#nav-')===0))showPage(e.page);
+ if(e.page!==current)showPage(e.page);
  document.getElementById('crGuideCount').textContent=(tutoIndex+1)+' / '+TUTO_ETAPES.length;
  document.getElementById('crGuideTitle').textContent=e.titre;
  document.getElementById('crGuideText').textContent=e.texte;
@@ -1397,6 +1399,7 @@ function updateMapMarkers(){
 function ic(nom,taille){
   taille=taille||'1em';
   var chemins={
+    car:'<path d="M5 11l2-5h10l2 5M3 16v-3a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3zM6 16v2m12-2v2M6 13h2m8 0h2"/>',
     fuel:'<path d="M4 21V8a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v13"/><path d="M4 12h9"/><path d="M15 8l3 2v7a1.5 1.5 0 0 0 3 0v-5l-2-2"/><line x1="3" y1="21" x2="15" y2="21"/>',
     map:'<polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>',
     compass:'<circle cx="12" cy="12" r="9"/><polygon points="16.24,7.76 14.12,14.12 7.76,16.24 9.88,9.88" fill="currentColor" stroke="none"/>',
@@ -3762,13 +3765,14 @@ if(!estEnModeStandalone()){var bo=document.getElementById('btnOnboardingInstall'
     var h = '<div class="side-item-name">' + T.vehicles + '</div><div class="side-item-sub">' + T.sub + '</div>';
     list.forEach(function (v) {
       if (editing === v.id) { h += formHtml(v); return; }
-      var fl = v.type ? fuelLabel(v.type) : null;
+      var controls = (v.id !== def ? '<button type="button" data-act="def" data-id="' + esc(v.id) + '">' + T.setDefault + '</button>' : '') +
+        '<button type="button" data-act="edit" data-id="' + esc(v.id) + '">' + T.edit + '</button>' +
+        (list.length > 1 ? '<button type="button" data-act="del" data-id="' + esc(v.id) + '">' + T.del + '</button>' : '');
+      var actions = window.crMenuItemActions?.(v.nom, '<div class="cr-vact">' + controls + '</div>') ||
+        '<div class="cr-vact">' + controls + '</div>';
       h += '<div class="cr-vrow' + (v.id === def ? ' cr-vdef' : '') + '"><div class="cr-vtop"><span class="cr-vname">' + esc(v.nom) + '</span>' +
         (v.id === def ? '<span class="cr-vbadge">' + T.defBadge + '</span>' : '') + '</div>' +
-        '<div class="cr-vsub">' + fmt(v.reservoir) + ' L · ' + fmt(v.conso) + ' L/100 km' + (fl ? ' · ' + esc(fl) : '') + '</div>' +
-        '<div class="cr-vact">' + (v.id !== def ? '<button type="button" data-act="def" data-id="' + esc(v.id) + '">' + T.setDefault + '</button>' : '') +
-        '<button type="button" data-act="edit" data-id="' + esc(v.id) + '">' + T.edit + '</button>' +
-        (list.length > 1 ? '<button type="button" data-act="del" data-id="' + esc(v.id) + '">' + T.del + '</button>' : '') + '</div></div>';
+        '<div class="cr-vsub">' + fmt(v.reservoir) + ' L · ' + fmt(v.conso) + ' L/100 km</div>' + actions + '</div>';
     });
     h += editing === 'new' ? formHtml(null) : '<button type="button" class="add-btn" data-act="add">' + T.add + '</button>';
     h += '<div class="cr-vstatus" id="crVStatus" role="status"></div>';

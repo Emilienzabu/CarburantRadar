@@ -7,6 +7,9 @@ from playwright.sync_api import expect, sync_playwright
 
 ORIGIN = "http://localhost:8765"
 files = {"/france/": ("index.html", "text/html"),
+         "/france/app-navigation.js": ("app-navigation.js", "application/javascript"),
+         "/france/app-navigation.css": ("app-navigation.css", "text/css"),
+         "/france/guest-credits.js": ("guest-credits.js", "application/javascript"),
          "/france/plus.js": ("plus.js", "application/javascript"),
          "/france/ui.js": ("ui.js", "application/javascript"),
          "/france/ui.css": ("ui.css", "text/css"),
@@ -242,6 +245,7 @@ with sync_playwright() as pw:
     expect(saved_alert.get_by_text("E10 · 5 km · seuil 3 %")).to_be_visible()
     expect(page.get_by_text("Alerte activée", exact=True)).to_be_visible()
     expect(page.locator("#crHeaderCreditCount")).to_have_text("5")
+    saved_alert.locator("summary").click()
     saved_alert.get_by_role("button", name="Modifier").click()
     expect(fuel_select).to_have_text("E10")
     radius_select.click()
@@ -252,20 +256,21 @@ with sync_playwright() as pw:
     alerts.get_by_role("slider").press("ArrowRight")
     alerts.get_by_role("button", name="Enregistrer les modifications").click()
     expect(saved_alert.get_by_text("E10 · 20 km · seuil 4 %")).to_be_visible()
+    saved_alert.locator("summary").click()
     saved_alert.get_by_role("button", name="Désactiver").click()
     expect(saved_alert.get_by_text("En pause", exact=True)).to_be_visible()
+    saved_alert.locator("summary").click()
     saved_alert.get_by_role("button", name="Réactiver").click()
     expect(saved_alert.get_by_text("Active", exact=True)).to_be_visible()
     expect(confirmation).to_be_hidden()
     expect(page.locator("#crHeaderCreditCount")).to_have_text("5")
+    saved_alert.locator("summary").click()
     saved_alert.get_by_role("button", name="Supprimer").click()
     removal = page.get_by_role("dialog", name="Supprimer cette alerte ?")
     removal.get_by_role("button", name="Supprimer").click()
     expect(saved_alert).to_have_count(0)
     page.get_by_role("button", name="Menu", exact=True).click()
-    expect(page.locator("#crV07Main").get_by_role("button", name="CarburantRadar Plus", exact=False)).to_have_count(0)
-    page.locator("#crV07Main").get_by_role("button", name="Compte", exact=False).click()
-    page.locator("#crV07Detail").get_by_role("button", name="CarburantRadar Plus", exact=False).click()
+    page.locator("#crV07Main").get_by_role("button", name="CarburantRadar Plus", exact=True).click()
     panel.get_by_role("button", name="J’ai un code").click()
     code = panel.get_by_label("Code Plus")
     code.fill("1234-5678-90AB-CDEF-1234-5678")
@@ -276,7 +281,7 @@ with sync_playwright() as pw:
     expect(panel.get_by_text("Ton accès Plus est actif jusqu’au", exact=False)).to_be_visible()
     assert "redeem" in calls
     panel.get_by_role("button", name="Retour").click()
-    expect(page.locator("#crV07Title")).to_have_text("Compte")
+    expect(page.locator("#crV07Title")).to_have_text("Menu")
     page.locator("#crV07Close").click()
     expect(alerts.locator("[data-alert-cost]")).to_be_hidden()
     activate.click()

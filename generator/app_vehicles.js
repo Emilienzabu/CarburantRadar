@@ -281,13 +281,14 @@
     var h = '<div class="side-item-name">' + T.vehicles + '</div><div class="side-item-sub">' + T.sub + '</div>';
     list.forEach(function (v) {
       if (editing === v.id) { h += formHtml(v); return; }
-      var fl = v.type ? fuelLabel(v.type) : null;
+      var controls = (v.id !== def ? '<button type="button" data-act="def" data-id="' + esc(v.id) + '">' + T.setDefault + '</button>' : '') +
+        '<button type="button" data-act="edit" data-id="' + esc(v.id) + '">' + T.edit + '</button>' +
+        (list.length > 1 ? '<button type="button" data-act="del" data-id="' + esc(v.id) + '">' + T.del + '</button>' : '');
+      var actions = window.crMenuItemActions?.(v.nom, '<div class="cr-vact">' + controls + '</div>') ||
+        '<div class="cr-vact">' + controls + '</div>';
       h += '<div class="cr-vrow' + (v.id === def ? ' cr-vdef' : '') + '"><div class="cr-vtop"><span class="cr-vname">' + esc(v.nom) + '</span>' +
         (v.id === def ? '<span class="cr-vbadge">' + T.defBadge + '</span>' : '') + '</div>' +
-        '<div class="cr-vsub">' + fmt(v.reservoir) + ' L · ' + fmt(v.conso) + ' L/100 km' + (fl ? ' · ' + esc(fl) : '') + '</div>' +
-        '<div class="cr-vact">' + (v.id !== def ? '<button type="button" data-act="def" data-id="' + esc(v.id) + '">' + T.setDefault + '</button>' : '') +
-        '<button type="button" data-act="edit" data-id="' + esc(v.id) + '">' + T.edit + '</button>' +
-        (list.length > 1 ? '<button type="button" data-act="del" data-id="' + esc(v.id) + '">' + T.del + '</button>' : '') + '</div></div>';
+        '<div class="cr-vsub">' + fmt(v.reservoir) + ' L · ' + fmt(v.conso) + ' L/100 km</div>' + actions + '</div>';
     });
     h += editing === 'new' ? formHtml(null) : '<button type="button" class="add-btn" data-act="add">' + T.add + '</button>';
     h += '<div class="cr-vstatus" id="crVStatus" role="status"></div>';

@@ -34,12 +34,12 @@
   const coin=make('button',{type:'button',id:'crHeaderCredits',class:'cr-header-credits','aria-label':words.credits});
   coin.append(make('span',{'data-icon':'coins','data-icon-taille':'17px'}),make('span',{id:'crHeaderCreditCount','aria-live':'polite'},'—'));
   header.insertBefore(coin,menu);
-  let back='radar', state=null, busy=false, sequence=0, editing=null, retry=null;
+  let back='radar', backToMenu=false, state=null, busy=false, sequence=0, editing=null, retry=null;
   function page(id,title){
     const p=make('section',{id:'page-'+id,class:'page cr-money-page'});
     const inner=make('div',{class:'cr-money-inner'}), row=make('div',{class:'cr-money-row'});
     const go=make('button',{type:'button',class:'cr-money-back','aria-label':t.back},'‹');
-    go.onclick=()=>showPage(back);row.append(go,make('h1',{},title));inner.append(row);p.append(inner);
+    go.onclick=()=>{showPage(back);if(backToMenu)openMenu();};row.append(go,make('h1',{},title));inner.append(row);p.append(inner);
     document.querySelector('.nav-bar').after(p);return inner;
   }
   const credits=page('credits',words.credits), alerts=page('alertes-plus',words.alerts);
@@ -100,7 +100,11 @@
   window.updateAlertUI=()=>{};
   window.crInternationalMoney=openPanel;
   window.crRegisterPlus?.(openPanel);
-  function openPanel(id){const p=pageActuelle();if(!['credits','alertes-plus'].includes(p))back=p;closeMenu();showPage(id);void refresh();}
+  function openPanel(id,menu=false){
+    const previous=pageActuelle();
+    if(!['credits','alertes-plus'].includes(previous)){back=previous;backToMenu=menu;}
+    closeMenu();showPage(id);void refresh();
+  }
   coin.onclick=()=>openPanel('credits');
   function places(){
     const old=place.value;place.replaceChildren(make('option',{value:'position'},words.position));
@@ -168,7 +172,7 @@
           if(token===getToken())await mutate('alerts/'+action,body,alertNote);
         };buttons.append(button);
       }
-      card.append(row,metrics,buttons);list.append(card);
+      card.append(row,metrics,window.crMenuActionDisclosure?.(row.textContent.trim(),buttons)||buttons);list.append(card);
     }
   }
   async function request(action,body={}){

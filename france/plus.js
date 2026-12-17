@@ -101,7 +101,6 @@
         </section>
       </div>
       <p class="cr-money-notice">Les crédits donnent accès aux fonctionnalités avancées. Ils ne sont pas de l’argent.</p>
-      <details data-plus-history hidden><summary>Historique des crédits</summary><ul></ul></details>
       <p class="cr-money-notice" data-credit-message role="status"></p>
       <div class="cr-money-bottom">
         <button type="button" class="cr-money-outline" data-credit-plus>${icon('crown')} Passer à CarburantRadar Plus ›</button>
@@ -171,13 +170,11 @@
     const alertSection = alertsPage.querySelector('[data-plus-alerts]');
     const creditsMessage = creditPage.querySelector('[data-credit-message]');
     const alertsMessage = alertsPage.querySelector('[data-alert-message]');
-    const creditActions = creditPage.querySelector('[data-credit-actions]');
     const creditNumber = creditPage.querySelector('[data-credit-number]');
     const claim = creditPage.querySelector('[data-plus-claim]');
     const countdown = creditPage.querySelector('.cr-money-cooldown');
     const rewards = creditPage.querySelector('.cr-money-ad');
     const watch = rewards.querySelector('button');
-    const creditHistory = creditPage.querySelector('[data-plus-history]');
     const adRemaining = rewards.querySelector('[data-ad-remaining]');
     const adClock = rewards.querySelector('[data-ad-clock]');
     const adBar = rewards.querySelector('.cr-money-bar > div');
@@ -199,8 +196,6 @@
     billing.insertAdjacentHTML('beforeend', '<p class="cr-money-notice"><span data-plus-test-notice>Offres Stripe de test. </span>Renouvellement automatique. Résiliable à tout moment, avec accès jusqu’à la fin de la période payée.</p>');
     plusPage.querySelector('.cr-money-inner').append(dialog);
     dialog.prepend(billing);
-    const creditLogin = login.cloneNode(true);
-    creditActions.prepend(creditLogin);
     const alertsLogin = login.cloneNode(true);
     alertsPage.querySelector('.cr-money-inner').append(alertsLogin);
     headerCredits.hidden = false;
@@ -279,15 +274,13 @@
     }
     let stopAd;
     let rewardRun = 0;
-    const creditReasons = {daily: 'Crédit gratuit', reward: 'Publicité', preview_reward: 'Publicité simulée', analysis: 'Analyse détaillée',
-      trip: 'Trajet et stations', radar: 'Session Radar', alert: 'Activation d’une alerte'};
     let tripComparison;
     let analysisState;
     let panelRun = 0;
     const back = new URL(location.href);
     let billingReturn = back.searchParams.get('plus');
     const errors = {
-      account_required: 'Connecte-toi pour retrouver tes crédits et activer un code.',
+      account_required: 'Ouvre Menu, puis Mon compte pour te connecter.',
       code_invalid: 'Ce code est introuvable. Vérifie la saisie.',
       code_used: 'Tu as déjà activé ce code.',
       code_expired: 'Ce code a expiré.',
@@ -353,13 +346,6 @@
       }
       creditNumber.textContent = String(credits);
       renderClocks();
-      creditHistory.hidden = !data.history?.length;
-      creditHistory.querySelector('ul').replaceChildren(...(data.history || []).map(entry => {
-        const row = document.createElement('li');
-        row.textContent = (entry.amount > 0 ? '+' : '−') + Math.abs(entry.amount) +
-          ' · ' + (creditReasons[entry.reason] || 'Crédits') + ' · ' + date(entry.time);
-        return row;
-      }));
       billing.hidden = !billingAvailable || plus.active || !data.billing?.canCheckout || !waiting.hidden;
       portal.hidden = !billingAvailable || !data.billing.hasCustomer;
       analysisState = data.analysis ? {token: getToken(), expires: data.analysis.expires,
@@ -506,6 +492,7 @@
       const token = currentToken();
       if (!token) {
         status.textContent = errors.account_required;
+        currentMessage(errors.account_required);
         login.hidden = false;
         return null;
       }
@@ -627,7 +614,7 @@
     plans.forEach(button => button.addEventListener('click', () =>
       openBilling('checkout', {plan: button.dataset.plusPlan}, 'checkout.stripe.com')));
     portal.addEventListener('click', () => openBilling('portal', {}, 'billing.stripe.com'));
-    [login, creditLogin, alertsLogin].forEach(button => button.addEventListener('click', () => openMenu('compte')));
+    [login, alertsLogin].forEach(button => button.addEventListener('click', () => openMenu('compte')));
     claim.addEventListener('click', async () => {
       if (busy) return;
       claim.disabled = true;
@@ -689,6 +676,7 @@
       }
       if (!token) {
         status.textContent = errors.account_required;
+        currentMessage(errors.account_required);
         login.hidden = false;
         return;
       }
@@ -743,13 +731,12 @@
       code.value = '';
       toggle.setAttribute('aria-expanded', 'false');
       clearPreview();
-      [login, creditLogin, alertsLogin].forEach(button => { button.hidden = !!getToken(); });
+      [login, alertsLogin].forEach(button => { button.hidden = !!getToken(); });
       if (!getToken()) {
         claim.hidden = true;
         countdown.hidden = true;
         rewards.hidden = true;
       }
-      creditHistory.hidden = true;
       alertSection.hidden = true;
       billing.hidden = true;
       portal.hidden = true;
@@ -1036,7 +1023,7 @@
           button.addEventListener('click', () => controlAlert(item, action, button));
           controls.append(button);
         }
-        card.append(heading, metrics, controls);
+        card.append(heading, metrics, window.crMenuActionDisclosure?.(heading.textContent.trim(), controls) || controls);
         alertList.append(card);
       }
     }
