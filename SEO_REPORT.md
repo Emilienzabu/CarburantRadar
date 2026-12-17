@@ -1,33 +1,33 @@
 # SEO_REPORT — pages générées
 
-Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 17/12/2026 12:30 UTC. Rapport déterministe (aucun horodatage de génération).
+Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 17/12/2026 19:07 UTC. Rapport déterministe (aucun horodatage de génération).
 
 ## Volumétrie
 
 | Indicateur | Valeur |
 |---|---|
-| Pages France générées par le nouveau système | 481 |
+| Pages France générées par le nouveau système | 480 |
 | Pages villes (France) | 187 dont 186 indexables et 1 en noindex |
 | — dont communes ajoutées automatiquement (hors villes.json) | 84 |
 | Pages départements | 83 |
 | Pages régions | 13 |
-| Pages ville + carburant | 197 |
+| Pages ville + carburant | 196 |
 | — dont Gazole | 71 |
 | — dont SP95 | 2 |
 | — dont SP98 | 53 |
 | — dont E10 | 58 |
-| — dont E85 | 13 |
+| — dont E85 | 12 |
 | — dont GPL | 0 |
 | Pages hub (liste des villes France) | 1 |
 | Pages Espagne / Italie (pipeline inchangé) | 1274 villes, 159 hubs |
 | URLs dans le sitemap | 1720 |
-| Stations analysées (jeu de données) | 9843 |
+| Stations analysées (jeu de données) | 9845 |
 | Jours d'historique enregistrés | 30 (du 2026-11-16 au 2026-12-17) |
 
 ## Espagne (pages enrichies)
 
 - Source : API officielle du Ministerio ; 11571 stations exploitables ; données du 16/12/2026 22:00 UTC.
-- **API indisponible : dernier jeu de données valide en cache utilisé (0.6 j)** : RuntimeError: Trop peu de stations exploitables (0 sur 0) ; champs vus : None
+- **API indisponible : dernier jeu de données valide en cache utilisé (0.9 j)** : RuntimeError: Trop peu de stations exploitables (0 sur 0) ; champs vus : None
 - Pages villes : 461 dont 460 indexables (358 ajoutées automatiquement) ; pages provinces : 50.
 
 ## Italie (pages enrichies)
@@ -49,10 +49,10 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 | Balise | Valeurs distinctes / pages |
 |---|---|
-| Titles | 481 / 481 |
-| Meta descriptions | 481 / 481 |
-| H1 | 481 / 481 |
-| Canonicals | 481 / 481 |
+| Titles | 480 / 480 |
+| Meta descriptions | 480 / 480 |
+| H1 | 480 / 480 |
+| Canonicals | 480 / 480 |
 
 ## Qualité du contenu
 
@@ -65,7 +65,7 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 ## Maillage interne (pages France générées)
 
-- Liens internes distincts au total : 4909 ; moyenne par page : 10.2
+- Liens internes distincts au total : 4896 ; moyenne par page : 10.2
 - Pages orphelines indexables : 0 ; pages noindex non liées : 3
 
 ## Pages les plus / moins riches (villes)
@@ -82,13 +82,13 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 |---|---|---|---|
 | La Rochelle | 44 | 4 | 4 |
 | Troyes | 45 | 5 | 4 |
+| Orléans | 45 | 5 | 4 |
 | Angoulême | 45 | 5 | 4 |
 | Ajaccio | 45 | 15 | 2 |
-| Thonon-les-Bains | 46 | 6 | 4 |
 
 ## Doublons de contenu (zone principale, séquences de 6 mots)
 
-- Pages villes : contenu unique moyen 51 % (min 42 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
+- Pages villes : contenu unique moyen 51 % (min 41 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
 - Pages ville + carburant : contenu unique moyen 33 % (min 24 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
 - Pages départements / régions : contenu unique moyen 45 % (min 35 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
 
