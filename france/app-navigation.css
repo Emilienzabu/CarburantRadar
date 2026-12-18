@@ -82,3 +82,9 @@ body:has(#page-map.active){padding-bottom:0!important}
 .cr-vrow>.cr-saved-actions[open]{grid-column:1 / -1;grid-row:auto}
 #page-alertes-plus [data-plus-login],#page-plus [data-plus-login],[data-migration-login]{display:none!important}
 @media(prefers-reduced-motion:reduce){.cr-menu-choices i{transition:none}}
+
+.cr-menu-savings{width:100%;text-align:left;border:none;cursor:pointer;font:inherit;color:var(--text);font-weight:600;font-size:14px}
+.cr-menu-shortcuts:has(.cr-v07-row:nth-child(2):not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,1.65fr)}
+.cr-menu-shortcuts .cr-v07-row{gap:7px;padding-inline:9px;font-size:13px}
+.cr-menu-shortcuts .cr-v07-label{min-width:0;overflow-wrap:anywhere}
+.cr-menu-shortcuts .cr-v07-chevron{display:none}

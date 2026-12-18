@@ -123,8 +123,15 @@ function init(){
      }
    }
    if (key==='infos') {
-     mount(document.getElementById('aboutAcc'));
-     detail.append(row(savings,'chart',()=>section('economies','infos')));
+     const help = document.getElementById('aboutAcc');
+     const button = document.createElement('button');
+     button.type = 'button';
+     button.className = 'side-item cr-menu-savings';
+     button.innerHTML = ic('chart','14px');
+     button.append(' ' + savings);
+     button.onclick = () => section('economies','infos');
+     mount(help);
+     help.after(button);
    }
    if (key==='economies') mount(savingsCard);
    if (key==='perso') for (const [name,glyph] of [['theme','settings'],['navigation','compass'],['carburant','fuel']]) {
