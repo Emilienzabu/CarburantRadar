@@ -389,6 +389,7 @@ button:active{transform:scale(.97)}
 .cr-quick-menu button:focus-visible,.cr-trip-choice:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 </style>
 <link rel="stylesheet" href="app-navigation.css">
+<link rel="stylesheet" href="radar.css">
 <link rel="stylesheet" href="ui.css">
 <script src="ui.js" defer></script>
 <link rel="stylesheet" href="swipe.css">
@@ -2068,7 +2069,7 @@ function setupRadarControls(){
     var source=button.dataset.radarSource;
     if(source==='gps'&&source===radarSource)return;
     radarChooseSource(source);
-    if(source==='address')address.focus();
+    if(source==='address'&&!address.closest('dialog'))address.focus();
     else if(radarCanSearch())locate(false);
   });
   address.addEventListener('input',function(){
@@ -2232,7 +2233,7 @@ function load(activate){
   if(preview&&!token){if(activate)window.crPlusAccess?.openCredits();return;}
   var point=preview?(radarSource==='address'?radarSelectedAddress:radarGpsPosition):{lat:la,lon:lo};
   if(!point)return;
-  var query={lat:point.lat,lon:point.lon,radius:ra,fuel:fu};
+  var query={lat:point.lat,lon:point.lon,radius:window.crRadarRender?50:ra,fuel:fu};
   var requestId=++radarRequestId;
   radarProgressStart(requestId);
   if(!preview||!radarQuery){
@@ -2259,8 +2260,8 @@ function load(activate){
     var candidates=stations.filter(function(s){return s.prix>0;});
     if(preview&&!candidates.length){
       radarProgressFinish(requestId);
-      sstat('Aucun prix disponible pour '+(FL[query.fuel]||query.fuel)+' dans un rayon de '+query.radius+' km.');
-      if(!radarQuery)scontent('<div class="empty">Essaie un autre carburant ou élargis le rayon.</div>');
+      sstat('Aucun prix disponible pour '+(FL[query.fuel]||query.fuel)+' à proximité.');
+      if(!radarQuery)scontent('<div class="empty">Essaie un autre véhicule ou un autre lieu.</div>');
       return;
     }
     st=stations;
@@ -2301,7 +2302,7 @@ function radarVehicleConfig(){
   if(!vehicle)return null;
   var tank=Number(vehicle.reservoir),consumption=Number(vehicle.conso);
   if(!Number.isFinite(tank)||tank<=0||tank>300||!Number.isFinite(consumption)||consumption<=0||consumption>40)return null;
-  return {liters:tank*(window.crFillFraction||0.8),consumption:consumption};
+  return {liters:window.crRadarLitres?.(vehicle)??tank*(window.crFillFraction||0.8),consumption:consumption};
 }
 // Requête OSRM bornée : un serveur lent ne doit pas bloquer le classement.
 // Une seule nouvelle tentative sur limitation temporaire ou erreur serveur.
@@ -2367,7 +2368,6 @@ async function fetchOSRM(candidates,requestId,query){
   var osrmCalls=0;
   var startedAt=Date.now();
   var rateLimited=false;
-  var stoppedByProof=false;
   for(var offset=0;offset<selected.length;offset+=20){
     if(requestId!==radarRequestId)return;
     var batch=selected.slice(offset,offset+20);
@@ -2400,19 +2400,7 @@ async function fetchOSRM(candidates,requestId,query){
     }
     radarCostStatus='Classement provisoire : '+(radarProgress?radarProgress.costs:0)+' coûts calculés';
     render();radarProgressShow(requestId);
-    // Les candidats sont triés par coût minimal garanti. Si dix trajets
-    // connus coûtent moins que toutes les bornes encore non évaluées,
-    // aucun appel OSRM supplémentaire ne peut modifier le Top 10.
-    var nextIndex=offset+batch.length;
-    if(nextIndex<ranked.length){
-      var known=selected.filter(function(s){return Number.isFinite(s.coutTotal);})
-        .map(function(s){return s.coutTotal;}).sort(function(a,b){return a-b;});
-      if(known.length>=10&&Number.isFinite(ranked[nextIndex].lowerBound)
-          &&known[9]<=ranked[nextIndex].lowerBound){
-        stoppedByProof=true;
-        break;
-      }
-    }
+
   }
   if(requestId!==radarRequestId)return;
   // Certification du Top 10 seulement si aucun candidat non analysé ne peut
@@ -2424,7 +2412,7 @@ async function fetchOSRM(candidates,requestId,query){
   var unresolved=ranked.filter(function(entry){return !Number.isFinite(entry.station.coutTotal);});
   var certified=costs.length>=10&&unresolved.every(function(entry){return entry.lowerBound>=tenth;});
   var elapsedSeconds=((Date.now()-startedAt)/1000).toFixed(1);
-  radarCostStatus=radarDataCoverage+'Calcul routier : '+osrmCalls+' requête(s), '+elapsedSeconds+' s. '+(certified?'Top 10 certifié parmi les stations reçues uniquement. ': 'Classement partiel : Top 10 non certifié. ')+(stoppedByProof?'Calcul routier arrêté dès que le Top 10 est démontré. ':'')+(candidates.length>limit&&!certified?'Analyse limitée à 300 stations. ':'')+(rateLimited?'Service itinéraires temporairement limité : calcul interrompu. ':'')+(failed?'Trajets indisponibles pour '+failed+' station(s). ':'');
+  radarCostStatus=radarDataCoverage+'Calcul routier : '+osrmCalls+' requête(s), '+elapsedSeconds+' s. '+(certified?'Top 10 certifié parmi les stations reçues uniquement. ': 'Classement partiel : Top 10 non certifié. ')+(candidates.length>limit&&!certified?'Analyse limitée à 300 stations. ':'')+(rateLimited?'Service itinéraires temporairement limité : calcul interrompu. ':'')+(failed?'Trajets indisponibles pour '+failed+' station(s). ':'');
   render();updateMapMarkers();radarProgressFinish(requestId);
 }
 function render(){
@@ -2434,6 +2422,7 @@ function render(){
       s.coutTotal=s.prix*(cfg.liters+(s.distRoute+s.distRetour)/1000*cfg.consumption/100);
     }
   });
+  if(window.crRadarRender?.(st,radarRequestId,radarQuery?.fuel))return;
   var names=getNames(),favs=getFavs(),wp=st.filter(function(s){return s.prix>0;}),ps=wp.map(function(s){return s.prix;});
   if(!ps.length){sstat('Aucune station ouverte dans '+ra+' km');scontent('<div class="empty"><div style="font-size:30px">?</div><div style="color:var(--text);font-weight:700;margin:8px 0">Aucune station ouverte</div><div style="font-size:13px">Augmente le rayon</div></div>');return;}
   var mnP=Math.min.apply(null,ps),mxP=Math.max.apply(null,ps);
@@ -3880,6 +3869,7 @@ if(!estEnModeStandalone()){var bo=document.getElementById('btnOnboardingInstall'
 })();
 </script>
 <script src="app-navigation.js"></script>
+<script src="radar.js"></script>
 <script src="guest-credits.js"></script>
 <script src="plus.js"></script>
 </body>

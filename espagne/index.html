@@ -339,6 +339,7 @@ button:active{transform:scale(.97)}
 <link rel="stylesheet" href="../france/swipe.css">
 <script src="../france/swipe.js" defer></script>
 <link rel="stylesheet" href="../france/app-navigation.css">
+<link rel="stylesheet" href="../france/radar.css">
 <link rel="stylesheet" href="../france/app-country.css">
 </head>
 <body>
@@ -1784,10 +1785,10 @@ function esSnapshotLabel(observedAt) {
     dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Madrid'
   }).format(new Date(observedAt));
 }
-var internationalRadarRevision=0;
+var internationalRadarRevision=0,internationalRadarFuel;
 function load(activate){
   if(window.crInternationalBalance && !activate && !window.crInternationalBalance.canSearch())return;
-  var searchId=++internationalRadarRevision, query={lat:la,lon:lo,radius:ra,fuel:fu,country:'espagne'};
+  var searchId=++internationalRadarRevision, query={lat:la,lon:lo,radius:window.crRadarRender?50:ra,fuel:fu,country:'espagne'};
   esObservedAt = null;
   sstat('Cargando precios...');scontent('<div class="empty"><div class="spinner"></div><div style="font-size:14px;color:var(--text)">Buscando...</div></div>');
   document.getElementById('stats').className='stats cr-stats-compact';
@@ -1796,6 +1797,7 @@ fetch(PROXY+'/es?lat='+la+'&lon='+lo+'&dist='+ra+'&limit=100').then(function(r){
   .then(function(raw){
     if(searchId!==internationalRadarRevision)return;
     if(!raw||!Array.isArray(raw.results))throw new Error();
+    internationalRadarFuel=query.fuel;
     esObservedAt = raw.observedAt || null;
     st=[];
     raw.results.forEach(function(r){
@@ -1803,11 +1805,21 @@ fetch(PROXY+'/es?lat='+la+'&lon='+lo+'&dist='+ra+'&limit=100').then(function(r){
       if(!window.crInternationalBalance && r.horaires_automate_24_24!=='Oui' && !isOpen(r.horaires,rn))return;
       st.push({id:r.id,adresse:r.adresse||'',ville:r.ville||'',cp:r.cp||'',lat:rl,lon:rn,prix:isNaN(px)?null:px,distance:hv(query.lat,query.lon,rl,rn),duree:null,distRoute:null,automate:r.horaires_automate_24_24==='Oui'});
     });
-    var top10=st.filter(function(s){return s.prix>0;}).sort(function(a,b){return a.prix-b.prix;}).slice(0,10);
+    var top10=st.filter(function(s){return s.prix>0&&Number.isFinite(s.lat)&&Number.isFinite(s.lon);}).sort(function(a,b){return a.distance-b.distance;});
     render();updateMapMarkers();fetchOSRM(top10,searchId,query);
   }).catch(function(error){if(searchId!==internationalRadarRevision)return;if(window.crInternationalBalance?.showError(error))return;sstat('Precios temporalmente no disponibles');scontent('<div class="empty"><div style="font-size:30px">!</div><div style="color:var(--text);font-weight:700;margin:8px 0">Error</div><div style="font-size:13px">Actualiza para volver a intentar</div></div>');});
 }
-function fetchOSRM(top10,searchId,query){
+async function fetchOSRM(top10,searchId,query){
+  if(window.crRadarRouteBatch){
+    for(let i=0;i<Math.min(top10.length,300);i+=20){
+      if(searchId!==internationalRadarRevision)return;
+      const available=await window.crRadarRouteBatch(OSRM,query,top10.slice(i,i+20)).catch(()=>false);
+      if(searchId!==internationalRadarRevision)return;
+      render();updateMapMarkers();
+      if(!available)break;
+    }
+    return;
+  }
   if(!top10.length){render();return;}
   var coords=query.lon+','+query.lat+';'+top10.map(function(s){return s.lon+','+s.lat;}).join(';');
   fetch(OSRM+coords+'?sources=0&annotations=duration,distance').then(function(r){return r.json();}).then(function(data){
@@ -1819,6 +1831,7 @@ function fetchOSRM(top10,searchId,query){
   }).catch(function(){if(searchId===internationalRadarRevision){render();updateMapMarkers();}});
 }
 function render(){
+  if(window.crRadarRender?.(st,internationalRadarRevision,internationalRadarFuel))return;
   var names=getNames(),favs=getFavs(),wp=st.filter(function(s){return s.prix>0;}),ps=wp.map(function(s){return s.prix;});
   if(!ps.length){sstat('Aucune station ouverte dans '+ra+' km');scontent('<div class="empty"><div style="font-size:30px">?</div><div style="color:var(--text);font-weight:700;margin:8px 0">Aucune station ouverte</div><div style="font-size:13px">Augmente le rayon</div></div>');return;}
   var mnP=Math.min.apply(null,ps),mxP=Math.max.apply(null,ps);
@@ -2737,6 +2750,7 @@ if(!estEnModeStandalone()){var bo=document.getElementById('btnOnboardingInstall'
 </script>
 <script src="../track.js"></script>
 <script src="../france/app-navigation.js"></script>
+<script src="../france/radar.js"></script>
 <script src="../france/guest-credits.js"></script>
 <script src="../france/app-country.js"></script>
 </body>

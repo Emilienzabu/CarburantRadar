@@ -215,6 +215,7 @@
   };
 
   // ------------------------------------------------------------ sélecteur de véhicule (onglets Radar et Trajet)
+  W.crFillFraction=FILL;
   function renderFillControl(bar) {
     var label = ({es:'Porcentaje del depósito a repostar', it:'Percentuale del serbatoio da riempire'})[LANG] ||
       'Pourcentage du réservoir à acheter';
@@ -232,6 +233,7 @@
     control.querySelector('input').addEventListener('input', function () {
       var value = Number(this.value);
       FILL = value / 100;
+      W.crFillFraction=FILL;
       try { localStorage.setItem('cr_fill_pct', String(value)); } catch (e) {}
       document.querySelectorAll('#crVehicleBar .cr-fill,#crVehicleBar2 .cr-fill').forEach(function (element) {
         element.querySelector('input').value = value;

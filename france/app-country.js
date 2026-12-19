@@ -101,6 +101,7 @@
   };
   let radarSource = 'gps';
   let radarAddressUsed = false;
+  let savedRadarOrigin;
   const locateWithGps = window.locate;
 
   async function geocode(query) {
@@ -125,7 +126,8 @@
     radar.disabled = true;
     radar.textContent = text.busy;
     try {
-      const coordinates = await geocode(query);
+      const coordinates = savedRadarOrigin?.name === query
+        ? [savedRadarOrigin.lat,savedRadarOrigin.lon] : await geocode(query);
       if (radarSource !== 'address' || query !== address.value) return;
       [la, lo] = coordinates;
       radarAddressUsed = true;
@@ -139,6 +141,27 @@
     }
   };
 
+  window.crRadarUseSavedOrigin = point => {
+    savedRadarOrigin = point;
+    radarSource = 'address';
+    [la,lo]=[point.lat,point.lon];
+    radarAddressUsed=true;
+    if(window.map)map.setView([la,lo],13);
+    if(!managed||canSearch())load();
+  };
+  window.crRadarResolveAddress = async () => {
+    const name=address.value;
+    try {
+      const [lat,lon]=await geocode(name);
+      if(radarSource!=='address'||address.value!==name)return false;
+      window.crRadarUseSavedOrigin({name,lat,lon});
+      return true;
+    } catch (error) {
+      crUi.notify({type:'error',message:error.message===text.address?text.address:text.notFound});
+      return false;
+    }
+  };
+  address.addEventListener('input',()=>{savedRadarOrigin=null;});
   const sourceButtons = [...document.querySelectorAll('[data-radar-source]')];
   for (const button of sourceButtons) {
     button.addEventListener('click', () => {
@@ -146,7 +169,7 @@
       for (const option of sourceButtons) option.setAttribute('aria-pressed', String(option === button));
       document.getElementById('crRadarAddress').hidden = radarSource !== 'address';
       radar.textContent = radarSource === 'address' ? text.search : text.locate;
-      if (radarSource === 'address') address.focus();
+      if (radarSource === 'address' && !address.closest('dialog')) address.focus();
     });
   }
 

@@ -1,0 +1,60 @@
+.cr-radar-redesign #fg,.cr-radar-redesign #rg,.cr-radar-redesign #stats{display:none!important}
+.cr-radar-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.cr-radar-toolbar h1,.cr-radar-toolbar h2{margin:0;color:var(--text);font-size:23px}
+.cr-radar-toolbar button,.cr-radar-station-menu summary{width:auto;min-height:44px;margin:0;padding:7px 12px;border:1px solid var(--border);border-radius:11px;background:var(--bg-sunken);color:var(--text)}
+.cr-radar-toolbar .cr-radar-close{width:44px;font-size:28px;line-height:1}
+.cr-radar-modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;margin-bottom:12px;border:1px solid var(--border);background:var(--bg-sunken);border-radius:14px}
+.cr-radar-modes button{min-height:44px;margin:0;padding:7px 3px;display:flex;align-items:center;justify-content:center;gap:7px;background:transparent;color:var(--text);border:1px solid transparent;border-radius:10px;font-size:14px}
+.cr-radar-modes button[aria-pressed=true]{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--border));background:color-mix(in srgb,var(--accent) 15%,var(--bg-sunken))}
+.cr-radar-filter{position:fixed;inset:0;width:min(440px,calc(100% - 24px));max-height:85dvh;margin:auto;padding:17px;border:1px solid var(--border);border-radius:18px;background:var(--card-bg,var(--bg));color:var(--text);overflow:auto;overscroll-behavior:contain}
+.cr-radar-filter::backdrop{background:#000a}
+.cr-radar-filter.cr-radar-keyboard{top:calc(var(--viewport-top) + 8px);bottom:auto;max-height:calc(var(--viewport-height) - 16px);margin:0 auto}
+.cr-radar-filter #crVehicleBar{margin:10px 0}
+.cr-radar-filter #crVehicleBar>.cr-fill,.cr-radar-filter #crVehSelLabel{display:none}
+.cr-radar-saved{display:grid;gap:4px;margin-top:8px}
+.cr-radar-saved button{background:var(--bg-sunken);color:var(--text);min-height:44px;margin:0;text-align:left}
+.cr-radar-fill{padding:10px 13px;border:1px solid var(--border);border-radius:12px;background:var(--bg-sunken)}
+.cr-radar-fill-head{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:650}
+.cr-radar-fill-head button{width:44px;min-height:44px;margin:0;padding:0;background:transparent;color:var(--accent);font-size:23px}
+.cr-radar-fill-head output{margin-left:auto;color:var(--accent);white-space:nowrap;font-size:18px}
+.cr-radar-fill input{width:100%;margin:0;accent-color:var(--accent)}
+.cr-radar-litres{display:block;text-align:center;padding:6px 0;font-size:13px;font-weight:700}
+.cr-radar-fill p{font-size:13px;line-height:1.45}
+.cr-radar-count,.cr-radar-partial{display:block;color:var(--text-muted);font-size:12px;margin:8px 0}
+.cr-radar-card{padding:14px;scroll-margin-top:12px}
+.cr-radar-card.best{background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 10%,var(--bg-sunken)),var(--bg-sunken) 65%)}
+.cr-radar-card-head{display:flex;justify-content:space-between;gap:8px;align-items:start}
+.cr-radar-card-head h3{margin:0;font-size:16px;overflow-wrap:anywhere}
+.cr-radar-card-head small{color:var(--accent)}
+.cr-radar-unit{display:flex;gap:8px;align-items:baseline;margin-top:10px}
+.cr-radar-unit span,.cr-radar-metrics small{color:var(--text-muted);font-size:12px}
+.cr-radar-metrics{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:10px 0}
+.cr-radar-metrics>div{min-width:0;padding:8px;border:1px solid var(--border);border-radius:10px;background:var(--bg-sunken)}
+.cr-radar-metrics>div:first-child{background:color-mix(in srgb,var(--accent) 12%,var(--bg-sunken));color:var(--accent)}
+.cr-radar-metrics strong{display:block;white-space:nowrap;font-size:clamp(17px,5vw,25px)}
+.cr-radar-metrics small{display:block}
+.cr-radar-go{display:block;text-align:center;width:100%;min-height:44px}
+.cr-radar-more{margin-top:8px;border-top:1px solid var(--border);font-size:13px;color:var(--text-muted)}
+.cr-radar-more summary{cursor:pointer;list-style:none;padding:10px 0}
+.cr-radar-more summary::-webkit-details-marker,.cr-radar-station-menu summary::-webkit-details-marker{display:none}
+.cr-radar-more summary::after{content:'+';float:right;transition:rotate .2s}
+.cr-radar-more[open] summary::after{rotate:45deg;color:var(--accent)}
+.cr-radar-more p{margin:0 0 7px;line-height:1.4}
+.cr-radar-station-menu{position:relative;flex:none}
+.cr-radar-station-menu summary{cursor:pointer;list-style:none;display:grid;place-items:center;min-width:44px;font-size:21px}
+.cr-radar-options{position:absolute;top:calc(100% + 5px);right:0;z-index:5;min-width:205px;padding:5px;border:1px solid var(--border);border-radius:11px;background:var(--card-bg,var(--bg));box-shadow:0 8px 24px #0005}
+.cr-radar-options button{display:flex;align-items:center;gap:8px;text-align:left;font-size:13px;background:transparent;color:var(--text);margin:0;min-height:44px}
+.cr-radar-options button svg{color:var(--accent)}
+.cr-radar-compare,.cr-radar-all{width:100%;min-height:44px;margin:6px 0;background:var(--bg-sunken);color:var(--text);border:1px solid var(--border)}
+.cr-radar-compare{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;font-size:12px}
+.cr-radar-compare strong{display:inline-block;border-radius:7px;padding:5px 7px;background:#214635;color:#c9f8dc}
+.cr-radar-redesign [hidden],.cr-radar-filter [hidden]{display:none!important}
+.cr-radar-filter :where(button,summary),.cr-radar-filter :where(button,summary) *,.cr-radar-redesign :where(button,a,summary),.cr-radar-redesign :where(button,a,summary) *{user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+@media(prefers-reduced-motion:no-preference){
+ .cr-radar-filter[open],.cr-radar-station-menu[open] .cr-radar-options,.cr-radar-more[open] p{animation:cr-radar-enter .22s ease-out both}
+ .cr-radar-options button{animation:cr-radar-enter .24s ease-out both}
+ .cr-radar-options button:nth-child(2){animation-delay:40ms}
+ .cr-radar-options button:nth-child(3){animation-delay:80ms}
+}
+@keyframes cr-radar-enter{from{opacity:0;translate:0 -7px}to{opacity:1;translate:0 0}}
+.cr-radar-address .cr-radar-address-apply{margin:5px 0 0;min-height:44px;background:var(--bg-sunken);color:var(--text);border:1px solid var(--border)}

@@ -9,7 +9,7 @@ if(production)await import('./prepare-account-production.mjs');
 const countries=['france','espagne','italie'];
 const profileKeys=['cr_favs','cr_names','cr_reps','cr_fu','cr_ra','cr_vehicles','cr_vehicle_default','cr_preferred_fuel','cr_alert_key','cr_alert_info','cr_dest_favs','cr_consumption','cr_fill_pct','cr_tank_size'];
 await Promise.all([...countries,'icons'].map(dir=>mkdir(resolve(out,dir),{recursive:true})));
-const shared=['france/plus.js','france/guest-credits.js','france/plus.css','france/plus-rewarded.mjs','france/ui.js','france/ui.css','france/swipe.js','france/swipe.css','france/app-navigation.js','france/app-navigation.css','france/app-country.js','france/app-country.css','icons/icon-96.png','icons/icon-192.png','icons/icon-512.png','icons/icon-512-maskable.png'];
+const shared=['france/plus.js','france/guest-credits.js','france/plus.css','france/plus-rewarded.mjs','france/ui.js','france/ui.css','france/swipe.js','france/swipe.css','france/app-navigation.js','france/app-navigation.css','france/radar.js','france/radar.css','france/app-country.js','france/app-country.css','icons/icon-96.png','icons/icon-192.png','icons/icon-512.png','icons/icon-512-maskable.png'];
 await Promise.all(shared.map(path=>copyFile(resolve(root,path),resolve(out,path))));
 const uiFiles=['migration-locales.js','migration-account.js','migration-account-bridge.js','migration-international.js','migration-ui.css','compte-preprod.css'];
 for(const country of countries){
