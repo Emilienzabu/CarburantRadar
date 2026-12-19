@@ -1,21 +1,21 @@
 # SEO_REPORT — pages générées
 
-Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 19/12/2026 11:09 UTC. Rapport déterministe (aucun horodatage de génération).
+Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 19/12/2026 11:19 UTC. Rapport déterministe (aucun horodatage de génération).
 
 ## Volumétrie
 
 | Indicateur | Valeur |
 |---|---|
-| Pages France générées par le nouveau système | 479 |
+| Pages France générées par le nouveau système | 478 |
 | Pages villes (France) | 187 dont 186 indexables et 1 en noindex |
 | — dont communes ajoutées automatiquement (hors villes.json) | 84 |
 | Pages départements | 83 |
 | Pages régions | 13 |
-| Pages ville + carburant | 195 |
+| Pages ville + carburant | 194 |
 | — dont Gazole | 72 |
 | — dont SP95 | 2 |
 | — dont SP98 | 50 |
-| — dont E10 | 58 |
+| — dont E10 | 57 |
 | — dont E85 | 13 |
 | — dont GPL | 0 |
 | Pages hub (liste des villes France) | 1 |
@@ -33,7 +33,6 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 ## Italie (pages enrichies)
 
 - Source : CSV du MIMIT ; 21402 stations exploitables ; données du 18/12/2026 08:01 UTC.
-- **Source indisponible : dernier jeu de données valide en cache utilisé (1.1 j)** : RuntimeError: Téléchargement impossible de prezzo_alle_8.csv (<urlopen error timed out>)
 - Pages villes : 814 dont 814 indexables (711 ajoutées automatiquement) ; pages provinces : 107.
 
 ## IndexNow (Bing, Yandex, Naver, Seznam)
@@ -50,10 +49,10 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 | Balise | Valeurs distinctes / pages |
 |---|---|
-| Titles | 479 / 479 |
-| Meta descriptions | 479 / 479 |
-| H1 | 479 / 479 |
-| Canonicals | 479 / 479 |
+| Titles | 478 / 478 |
+| Meta descriptions | 478 / 478 |
+| H1 | 478 / 478 |
+| Canonicals | 478 / 478 |
 
 ## Qualité du contenu
 
@@ -66,7 +65,7 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 ## Maillage interne (pages France générées)
 
-- Liens internes distincts au total : 4887 ; moyenne par page : 10.2
+- Liens internes distincts au total : 4878 ; moyenne par page : 10.2
 - Pages orphelines indexables : 0 ; pages noindex non liées : 3
 
 ## Pages les plus / moins riches (villes)
