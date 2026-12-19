@@ -150,6 +150,17 @@
       typed = '';
       const available = options().findIndex(option => !optionDisabled(option));
       const selected = select.selectedOptions[0];
+      const radarFilter = button.closest('.cr-radar-filter[open]');
+      if (radarFilter) {
+        list.classList.add('cr-radar-inline-options');
+        renderOptions();
+        wrapper.append(list);
+        openControl = control;
+        list.hidden = false;
+        button.setAttribute('aria-expanded', 'true');
+        highlight(selected && !optionDisabled(selected) ? select.selectedIndex : available);
+        return;
+      }
       const rect = button.getBoundingClientRect();
       const viewportWidth = document.documentElement.clientWidth;
       const width = Math.min(viewportWidth - 16, Math.max(rect.width, 184));
@@ -220,7 +231,7 @@
       }
     });
     list.addEventListener('pointerdown', event => {
-      if (event.pointerType === 'mouse') event.preventDefault();
+      if (event.pointerType === 'mouse' || list.classList.contains('cr-radar-inline-options')) event.preventDefault();
     });
     list.addEventListener('click', event => {
       const option = event.target.closest('[role="option"]');
@@ -269,14 +280,22 @@
     });
   }
 
-  document.addEventListener('pointerdown', event => {
-    if (openControl && !openControl.button.contains(event.target) && !openControl.list.contains(event.target)) openControl.close();
-  });
-  document.addEventListener('focusin', event => {
-    if (openControl && !openControl.button.contains(event.target) && !openControl.list.contains(event.target)) openControl.close();
-  });
+  function dismissSelectOutside(event) {
+    if (!openControl || openControl.button.contains(event.target) || openControl.list.contains(event.target)) return;
+    const radarFilter = openControl.button.closest('.cr-radar-filter');
+    if (radarFilter?.contains(event.target) && event.type !== 'click') return;
+    openControl.close();
+  }
+  document.addEventListener('pointerdown', dismissSelectOutside);
+  document.addEventListener('focusin', dismissSelectOutside);
+  document.addEventListener('click', dismissSelectOutside);
+  document.addEventListener('close', event => {
+    if (openControl && event.target.contains(openControl.button)) openControl.close();
+  }, true);
   document.addEventListener('scroll', event => {
-    if (openControl && event.target !== openControl.list) openControl.close();
+    if (!openControl || event.target === openControl.list) return;
+    if (event.target === openControl.button.closest('.cr-radar-filter')) return;
+    openControl.close();
   }, true);
   window.addEventListener('resize', () => openControl?.close());
 
