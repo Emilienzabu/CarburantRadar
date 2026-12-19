@@ -121,7 +121,10 @@
       [...list.children].forEach(node => node.classList.toggle('is-active', node === option));
       if (option) {
         button.setAttribute('aria-activedescendant', option.id);
-        option.scrollIntoView({ block: 'nearest' });
+        const optionBounds = option.getBoundingClientRect();
+        const listBounds = list.getBoundingClientRect();
+        if (optionBounds.top < listBounds.top) list.scrollTop += optionBounds.top - listBounds.top;
+        else if (optionBounds.bottom > listBounds.bottom) list.scrollTop += optionBounds.bottom - listBounds.bottom;
       }
     }
 

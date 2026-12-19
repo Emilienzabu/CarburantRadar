@@ -6,7 +6,7 @@
 .cr-radar-modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;margin-bottom:12px;border:1px solid var(--border);background:var(--bg-sunken);border-radius:14px}
 .cr-radar-modes button{min-height:44px;margin:0;padding:7px 3px;display:flex;align-items:center;justify-content:center;gap:7px;background:transparent;color:var(--text);border:1px solid transparent;border-radius:10px;font-size:14px}
 .cr-radar-modes button[aria-pressed=true]{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--border));background:color-mix(in srgb,var(--accent) 15%,var(--bg-sunken))}
-.cr-radar-filter{position:fixed;inset:0;width:min(440px,calc(100% - 24px));max-height:85dvh;margin:auto;padding:17px;border:1px solid var(--border);border-radius:18px;background:var(--card-bg,var(--bg));color:var(--text);overflow:auto;overscroll-behavior:contain}
+.cr-radar-filter{position:fixed;inset:0;width:min(440px,calc(100% - 24px));max-height:85dvh;margin:auto;padding:17px;border:1px solid var(--border);border-radius:18px;background:var(--bg-surface);color:var(--text);overflow:auto;overscroll-behavior:contain}
 .cr-radar-filter::backdrop{background:#000a}
 .cr-radar-filter.cr-radar-keyboard{top:calc(var(--viewport-top) + 8px);bottom:auto;max-height:calc(var(--viewport-height) - 16px);margin:0 auto}
 .cr-radar-filter #crVehicleBar{margin:10px 0}
@@ -42,7 +42,7 @@
 .cr-radar-more p{margin:0 0 7px;line-height:1.4}
 .cr-radar-station-menu{position:relative;flex:none}
 .cr-radar-station-menu summary{cursor:pointer;list-style:none;display:grid;place-items:center;min-width:44px;font-size:21px}
-.cr-radar-options{position:absolute;top:calc(100% + 5px);right:0;z-index:5;min-width:205px;padding:5px;border:1px solid var(--border);border-radius:11px;background:var(--card-bg,var(--bg));box-shadow:0 8px 24px #0005}
+.cr-radar-options{position:absolute;top:calc(100% + 5px);right:0;z-index:5;min-width:205px;padding:5px;border:1px solid var(--border);border-radius:11px;background:var(--bg-surface);box-shadow:0 8px 24px #0005}
 .cr-radar-options button{display:flex;align-items:center;gap:8px;text-align:left;font-size:13px;background:transparent;color:var(--text);margin:0;min-height:44px}
 .cr-radar-options button svg{color:var(--accent)}
 .cr-radar-compare,.cr-radar-all{width:100%;min-height:44px;margin:6px 0;background:var(--bg-sunken);color:var(--text);border:1px solid var(--border)}
@@ -51,10 +51,13 @@
 .cr-radar-redesign [hidden],.cr-radar-filter [hidden]{display:none!important}
 .cr-radar-filter :where(button,summary),.cr-radar-filter :where(button,summary) *,.cr-radar-redesign :where(button,a,summary),.cr-radar-redesign :where(button,a,summary) *{user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:no-preference){
- .cr-radar-filter[open],.cr-radar-station-menu[open] .cr-radar-options,.cr-radar-more[open] p{animation:cr-radar-enter .22s ease-out both}
+ .cr-radar-filter .cr-ui-select-list,
+ .cr-radar-station-menu[open] .cr-radar-options{animation:cr-radar-panel-enter .22s ease-out backwards}
+ .cr-radar-more[open] p{animation:cr-radar-enter .22s ease-out both}
  .cr-radar-options button{animation:cr-radar-enter .24s ease-out both}
  .cr-radar-options button:nth-child(2){animation-delay:40ms}
  .cr-radar-options button:nth-child(3){animation-delay:80ms}
 }
 @keyframes cr-radar-enter{from{opacity:0;translate:0 -7px}to{opacity:1;translate:0 0}}
 .cr-radar-address .cr-radar-address-apply{margin:5px 0 0;min-height:44px;background:var(--bg-sunken);color:var(--text);border:1px solid var(--border)}
+@keyframes cr-radar-panel-enter{from{translate:0 -7px}to{translate:0 0}}
