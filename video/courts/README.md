@@ -6,7 +6,7 @@ Piper fr_FR-siwis-medium et son fichier .onnx.json voisin, sous réserve de la l
 du modèle. Le modèle vocal est externe. La police Outfit est distribuée sous OFL.
 
 ```sh
-python -m pip install -r video/courts/requirements.txt
+python -m pip install -r video/requirements.txt
 python video/reel_court.py ville --ville reims --carburant gazole --modele "$MODELE" --sortie /tmp/reel-reims
 python video/reel_court.py astuce --variante 1 --modele "$MODELE" --sortie /tmp/reel-detour
 python video/reel_court.py concours --modele "$MODELE" --sortie /tmp/reel-concours
@@ -26,3 +26,24 @@ Le concours exige un statut ouvert avec clôture à minuit à Paris. Le dernier 
 inclus est calculé localement. Vérifier de nouveau les conditions avant diffusion.
 
 Ces commandes ne réservent aucun créneau et ne publient rien.
+
+## Créneaux automatiques
+
+Le workflow Vidéo du jour utilise quotidien.py lorsque CR_PLANNING_ACTIF vaut
+true. Le chemin en ligne de commande active alors la grille de courts/programme.py.
+Le mode diagnostic du workflow effectue le même rendu avec --apercu et s'arrête
+avant la réservation. La publication manuelle du concours reste indépendante.
+Ne jamais relancer un envoi incertain sans consulter le registre des plateformes.
+
+La grille compte quatre prix locaux, deux évolutions, un duel, quatre listes,
+deux présentations de fonctions et un exemple de détour chaque semaine.
+Un comparatif sans archive exploitable de moins de trois jours est remplacé par
+une ville. Lorsque les candidats locaux sont épuisés, une astuce prend le relais.
+Les textes, images de contrôle et paramètres sont créés dans le dossier du rendu.
+Le workflow conserve les MP4 et les références selon ses règles habituelles.
+
+La voix fr_FR-siwis-medium est téléchargée depuis rhasspy/piper-voices et vérifiée
+par SHA-256. Source de la voix : SIWIS French Speech Synthesis Database,
+https://datashare.is.ed.ac.uk/handle/10283/2353 (CC BY 4.0).
+Les variantes de musique et hashtag de l'ancienne identité sont écartées sur
+cette grille pour ne pas attribuer aux nouveaux rendus les expériences précédentes.

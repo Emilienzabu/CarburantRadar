@@ -112,7 +112,7 @@ def etape_publication(nom):
         raise
 
 
-def executer(session, cle, jour, creneau, sortie, maintenant, *, apercu=False):
+def executer(session, cle, jour, creneau, sortie, maintenant, *, apercu=False, courts=False):
     """Un créneau déjà connu conserve son sujet, même si le premier envoi est incertain."""
     identifiant = f"{jour}:{creneau}"
     # La route éditoriale vérifie aussi la disponibilité du journal anti-doublon.
@@ -120,41 +120,49 @@ def executer(session, cle, jour, creneau, sortie, maintenant, *, apercu=False):
         reservations = list(pages(session, "editorial"))
         lignes = reservations + list(pages(session, "publications"))
     with etape_publication("Lecture de l’historique éditorial"):
-        _, occupes = historique_editorial(lignes, jour)
+        historique, occupes = historique_editorial(lignes, jour)
     if creneau in occupes:
         print(f"Créneau {identifiant} déjà enregistré.")
         return
-    with etape_publication("Sélection du sujet"):
-        plan = preparer(jour, lignes, maintenant)
-        sujet = next((s for s in plan if s["creneau"] == creneau), None)
-        if sujet is None:
-            raise RuntimeError(f"Aucun sujet éligible pour {identifiant}")
+    if courts:
+        from courts.programme import selection, produire
+        experience = None
+        with etape_publication("Sélection du sujet court"):
+            sujet = selection(jour, creneau, historique, maintenant)
+        with etape_publication("Rendu et contrôle du Reel court"):
+            textes = produire(sujet, identifiant, sortie)
+    else:
+        with etape_publication("Sélection du sujet"):
+            plan = preparer(jour, lignes, maintenant)
+            sujet = next((s for s in plan if s["creneau"] == creneau), None)
+            if sujet is None:
+                raise RuntimeError(f"Aucun sujet éligible pour {identifiant}")
 
-    captures = None
-    if sujet["categorie"] in ("fonctionnement", "avantage"):
-        from playwright.sync_api import TimeoutError as CaptureTimeout
+        captures = None
+        if sujet["categorie"] in ("fonctionnement", "avantage"):
+            from playwright.sync_api import TimeoutError as CaptureTimeout
 
-        try:
-            captures = images_mobiles(sortie.parent / "captures")
-        except (CaptureTimeout, AssertionError, subprocess.CalledProcessError) as erreur:
-            print(f"::warning title=Captures mobiles::{type(erreur).__name__}. Sélection d’un sujet sans capture.", flush=True)
-            with etape_publication("Sélection du sujet de secours"):
-                plan = preparer(jour, lignes, maintenant, sans_captures=True)
-                sujet = next((s for s in plan if s["creneau"] == creneau), None)
-                if sujet is None:
-                    raise RuntimeError(f"Aucun sujet de secours pour {identifiant}") from erreur
-    decisions, experience = (), None
-    try:
-        decisions = appel(session, "GET", "decisions")["experiences"]
-        experience = experience_du_jour(sujet, reservations, decisions)
-        textes = textes_publication(sujet, identifiant, decisions, experience)
-    except (OSError, RuntimeError, KeyError, TypeError, ValueError):
+            try:
+                captures = images_mobiles(sortie.parent / "captures")
+            except (CaptureTimeout, AssertionError, subprocess.CalledProcessError) as erreur:
+                print(f"::warning title=Captures mobiles::{type(erreur).__name__}. Sélection d’un sujet sans capture.", flush=True)
+                with etape_publication("Sélection du sujet de secours"):
+                    plan = preparer(jour, lignes, maintenant, sans_captures=True)
+                    sujet = next((s for s in plan if s["creneau"] == creneau), None)
+                    if sujet is None:
+                        raise RuntimeError(f"Aucun sujet de secours pour {identifiant}") from erreur
         decisions, experience = (), None
-        textes = textes_publication(sujet)
-        print("::warning::Rapport d’apprentissage indisponible. Variantes de référence utilisées.")
-    with etape_publication("Rendu et contrôle de la vidéo"):
-        rendre(sujet, identifiant, sortie, captures, decisions=decisions, experience=experience)
-        fiche = json.loads(sortie.with_suffix(".creation.json").read_text(encoding="utf-8"))
+        try:
+            decisions = appel(session, "GET", "decisions")["experiences"]
+            experience = experience_du_jour(sujet, reservations, decisions)
+            textes = textes_publication(sujet, identifiant, decisions, experience)
+        except (OSError, RuntimeError, KeyError, TypeError, ValueError):
+            decisions, experience = (), None
+            textes = textes_publication(sujet)
+            print("::warning::Rapport d’apprentissage indisponible. Variantes de référence utilisées.")
+        with etape_publication("Rendu et contrôle de la vidéo"):
+            rendre(sujet, identifiant, sortie, captures, decisions=decisions, experience=experience)
+    fiche = json.loads(sortie.with_suffix(".creation.json").read_text(encoding="utf-8"))
     if apercu:
         print(f"Aperçu validé pour {identifiant}.")
         return
@@ -203,7 +211,7 @@ def main():
     cle = os.environ["VIDEO_API_KEY"]
     with requests.Session() as session:
         session.headers["Authorization"] = f"Bearer {cle}"
-        executer(session, cle, jour, args.creneau, args.sortie, maintenant, apercu=args.apercu)
+        executer(session, cle, jour, args.creneau, args.sortie, maintenant, apercu=args.apercu, courts=True)
 
 
 if __name__ == "__main__":

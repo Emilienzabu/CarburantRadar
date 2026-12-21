@@ -316,7 +316,7 @@ def valider_avant_publication(mp4, manifeste, *, sonder_fn=sonder, conteneur_fn=
         except Exception as exc:  # noqa: BLE001 - fail closed : une panne de contrôle refuse la publication
             erreurs.append(f"{nom}:exception_{type(exc).__name__}")
 
-    bornes = {"ville": (7, 13), "astuce": (7, 15), "concours": (7, 15)}
+    bornes = {"ville": (7, 13), "astuce": (7, 15), "concours": (7, 15), "capsule": (7, 16)}
     if format_court is None:
         etape("sonde", lambda: verifier_sonde(sonder_fn(mp4)))
     else:

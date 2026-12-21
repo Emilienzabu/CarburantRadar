@@ -336,3 +336,113 @@ def cadeau(t, times, info):
 
 def P0(u):
     return 1190 * (1 - e((u + 0.34) / 0.34)) if u < 0 else 1150 * e((u - 1.71) / 0.42)
+
+
+def capsule(t, times, info):
+    """Affichage synchronisé avec chaque phrase, deux lignes au maximum."""
+    global d
+    im = bg.copy()
+    d = ImageDraw.Draw(im)
+    i = sum(t >= a for a in times[1:-1])
+    u = max(0, t - times[i])
+
+    title, sub = info["ecrans"][i]
+    box(506, 248, 430, 48, 48, O)
+    txt(
+        245,
+        info.get("titre", "DANS L’APPLI" if info["genre"] == "appli" else "ASTUCE"),
+        40,
+        D,
+    )
+    rows = [title]
+    if font(79, 800).getlength(title) > 840 and " " in title:
+        at = min(
+            (j for j, c in enumerate(title) if c == " "),
+            key=lambda j: abs(j - len(title) / 2),
+        )
+        rows = [title[:at], title[at + 1 :]]
+    for j, line in enumerate(rows):
+        txt(
+            514 + 108 * (j - (len(rows) - 1) / 2) + 65 * (1 - e((u - 0.04 * j) / 0.34)),
+            line,
+            104 if len(rows) == 1 else 85,
+            W,
+        )
+    txt(717, sub, 69, O)
+    if i == 4:
+        for j in range(3):
+            radius = 55 + 176 * ((u * 0.62 + j / 3) % 1)
+            d.ellipse(
+                (506 - radius, 1070 - radius, 506 + radius, 1070 + radius),
+                outline="#634d32",
+                width=5,
+            )
+        for j in range(44):
+            angle = 4 * t - j * 0.02
+            d.line(
+                (506, 1070, 506 + 225 * cos(angle), 1070 + 225 * sin(angle)),
+                (245 - j * 4, 166 - j * 3, 35),
+                6,
+            )
+        for j, (xx, yy) in enumerate([(394, 993), (639, 1032), (483, 1190)]):
+            dot(xx, yy, 26 + 4 * sin(6 * t - j), O)
+            dot(xx, yy, 10, D)
+    elif info["genre"] in ("duel", "evolution"):
+        values = info["source"]["valeurs"]
+        low = min(x["prix"] for x in values)
+        for j, x in enumerate(values):
+            left = 305 + 400 * j
+            height = (
+                300
+                * x["prix"]
+                / max(v["prix"] for v in values)
+                * e((u - 0.08 * j) / 0.55)
+            )
+            highlight = i == j + 1 or (i == 3 and x["prix"] == low)
+            box(
+                left,
+                1200 - height / 2,
+                115,
+                1 + height / 2,
+                min(22, height / 2),
+                O if highlight else "#706450",
+            )
+            txt(1280, info["ecrans"][j + 1][1], 43, W, left)
+        for j in range(3):
+            dot(416 + 90 * j, 842 + 12 * sin(t * 7 - j), 10, O)
+    else:
+        for j in range(3):
+            x = 270 + j * 236
+            y = (
+                1070
+                - 42 * sin(pi * min(1, max(0, (u - 0.08 * j) / 0.5)))
+                + 9 * sin(6 * t + j)
+            )
+            active = i >= j + 1
+            dot(x, y, 96, O if active else "#393744")
+            if active:
+                k = e(u / 0.28) if i == j + 1 else 1
+                if info["ecrans"][0][0].startswith(("3 erreurs", "3 pièges")):
+                    for sign in (-1, 1):
+                        d.line(
+                            [
+                                (x - 39, y - sign * 39),
+                                (x - 39 + 78 * k, y + sign * (78 * k - 39)),
+                            ],
+                            D,
+                            18,
+                        )
+                    continue
+                d.line(
+                    [
+                        (x - 48, y),
+                        (x - 12, y + 36 * k),
+                        (x - 12 + 65 * k, y + 36 * k - 79 * k),
+                    ],
+                    D,
+                    17,
+                )
+            else:
+                txt(y, str(j + 1), 74, W, x)
+    txt(1420, "CarburantRadar" if i < 4 else "carburantradar.fr", 54, O)
+    return im

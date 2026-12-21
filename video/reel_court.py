@@ -9,7 +9,7 @@ from PIL import Image
 import controle_publication as controle
 from courts import scenarios as sc
 from courts.bande_son import mix
-from courts.dessin import route, cadeau
+from courts.dessin import route, cadeau, capsule
 from planning_quotidien import RACINE, fiches_communes, data_fr
 
 
@@ -37,9 +37,42 @@ def scenario(args):
     raise ValueError("Pas assez de stations à comparer")
 
 
-def rendre(info, model, dossier):
+def normaliser_audio(film):
+    """Retouche AAC seulement. Le contrôle final reste obligatoire."""
+    erreurs = controle.verifier_audio(film)
+    if not set(erreurs).intersection({"crete_audio_trop_haute", "loudness_hors_plage"}):
+        return None
+    corrige = film.with_suffix(".normalise.mp4")
+    cmd = [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-i",
+        str(film),
+        "-c:v",
+        "copy",
+        "-af",
+        "loudnorm=I=-15:TP=-2:LRA=7",
+        "-ar",
+        "48000",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        "-movflags",
+        "faststart",
+        "-use_editlist",
+        "0",
+        str(corrige),
+    ]
+    subprocess.run(cmd, check=True)
+    corrige.replace(film)
+    return cmd
+
+
+def rendre(info, model, dossier, slot=None):
     mode = info["type"]
-    dessiner = cadeau if mode == "concours" else route
+    dessiner = {"concours": cadeau, "capsule": capsule}.get(mode, route)
     with TemporaryDirectory() as tmp:
         p = Path(tmp)
         times = mix(mode, p, info["voix"], model)
@@ -92,11 +125,17 @@ def rendre(info, model, dossier):
                 proc.stdin.write(dessiner(j / 60, times, info).tobytes())
         if proc.returncode:
             raise RuntimeError("Encodage interrompu")
+        correction = normaliser_audio(film)
         manifest = p / "reel.manifeste.json"
-        controle.ecrire_manifeste(
-            manifest, controle.construire_manifeste(film, cmd, format_video=mode)
+        trace = controle.construire_manifeste(
+            film, cmd, format_video=mode, slot_id=slot
         )
-        result = controle.valider_avant_publication(film, manifest, format_court=mode)
+        if correction:
+            trace["correction_audio"] = correction
+        controle.ecrire_manifeste(manifest, trace)
+        result = controle.valider_avant_publication(
+            film, manifest, format_court=mode, exiger_slot=slot is not None
+        )
         if not result.accepte:
             raise RuntimeError(result.erreurs)
         (p / "legende.txt").write_text(info["legende"])

@@ -2,3 +2,4 @@ pillow
 numpy
 requests
 edge-tts
+-r courts/requirements.txt

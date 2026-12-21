@@ -1,0 +1,346 @@
+"""Grille éditoriale des deux créneaux, avant réservation."""
+
+from datetime import date, timedelta
+from decimal import Decimal, ROUND_HALF_UP
+from pathlib import Path
+import json, hashlib, os
+import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
+from comparatifs_beige import nom
+from planning_quotidien import (
+    RACINE,
+    data_fr,
+    fiches_communes,
+    fiches_comparaisons,
+    identite_commune,
+)
+from generator.geo import slugify
+from courts.scenarios import astuce, ville, FUEL, mots
+
+# Une ligne par jour, lundi d'abord. Deux sujets distincts même si le soir passe en premier.
+GRILLE = (
+    ("ville", "conseil"),
+    ("evolution", "appli"),
+    ("ville", "conseil"),
+    ("conseil", "duel"),
+    ("ville", "detour"),
+    ("evolution", "conseil"),
+    ("ville", "appli"),
+)
+CONSEILS = [
+    (
+        "3 erreurs avant le plein",
+        "Attendre la réserve",
+        "Ignorer le détour",
+        "Oublier de comparer",
+    ),
+    (
+        "3 réflexes sur la route",
+        "Anticipe les freinages",
+        "Accélère en douceur",
+        "Garde une allure régulière",
+    ),
+    (
+        "3 gestes avant de partir",
+        "Vérifie tes pneus à froid",
+        "Retire le coffre de toit vide",
+        "Repère ta station",
+    ),
+    (
+        "E10 ou SP98 ?",
+        "Consulte le manuel",
+        "Vérifie la compatibilité",
+        "Compare les prix au litre",
+    ),
+    (
+        "3 pièges à la pompe",
+        "Confondre les carburants",
+        "Oublier le prix au litre",
+        "Se fier au dernier plein",
+    ),
+    (
+        "Tu pars en week-end ?",
+        "Prévois tes arrêts",
+        "Compare avant l’autoroute",
+        "Vérifie les horaires",
+    ),
+    (
+        "Le plein coûte plus cher ?",
+        "Compare le prix au litre",
+        "Vérifie le volume acheté",
+        "Regarde la date du prix",
+    ),
+    (
+        "3 détails à vérifier",
+        "Le bon carburant",
+        "La date du prix",
+        "La distance par la route",
+    ),
+]
+APPLI = [
+    (
+        "Tu manques de temps ?",
+        "Ouvre le Radar",
+        "Choisis « Plus rapide »",
+        "Compare le temps et le prix",
+    ),
+    (
+        "Où payer moins cher ?",
+        "Ouvre le Radar",
+        "Choisis « Moins cher »",
+        "Regarde le total avec trajet",
+    ),
+    (
+        "Le prix a baissé ?",
+        "Ouvre le menu",
+        "Va dans « Mes alertes »",
+        "Crée une alerte de prix",
+    ),
+    (
+        "Un plein près du boulot ?",
+        "Ouvre les filtres du Radar",
+        "Choisis ton lieu enregistré",
+        "Compare les stations autour",
+    ),
+]
+
+
+def modele():
+    root = Path(os.environ.get("RUNNER_TEMP", Path.home() / ".cache")) / "cr-siwis"
+    root.mkdir(exist_ok=True, parents=True)
+    with requests.Session() as s:
+        s.mount(
+            "https://",
+            HTTPAdapter(
+                max_retries=Retry(
+                    total=3, backoff_factor=1, status_forcelist=[429, 502, 503, 504]
+                )
+            ),
+        )
+        for suffix, sha in [
+            ("", "b1d946fd68d0347155fa59bce0a018924abbef3c1561181db45ca463d83963ef"),
+            (
+                ".json",
+                "3b3efdbcdcae930c40d8255527170ec5c87bf05e510b67f53d75fd028df40f43",
+            ),
+        ]:
+            path = root / ("fr.onnx" + suffix)
+            if path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() == sha:
+                continue
+            r = s.get(
+                "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx"
+                + suffix,
+                timeout=120,
+            )
+            r.raise_for_status()
+            if hashlib.sha256(r.content).hexdigest() != sha:
+                raise ValueError("Modèle vocal non conforme")
+            path.write_bytes(r.content)
+    return root / "fr.onnx"
+
+
+def capsule(kind, lines, voix, legende):
+    return dict(type="capsule", genre=kind, ecrans=lines, voix=voix, legende=legende)
+
+
+def liste(kind, items):
+    titre, *points = items
+    fin = (
+        "Compare les prix sur Carburant Radar et garde cette vidéo !"
+        if kind == "conseil"
+        else "Essaie sur Carburant Radar et partage ça à un ami !"
+    )
+    return capsule(
+        kind,
+        [(titre, "")]
+        + [(s, f"{j} / 3") for j, s in enumerate(points, 1)]
+        + [
+            (
+                "CarburantRadar",
+                "Garde cette vidéo !" if kind == "conseil" else "Partage à un ami !",
+            )
+        ],
+        [titre]
+        + [
+            s.replace("E10", "E dix").replace(
+                "SP98", "sans plomb quatre-vingt-dix-huit"
+            )
+            + "."
+            for s in points
+        ]
+        + [fin],
+        titre
+        + "\n"
+        + " • ".join(points)
+        + "\nEt toi, tu fais comment ?\ncarburantradar.fr #CarburantRadar #Carburant #Astuce",
+    )
+
+
+def comparaison(kind, f):
+    a, b = f["valeurs"]
+    label, fuel = FUEL[f["carburant"]]
+    villes = list(dict.fromkeys(nom(x["ville"]) for x in (a, b)))
+    duel = kind == "duel"
+
+    def datefr(x):
+        return date.fromisoformat(x["date"]).strftime("%d/%m")
+
+    def prix(x):
+        return f"{x['prix']:.3f}".replace(".", ",") + " €/L"
+
+    def repere(x):
+        return nom(x["ville"]) if duel else datefr(x)
+
+    diff = (Decimal(str(abs(f["ecart"]))) * 50).quantize(
+        Decimal(".01"), rounding=ROUND_HALF_UP
+    )
+    gain = str(diff).replace(".", ",") + " €"
+    parole = mots(int(diff)) + " euros" if diff >= 2 else "un euro" if diff >= 1 else ""
+    cents = int(diff * 100) % 100
+    if cents:
+        parole += " " + mots(cents) + (" centime" if cents == 1 else " centimes")
+    gagnant = min([a, b], key=lambda x: x["prix"])
+    sens = "de moins" if f["ecart"] < 0 else "de plus"
+    intro = " ou ".join(villes) if duel else villes[0]
+    titre = f"{intro} • {label}"
+    question = (
+        f"{intro}, où payer ton {fuel} moins cher ?"
+        if duel
+        else f"{intro}, le prix du {fuel} a changé !"
+    )
+    verdict = nom(gagnant["ville"]) if duel else sens
+    lignes = (
+        [(intro, "Où payer moins cher ?" if duel else "Ça monte ou ça baisse ?")]
+        + [(prix(x), repere(x)) for x in (a, b)]
+        + [
+            (gain, verdict + " sur 50 L" if not duel else "sur 50 L • " + verdict),
+            ("CarburantRadar", "Compare près de toi"),
+        ]
+    )
+    voix = [
+        question,
+        (
+            "Premier arrêt, " + nom(a["ville"]) + "."
+            if duel
+            else "Voici le minimum au premier relevé."
+        ),
+        ("Et à " + nom(b["ville"]) + " ?" if duel else "Et au dernier relevé ?"),
+        (f"{verdict} gagne ! {parole} de moins" if duel else f"{parole} {sens}")
+        + " sur cinquante litres !",
+        "Compare près de toi sur Carburant Radar !",
+    ]
+    leg = (
+        titre
+        + "\n"
+        + "\n".join(
+            f"{nom(x['ville'])} le {x['date']} • minimum {prix(x)} sur {x['stations']} stations"
+            for x in (a, b)
+        )
+    )
+    leg += (
+        f"\n{gain} d’écart sur 50 L. Compare sur carburantradar.fr\n#CarburantRadar #Carburant "
+        + " ".join("#" + slugify(x).replace("-", "") for x in villes)
+    )
+    return dict(
+        capsule(kind, lignes, voix, leg),
+        source=f,
+        titre=label + " • MINIMUM" + (" • " + datefr(a) if duel else " • " + intro),
+    )
+
+
+def selection(jour, creneau, historique, maintenant):
+    kind = GRILLE[jour.weekday()][creneau == "soir"]
+    used = {identite_commune(v) for _, s in historique for v in s.villes}
+    titres = {s.sujet for d, s in historique if jour - d < timedelta(days=12)}
+
+    def pack(cat, info, slugs=(), fuel=None, title=None):
+        return dict(
+            categorie=cat,
+            villes=list(slugs),
+            carburant=fuel,
+            sujet=title,
+            donnees=info,
+            creneau=creneau,
+        )
+
+    if kind == "detour":
+        return pack("avantage", astuce(jour.isocalendar().week), title="detour")
+    if kind in ("duel", "evolution"):
+        hist = json.loads((RACINE / "france/prix-carburant/history.json").read_text())
+        cat = "ville_contre_ville" if kind == "duel" else "ville_avant_maintenant"
+        for s, f in fiches_comparaisons(hist, jour, used):
+            if s.categorie != cat or s.carburant not in FUEL or abs(f["ecart"]) < 0.02:
+                continue
+            if (jour - date.fromisoformat(f["valeurs"][1]["date"])).days > 2:
+                continue
+            if any(len(nom(v)) > 17 for v in s.villes):
+                continue
+            return pack(cat, comparaison(kind, f), s.villes, s.carburant)
+    if kind in ("ville", "duel", "evolution"):
+        catalogue = json.loads((RACINE / "generator/villes.json").read_text())["villes"]
+
+        def candidats():
+            for v in catalogue:
+                if v["pays"] == "france" and identite_commune(v["slug"]) not in used:
+                    yield v
+
+        stations, _ = data_fr.load()
+        choix = [
+            (s, f)
+            for s, f in fiches_communes(candidats(), stations, maintenant)
+            if s.carburant in FUEL
+            and f["prix_max"] - f["prix_litre"] >= 0.02
+            and len(f["adresse"].rsplit(", ", 1)[0]) <= 32
+            and len(f["commune"]) <= 20
+        ]
+        if choix:
+            priorite = ("gazole", "e10", "sp95", "gazole")[jour.toordinal() % 4]
+            s, f = min(
+                choix, key=lambda p: (p[0].carburant != priorite, -p[1]["stations"])
+            )
+            return pack(s.categorie, ville(f, s.carburant), s.villes, s.carburant)
+    cat = "fonctionnement" if kind == "appli" else "astuce"
+    bank = APPLI if kind == "appli" else CONSEILS
+    item = next(
+        (x for x in bank if x[0] not in titres), bank[jour.toordinal() % len(bank)]
+    )
+    return pack(
+        cat, liste("appli" if kind == "appli" else "conseil", item), title=item[0]
+    )
+
+
+def produire(sujet, identifiant, sortie):
+    from reel_court import rendre
+    from metadonnees_video import ecrire_fiche
+    from tempfile import TemporaryDirectory
+    import shutil
+
+    info = sujet["donnees"]
+    sortie.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory() as dossier:
+        root = Path(dossier) / "court"
+        rendre(info, modele(), root, slot=identifiant)
+        for suffix in (".mp4", ".manifeste.json"):
+            shutil.copyfile(root / ("reel" + suffix), sortie.with_suffix(suffix))
+        for nom_fichier in (
+            "controle.jpg",
+            "couverture.jpg",
+            "scenario.json",
+            "legende.txt",
+        ):
+            shutil.copyfile(root / nom_fichier, sortie.parent / nom_fichier)
+    ecrire_fiche(
+        sortie,
+        id_video=identifiant,
+        categorie=sujet["categorie"],
+        villes=sujet["villes"],
+        carburant=sujet["carburant"],
+        sujet=sujet["sujet"],
+        musique=1 if info["type"] == "ville" else 2,
+        voix="fr_FR-siwis-medium",
+        identite_visuelle="ambre-v1",
+        experience=None,
+    )
+    texte = info["legende"]
+    return texte.splitlines()[0][:100], texte, texte

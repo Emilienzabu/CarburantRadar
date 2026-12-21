@@ -30,7 +30,7 @@ def mix(name, path, lines, model):
         j = int(start * R)
         v[j : j + len(x)] = np.tanh(x * 0.24 / x.std()) * 0.69
         start += len(x) / R + 0.045
-    T = round(start + 0.29, 2)
+    T = max(7.25, round(start + 0.29, 2))
 
     rng = np.random.default_rng(22)
 
