@@ -111,6 +111,16 @@ class QuotidienCourt(unittest.TestCase):
                 len(json.loads(sortie.with_suffix(".publications.json").read_text())), 2
             )
 
+    def test_identifiants_absents(self):
+        for refs in ({}, {"instagram": {"video_id": "123"}, "youtube": {"video_id": None}}):
+            reponse = dict(etat="complet", references=refs)
+            controle = quotidien.verifier_references(reponse)
+            self.assertEqual(controle["etat"], "incertain")
+            self.assertEqual(controle["references"], refs)
+            self.assertIn("youtube", controle["detail"])
+        rejoue = dict(etat="complet", references={}, rejoue=True)
+        self.assertIs(quotidien.verifier_references(rejoue), rejoue)
+
     def test_correction_audio(self):
         import subprocess
         import controle_publication as controle

@@ -112,6 +112,17 @@ def etape_publication(nom):
         raise
 
 
+def verifier_references(resultat):
+    # Une réponse rejouée ne crée jamais de nouveaux reçus.
+    if resultat["etat"] != "complet" or resultat.get("rejoue"):
+        return resultat
+    refs = resultat.get("references") or {}
+    absentes = sorted(p for p in PLATEFORMES_ACTIVES if not refs.get(p, {}).get("video_id"))
+    if absentes:
+        return dict(resultat, etat="incertain", detail="identifiant_manquant_" + "_".join(absentes))
+    return resultat
+
+
 def executer(session, cle, jour, creneau, sortie, maintenant, *, apercu=False, courts=False):
     """Un créneau déjà connu conserve son sujet, même si le premier envoi est incertain."""
     identifiant = f"{jour}:{creneau}"
@@ -194,12 +205,13 @@ def executer(session, cle, jour, creneau, sortie, maintenant, *, apercu=False, c
         return
     with etape_publication("Envoi au Worker de publication"):
         resultat = publier(sortie, None, cle, identifiant, textes=textes, url=URL_EDITORIALE)
+    resultat = verifier_references(resultat)
     ecrire_resume(identifiant, {"format": sujet["categorie"]}, resultat)
     manquants = ecrire_recu(sortie, fiche, resultat.get("references", {}), datetime.now(timezone.utc))
     for plateforme in manquants:
         print(f"::warning::Identifiant manquant pour {plateforme}")
     fichier = sortie.with_suffix(".publications.json")
-    if fichier.exists():
+    if any(r.get("video_id") for r in resultat.get("references", {}).values()) and fichier.exists():
         for recu in json.loads(fichier.read_text(encoding="utf-8")):
             try:
                 appel(session, "POST", "recu", json=recu)
