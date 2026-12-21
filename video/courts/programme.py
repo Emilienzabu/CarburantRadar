@@ -16,7 +16,7 @@ from planning_quotidien import (
     identite_commune,
 )
 from generator.geo import slugify
-from courts.scenarios import astuce, ville, FUEL, mots
+from courts.scenarios import ecart_admis, astuce, ville, FUEL, mots
 
 # Une ligne par jour, lundi d'abord. Deux sujets distincts même si le soir passe en premier.
 GRILLE = (
@@ -192,9 +192,10 @@ def comparaison(kind, f):
     def repere(x):
         return nom(x["ville"]) if duel else datefr(x)
 
-    diff = (Decimal(str(abs(f["ecart"]))) * 50).quantize(
-        Decimal(".01"), rounding=ROUND_HALF_UP
-    )
+    variation = Decimal(str(b["prix"])) - Decimal(str(a["prix"]))
+    if not ecart_admis(a["prix"], b["prix"]) or variation != Decimal(str(f["ecart"])):
+        raise ValueError("Écart trop faible ou incohérent")
+    diff = (abs(variation) * 50).quantize(Decimal(".01"), rounding=ROUND_HALF_UP)
     gain = str(diff).replace(".", ",") + " €"
     parole = mots(int(diff)) + " euros" if diff >= 2 else "un euro" if diff >= 1 else ""
     cents = int(diff * 100) % 100
@@ -230,6 +231,38 @@ def comparaison(kind, f):
         + " sur cinquante litres !",
         "Compare près de toi sur Carburant Radar !",
     ]
+    if not duel:
+        mois = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split()
+
+        def quand(x):
+            d = date.fromisoformat(x["date"])
+            return f"{d.day} {mois[d.month-1]}"
+
+        def total(x):
+            return (
+                str(
+                    (Decimal(str(x["prix"])) * 50).quantize(
+                        Decimal(".01"), rounding=ROUND_HALF_UP
+                    )
+                ).replace(".", ",")
+                + " €"
+            )
+
+        action = "baisse" if variation < 0 else "hausse"
+        lignes = [
+            (gain, sens + " sur 50 L"),
+            (total(a), "Le " + quand(a)),
+            (total(b), "Le " + quand(b)),
+            (gain, sens + " sur 50 L"),
+            ("CarburantRadar", "Compare près de toi"),
+        ]
+        voix = [
+            f"{intro}, le {fuel} est en {action} !",
+            f"Le {quand(a)}, voici le prix le plus bas pour cinquante litres.",
+            f"Et le {quand(b)} ?",
+            f"Ça fait {parole} {sens} !",
+            "Compare sur l’appli Carburant Radar !",
+        ]
     leg = (
         titre
         + "\n"
@@ -269,13 +302,22 @@ def selection(jour, creneau, historique, maintenant):
     if kind in ("duel", "evolution"):
         hist = json.loads((RACINE / "france/prix-carburant/history.json").read_text())
         cat = "ville_contre_ville" if kind == "duel" else "ville_avant_maintenant"
+        candidats_comparaison = []
         for s, f in fiches_comparaisons(hist, jour, used):
-            if s.categorie != cat or s.carburant not in FUEL or abs(f["ecart"]) < 0.02:
+            if (
+                s.categorie != cat
+                or s.carburant not in FUEL
+                or not ecart_admis(0, f["ecart"])
+                or min(x["stations"] for x in f["valeurs"]) < 4
+            ):
                 continue
             if (jour - date.fromisoformat(f["valeurs"][1]["date"])).days > 2:
                 continue
             if any(len(nom(v)) > 17 for v in s.villes):
                 continue
+            candidats_comparaison.append((s, f))
+        if candidats_comparaison:
+            s, f = max(candidats_comparaison, key=lambda pair: abs(pair[1]["ecart"]))
             return pack(cat, comparaison(kind, f), s.villes, s.carburant)
     if kind in ("ville", "duel", "evolution"):
         catalogue = json.loads((RACINE / "generator/villes.json").read_text())["villes"]
@@ -290,14 +332,23 @@ def selection(jour, creneau, historique, maintenant):
             (s, f)
             for s, f in fiches_communes(candidats(), stations, maintenant)
             if s.carburant in FUEL
-            and f["prix_max"] - f["prix_litre"] >= 0.02
+            and ecart_admis(f["prix_max"], f["prix_litre"])
+            and f["stations"] >= 4
             and len(f["adresse"].rsplit(", ", 1)[0]) <= 32
             and len(f["commune"]) <= 20
         ]
         if choix:
             priorite = ("gazole", "e10", "sp95", "gazole")[jour.toordinal() % 4]
             s, f = min(
-                choix, key=lambda p: (p[0].carburant != priorite, -p[1]["stations"])
+                choix,
+                key=lambda p: (
+                    -(
+                        Decimal(str(p[1]["prix_max"]))
+                        - Decimal(str(p[1]["prix_litre"]))
+                    ),
+                    p[0].carburant != priorite,
+                    -p[1]["stations"],
+                ),
             )
             return pack(s.categorie, ville(f, s.carburant), s.villes, s.carburant)
     cat = "fonctionnement" if kind == "appli" else "astuce"

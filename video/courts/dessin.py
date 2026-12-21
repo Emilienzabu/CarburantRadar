@@ -387,7 +387,23 @@ def capsule(t, times, info):
         for j, (xx, yy) in enumerate([(394, 993), (639, 1032), (483, 1190)]):
             dot(xx, yy, 26 + 4 * sin(6 * t - j), O)
             dot(xx, yy, 10, D)
-    elif info["genre"] in ("duel", "evolution"):
+    elif info["genre"] == "evolution":
+        # Deux repères identiques à chaque plan, avec leur prix au litre.
+        for j, x in enumerate(info["source"]["valeurs"]):
+            y = 910 + 240 * j
+            actif = i == j + 1
+            box(506, y, 410, 97, 32, O if actif else "#252535")
+            couleur = D if actif else W
+            txt(y - 28, info["ecrans"][j + 1][1], 43, couleur, 316)
+            txt(y + 32, f"{x['prix']:.3f} €/L".replace(".", ","), 41, couleur, 316, 600)
+            txt(y, info["ecrans"][j + 1][0], 70, couleur if actif else O, 720)
+        baisse = info["source"]["ecart"] < 0
+        y = 1030 + 7 * sin(6 * t)
+        k = 1 if baisse else -1
+        dot(506, y, 43, O)
+        d.line([(506, y - 23 * k), (506, y + 19 * k)], D, 8)
+        d.line([(486, y), (506, y + 21 * k), (526, y)], D, 8)
+    elif info["genre"] == "duel":
         values = info["source"]["valeurs"]
         low = min(x["prix"] for x in values)
         for j, x in enumerate(values):

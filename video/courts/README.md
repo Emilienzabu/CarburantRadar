@@ -47,3 +47,8 @@ par SHA-256. Source de la voix : SIWIS French Speech Synthesis Database,
 https://datashare.is.ed.ac.uk/handle/10283/2353 (CC BY 4.0).
 Les variantes de musique et hashtag de l'ancienne identité sont écartées sur
 cette grille pour ne pas attribuer aux nouveaux rendus les expériences précédentes.
+
+Les formats ville, évolution et duel privilégient le plus grand écart disponible
+parmi les candidats éligibles, avec au moins quatre stations par relevé et un
+écart minimum de 0,100 €/L (5 € sur 50 L). L’évolution compare les minima
+communaux à deux dates. Les stations disponibles peuvent changer entre les relevés.

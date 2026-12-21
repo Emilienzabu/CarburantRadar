@@ -25,18 +25,18 @@ class QuotidienCourt(unittest.TestCase):
         self.assertNotEqual(a["sujet"], b["sujet"])
 
     def test_ecarts(self):
-        a = dict(ville="reims", date="2026-12-14", prix=1.81, stations=4)
+        a = dict(ville="reims", date="2026-12-14", prix=1.85, stations=4)
         b = dict(a, date="2026-12-21", prix=1.75)
         info = comparaison(
-            "evolution", dict(valeurs=[a, b], carburant="gazole", ecart=-0.06)
+            "evolution", dict(valeurs=[a, b], carburant="gazole", ecart=-0.10)
         )
-        self.assertEqual(info["ecrans"][3], ("3,00 €", "de moins sur 50 L"))
+        self.assertEqual(info["ecrans"][3], ("5,00 €", "de moins sur 50 L"))
         info = comparaison(
             "duel",
             dict(
                 valeurs=[a, dict(b, ville="nantes", date=a["date"])],
                 carburant="gazole",
-                ecart=-0.06,
+                ecart=-0.10,
             ),
         )
         self.assertIn("Nantes", info["ecrans"][3][1])
@@ -129,3 +129,27 @@ class QuotidienCourt(unittest.TestCase):
             self.assertTrue(normaliser_audio(film))
             self.assertFalse(controle.verifier_audio(film))
             self.assertIsNone(normaliser_audio(film))
+
+    def test_seuil_et_hausse(self):
+        from courts.scenarios import ecart_admis
+
+        for valeur in (1.805, 1.899, 1.701):
+            self.assertFalse(ecart_admis(1.8, valeur))
+        self.assertTrue(ecart_admis(1.8, 1.9))
+        self.assertTrue(ecart_admis(1.9, 1.8))
+        a = dict(ville="reims", date="2026-12-14", prix=1.8, stations=4)
+        b = dict(a, date="2026-12-21", prix=1.95)
+        f = dict(valeurs=[a, b], carburant="gazole", ecart=0.15)
+        info = comparaison("evolution", f)
+        self.assertEqual(
+            info["ecrans"][1:4],
+            [
+                ("90,00 €", "Le 14 décembre"),
+                ("97,50 €", "Le 21 décembre"),
+                ("7,50 €", "de plus sur 50 L"),
+            ],
+        )
+        with self.assertRaises(ValueError):
+            comparaison(
+                "evolution", dict(f, valeurs=[a, dict(b, prix=1.805)], ecart=0.005)
+            )

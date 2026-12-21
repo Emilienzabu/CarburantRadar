@@ -16,13 +16,20 @@ def mots(n):
     return num2words(n, lang="fr")
 
 
+SEUIL_LITRE = D("0.100")
+
+
+def ecart_admis(a, b):
+    return abs(D(str(a)) - D(str(b))) >= SEUIL_LITRE
+
+
 def ville(f, code):
     label, oral = FUEL[code]
     nom = f["commune"]
     n = f["stations"]
     bas, haut = map(lambda x: D(str(x)), (f["prix_litre"], f["prix_max"]))
     delta = ((haut - bas) * 50).quantize(D(".01"), rounding=ROUND_HALF_UP)
-    if n < 2 or delta <= 0 or bas <= 0:
+    if n < 2 or haut - bas < SEUIL_LITRE or bas <= 0:
         raise ValueError("Écart non exploitable")
     euros = int(delta)
     cent = int((delta - euros) * 100)
