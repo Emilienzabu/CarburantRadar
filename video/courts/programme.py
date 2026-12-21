@@ -16,6 +16,7 @@ from planning_quotidien import (
     identite_commune,
 )
 from generator.geo import slugify
+from courts.audience import potentiels, priorite as rang, recentes
 from courts.scenarios import ecart_admis, astuce, ville, FUEL, mots
 
 # Une ligne par jour, lundi d'abord. Deux sujets distincts même si le soir passe en premier.
@@ -282,9 +283,10 @@ def comparaison(kind, f):
     )
 
 
-def selection(jour, creneau, historique, maintenant):
+def selection(jour, creneau, historique, maintenant, mesures=()):
     kind = GRILLE[jour.weekday()][creneau == "soir"]
-    used = {identite_commune(v) for _, s in historique for v in s.villes}
+    used = recentes(jour, historique)
+    scores = potentiels(mesures) if kind in ("ville", "duel", "evolution") else {}
     titres = {s.sujet for d, s in historique if jour - d < timedelta(days=12)}
 
     def pack(cat, info, slugs=(), fuel=None, title=None):
@@ -303,7 +305,9 @@ def selection(jour, creneau, historique, maintenant):
         hist = json.loads((RACINE / "france/prix-carburant/history.json").read_text())
         cat = "ville_contre_ville" if kind == "duel" else "ville_avant_maintenant"
         candidats_comparaison = []
-        for s, f in fiches_comparaisons(hist, jour, used):
+        for s, f in fiches_comparaisons(
+            hist, jour, used, audience=scores if kind == "duel" else None
+        ):
             if (
                 s.categorie != cat
                 or s.carburant not in FUEL
@@ -317,7 +321,10 @@ def selection(jour, creneau, historique, maintenant):
                 continue
             candidats_comparaison.append((s, f))
         if candidats_comparaison:
-            s, f = max(candidats_comparaison, key=lambda pair: abs(pair[1]["ecart"]))
+            s, f = max(
+                candidats_comparaison,
+                key=lambda pair: rang(pair[0].villes, scores, pair[1]["ecart"]),
+            )
             return pack(cat, comparaison(kind, f), s.villes, s.carburant)
     if kind in ("ville", "duel", "evolution"):
         catalogue = json.loads((RACINE / "generator/villes.json").read_text())["villes"]
@@ -339,15 +346,17 @@ def selection(jour, creneau, historique, maintenant):
         ]
         if choix:
             priorite = ("gazole", "e10", "sp95", "gazole")[jour.toordinal() % 4]
-            s, f = min(
+            s, f = max(
                 choix,
                 key=lambda p: (
-                    -(
+                    rang(
+                        p[0].villes,
+                        scores,
                         Decimal(str(p[1]["prix_max"]))
-                        - Decimal(str(p[1]["prix_litre"]))
+                        - Decimal(str(p[1]["prix_litre"])),
                     ),
-                    p[0].carburant != priorite,
-                    -p[1]["stations"],
+                    p[0].carburant == priorite,
+                    p[1]["stations"],
                 ),
             )
             return pack(s.categorie, ville(f, s.carburant), s.villes, s.carburant)

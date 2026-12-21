@@ -128,7 +128,12 @@ def executer(session, cle, jour, creneau, sortie, maintenant, *, apercu=False, c
         from courts.programme import selection, produire
         experience = None
         with etape_publication("Sélection du sujet court"):
-            sujet = selection(jour, creneau, historique, maintenant)
+            def mesures():
+                try:
+                    yield from pages(session, "mesures")
+                except (OSError, RuntimeError, KeyError, TypeError, ValueError):
+                    print("::warning::Statistiques incomplètes, utilisation des données disponibles.")
+            sujet = selection(jour, creneau, historique, maintenant, mesures())
         with etape_publication("Rendu et contrôle du Reel court"):
             textes = produire(sujet, identifiant, sortie)
     else:

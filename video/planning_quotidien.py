@@ -63,7 +63,7 @@ def fiches_communes(villes, stations, maintenant):
                               "verifie_le": maintenant.isoformat()}
 
 
-def fiches_comparaisons(historique, jour, villes_utilisees):
+def fiches_comparaisons(historique, jour, villes_utilisees, *, audience=None):
     dates = sorted(d for d in historique["days"] if d <= jour.isoformat())
     if not dates:
         return
@@ -76,6 +76,12 @@ def fiches_comparaisons(historique, jour, villes_utilisees):
                         if identite_commune(v) not in villes_utilisees and carburant in donnees
                         and donnees[carburant][0] == "c" and donnees[carburant][1] >= 2)
         paires = [((a, derniere), (b, derniere)) for a, b in zip(villes, villes[1:])]
+        if audience:
+            # Autoriser les duels entre villes populaires éloignées dans l’alphabet.
+            principales = sorted((v for v in villes if jours[derniere][v][carburant][1] >= 4),
+                                 key=lambda v: -audience.get(identite_commune(v), 1))[:40]
+            paires.extend(((a, derniere), (b, derniere)) for i, a in enumerate(principales)
+                          for b in principales[i+1:] if identite_commune(a) != identite_commune(b))
         if precedente:
             paires += [((ville, precedente), (ville, derniere)) for ville in villes]
         for gauche, droite in paires:

@@ -52,3 +52,9 @@ Les formats ville, évolution et duel privilégient le plus grand écart disponi
 parmi les candidats éligibles, avec au moins quatre stations par relevé et un
 écart minimum de 0,100 €/L (5 € sur 50 L). L’évolution compare les minima
 communaux à deux dates. Les stations disponibles peuvent changer entre les relevés.
+
+Après filtrage des prix, le classement privilégie le potentiel d’audience. Les poids
+initiaux du catalogue et le signal fourni pour Saint-Denis sont ajustés selon
+les médianes de vues Instagram organiques à J+1 des sujets à ville unique.
+Les duels utilisent la moyenne des deux scores. Le bonus lié au prix est plafonné
+à 30 centimes par litre. Une ville redevient éligible après 21 jours.
