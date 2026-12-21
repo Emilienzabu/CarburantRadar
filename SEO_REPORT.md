@@ -1,20 +1,20 @@
 # SEO_REPORT — pages générées
 
-Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 21/12/2026 16:49 UTC. Rapport déterministe (aucun horodatage de génération).
+Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 21/12/2026 18:38 UTC. Rapport déterministe (aucun horodatage de génération).
 
 ## Volumétrie
 
 | Indicateur | Valeur |
 |---|---|
-| Pages France générées par le nouveau système | 471 |
+| Pages France générées par le nouveau système | 470 |
 | Pages villes (France) | 187 dont 186 indexables et 1 en noindex |
 | — dont communes ajoutées automatiquement (hors villes.json) | 84 |
 | Pages départements | 83 |
 | Pages régions | 13 |
-| Pages ville + carburant | 187 |
+| Pages ville + carburant | 186 |
 | — dont Gazole | 69 |
 | — dont SP95 | 2 |
-| — dont SP98 | 50 |
+| — dont SP98 | 49 |
 | — dont E10 | 55 |
 | — dont E85 | 11 |
 | — dont GPL | 0 |
@@ -47,10 +47,10 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 | Balise | Valeurs distinctes / pages |
 |---|---|
-| Titles | 471 / 471 |
-| Meta descriptions | 471 / 471 |
-| H1 | 471 / 471 |
-| Canonicals | 471 / 471 |
+| Titles | 470 / 470 |
+| Meta descriptions | 470 / 470 |
+| H1 | 470 / 470 |
+| Canonicals | 470 / 470 |
 
 ## Qualité du contenu
 
@@ -63,7 +63,7 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 ## Maillage interne (pages France générées)
 
-- Liens internes distincts au total : 4793 ; moyenne par page : 10.2
+- Liens internes distincts au total : 4784 ; moyenne par page : 10.2
 - Pages orphelines indexables : 0 ; pages noindex non liées : 3
 
 ## Pages les plus / moins riches (villes)
@@ -88,7 +88,7 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 - Pages villes : contenu unique moyen 51 % (min 41 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
 - Pages ville + carburant : contenu unique moyen 34 % (min 24 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
-- Pages départements / régions : contenu unique moyen 45 % (min 34 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
+- Pages départements / régions : contenu unique moyen 45 % (min 35 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
 
 ## Validation
 
