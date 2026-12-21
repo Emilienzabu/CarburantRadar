@@ -1,5 +1,5 @@
 /** Extension du Worker video-automation. Les jetons sociaux restent dans Cloudflare. */
-const jours = [1, 3, 7, 14, 30];
+const jours = [1, 2, 3, 7, 14, 30];
 const json = (value, status = 200) => Response.json(value, {status, headers: {'Cache-Control': 'no-store'}});
 
 function valide(p) {
@@ -41,6 +41,13 @@ async function compteurs(p, env) {
     const data = await api(url + '/insights?metric=views,likes,comments,shares', options);
     const m = Object.fromEntries(data.data.map(x => [x.name, x.values?.[0]?.value]));
     stats = {vues: m.views, likes: m.likes, commentaires: m.comments, partages: m.shares};
+    // Ces métriques dépendent des autorisations et de la version de Meta.
+    try {
+      const extra = await api(url + '/insights?metric=saved,ig_reels_avg_watch_time', options);
+      const valeurs = Object.fromEntries(extra.data.map(x => [x.name, x.values?.[0]?.value]));
+      stats.enregistrements = valeurs.saved;
+      stats.visionnage_moyen_ms = valeurs.ig_reels_avg_watch_time;
+    } catch { /* Garder les compteurs disponibles. */ }
     try { textes = [(await api(url + '?fields=caption', options)).caption]; } catch { textes = []; }
   }
   const nombres = Object.fromEntries(Object.entries(stats)

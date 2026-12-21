@@ -23,7 +23,7 @@ def ecart_admis(a, b):
     return abs(D(str(a)) - D(str(b))) >= SEUIL_LITRE
 
 
-def ville(f, code):
+def ville(f, code, variante=0):
     label, oral = FUEL[code]
     nom = f["commune"]
     n = f["stations"]
@@ -57,6 +57,8 @@ def ville(f, code):
         else "Aux " + nom[4:] if nom.startswith("Les ") else "À " + nom
     )
     phrase = f"{localisation}, {gain.strip()} d’écart sur cinquante litres de {oral} !"
+    if variante:
+        phrase = f"{gain.strip()} d’écart pour cinquante litres de {oral}, {localisation[0].lower() + localisation[1:]} !"
     return dict(
         type="ville",
         titre=nom.upper() + " / " + label.upper(),
@@ -79,7 +81,7 @@ def ville(f, code):
                 f"Envoie ça à un pote de {nom} !",
             ),
         ],
-        legende=f"{nom} • {montant} d’écart sur 50 L de {label}.\nMinimum parmi {n} stations avec un prix récent au {date_str} • {prix} au {rue}, {lieu}.\nCompare sur carburantradar.fr. Tu fais ton plein où ?\n#CarburantRadar #Carburant #{label.replace('-','')} #"
+        legende=f"{nom} • {montant} d’écart sur 50 L de {label}.\nMinimum parmi {n} stations avec un prix récent au {date_str} • {prix} au {rue}, {lieu}.\nCompare les prix sur carburantradar.fr.\n#CarburantRadar #Carburant #{label.replace('-','')} #"
         + re.sub(r"\W", "", nom),
         source=f,
     )

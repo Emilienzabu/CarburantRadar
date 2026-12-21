@@ -40,9 +40,10 @@ Login avec un compte professionnel et la version Graph choisie par
 
 Renouveler les jetons hors du script. Exécuter un seul collecteur à la fois,
 au moins toutes les six heures. Il conserve un relevé de compteurs cumulés par
-vidéo et par plateforme à **J+1, J+3, J+7, J+14 et J+30**. Chaque fenêtre dure
+vidéo et par plateforme à **J+1, J+2, J+3, J+7, J+14 et J+30**. Chaque fenêtre dure
 douze heures après l'échéance, en temps écoulé. Les échecs peuvent être
 retentés dans cette fenêtre. Un relevé manqué reste absent du rapport.
+Le Worker Instagram conserve aussi les enregistrements et le visionnage moyen en millisecondes quand Meta les fournit. Leur absence ne vaut pas zéro.
 Si la plateforme fournit le texte publié, le collecteur relève ses hashtags.
 Sinon il garde ceux du reçu, lorsqu'ils sont connus. Les hashtags observés à
 J+30 peuvent différer de ceux exposés au lancement si la légende a changé.

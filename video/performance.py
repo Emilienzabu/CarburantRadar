@@ -13,7 +13,7 @@ from statistics import median
 PLATEFORMES = {"youtube", "instagram", "tiktok"}
 PLATEFORMES_ACTIVES = frozenset({"youtube", "instagram"})
 AGE_MIN_H, AGE_MAX_H = 168, 180
-HORIZONS = {j: (j * 24, j * 24 + 12) for j in (1, 3, 7, 14, 30)}
+HORIZONS = {j: (j * 24, j * 24 + 12) for j in (1, 2, 3, 7, 14, 30)}
 MIN_PAIRES = 30
 MIN_GAIN = 0.15
 

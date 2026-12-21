@@ -34,7 +34,7 @@ class TestCollecteHorizons(unittest.TestCase):
 
     def test_suit_la_meme_video_jusqu_a_j30(self):
         mesures = []
-        jours = (1, 3, 7, 14, 30)
+        jours = (1, 2, 3, 7, 14, 30)
         self.lire.side_effect = [{"vues": j * 10} for j in jours]
         for j in jours:
             self.assertEqual(self.releve(j * 24 + 2, mesures), [])

@@ -22,12 +22,12 @@ from courts.scenarios import ecart_admis, astuce, ville, FUEL, mots
 # Une ligne par jour, lundi d'abord. Deux sujets distincts même si le soir passe en premier.
 GRILLE = (
     ("ville", "conseil"),
-    ("evolution", "appli"),
+    ("evolution", "conseil"),
     ("ville", "conseil"),
     ("conseil", "duel"),
     ("ville", "detour"),
-    ("evolution", "conseil"),
-    ("ville", "appli"),
+    ("appli", "conseil"),
+    ("ville", "conseil"),
 )
 CONSEILS = [
     (
@@ -78,7 +78,29 @@ CONSEILS = [
         "La date du prix",
         "La distance par la route",
     ),
+    ("Tu roules en ville ?", "Regarde loin devant", "Relâche tôt l’accélérateur", "Évite les départs brusques"),
+    ("Un long trajet demain ?", "Vérifie la pression à froid", "Adapte-la à la charge", "Suis les valeurs du constructeur"),
+    ("Ton détour vaut le coup ?", "Calcule le gain au litre", "Multiplie par les litres", "Déduis le coût du trajet"),
+    ("Le prix date de quand ?", "Regarde la date affichée", "Compare le même carburant", "Vérifie le prix à la pompe"),
+    ("Tu fais un petit plein ?", "Choisis le volume voulu", "Compare le coût total", "Compte aussi le retour"),
+    ("Tu prends l’autoroute ?", "Compare avant de partir", "Repère les aires", "Anticipe ta pause"),
 ]
+ACCROCHES = {
+    "3 erreurs avant le plein": "Tu fais ces 3 erreurs ?",
+    "3 réflexes sur la route": "Comment consommer moins ?",
+    "3 gestes avant de partir": "Prêt à prendre la route ?",
+    "E10 ou SP98 ?": "Quel carburant choisir ?",
+    "3 pièges à la pompe": "À la pompe, attention !",
+    "Tu pars en week-end ?": "3 réflexes avant le départ",
+    "Le plein coûte plus cher ?": "Pourquoi ce plein coûte plus ?",
+    "3 détails à vérifier": "Tu compares deux stations ?",
+    "Tu roules en ville ?": "3 gestes en ville",
+    "Un long trajet demain ?": "Tes pneus sont prêts ?",
+    "Ton détour vaut le coup ?": "Un détour pour économiser ?",
+    "Le prix date de quand ?": "Ce prix est à jour ?",
+    "Tu fais un petit plein ?": "Juste quelques litres ?",
+    "Tu prends l’autoroute ?": "Où faire une pause ?",
+}
 APPLI = [
     (
         "Tu manques de temps ?",
@@ -145,13 +167,18 @@ def capsule(kind, lines, voix, legende):
     return dict(type="capsule", genre=kind, ecrans=lines, voix=voix, legende=legende)
 
 
-def liste(kind, items):
+def liste(kind, items, variante=0):
     titre, *points = items
-    fin = (
-        "Compare les prix sur Carburant Radar et garde cette vidéo !"
-        if kind == "conseil"
-        else "Essaie sur Carburant Radar et partage ça à un ami !"
-    )
+    if kind == "conseil":
+        if variante % 2:
+            titre = ACCROCHES.get(titre, titre)
+        action, fin = [
+            ("Garde cette vidéo !", "Sur Carburant Radar, tu compares les prix. Garde cette vidéo !"),
+            ("Abonne-toi !", "Carburant Radar compare les prix. Abonne-toi pour la suite !"),
+            ("Envoie à un ami !", "Carburant Radar compare les prix. Envoie ça à un ami !"),
+        ][variante % 3]
+    else:
+        action, fin = "Essaie l’appli !", "Essaie cette fonction sur l’appli Carburant Radar !"
     return capsule(
         kind,
         [(titre, "")]
@@ -159,7 +186,7 @@ def liste(kind, items):
         + [
             (
                 "CarburantRadar",
-                "Garde cette vidéo !" if kind == "conseil" else "Partage à un ami !",
+                action,
             )
         ],
         [titre]
@@ -174,7 +201,7 @@ def liste(kind, items):
         titre
         + "\n"
         + " • ".join(points)
-        + "\nEt toi, tu fais comment ?\ncarburantradar.fr #CarburantRadar #Carburant #Astuce",
+        + f"\n{action}\ncarburantradar.fr #CarburantRadar #Carburant",
     )
 
 
@@ -287,7 +314,7 @@ def selection(jour, creneau, historique, maintenant, mesures=()):
     kind = GRILLE[jour.weekday()][creneau == "soir"]
     used = recentes(jour, historique)
     scores = potentiels(mesures) if kind in ("ville", "duel", "evolution") else {}
-    titres = {s.sujet for d, s in historique if jour - d < timedelta(days=12)}
+    titres = {s.sujet for d, s in historique if jour - d < timedelta(days=15)}
 
     def pack(cat, info, slugs=(), fuel=None, title=None):
         return dict(
@@ -359,14 +386,14 @@ def selection(jour, creneau, historique, maintenant, mesures=()):
                     p[1]["stations"],
                 ),
             )
-            return pack(s.categorie, ville(f, s.carburant), s.villes, s.carburant)
+            return pack(s.categorie, ville(f, s.carburant, jour.toordinal() % 2), s.villes, s.carburant)
     cat = "fonctionnement" if kind == "appli" else "astuce"
     bank = APPLI if kind == "appli" else CONSEILS
     item = next(
         (x for x in bank if x[0] not in titres), bank[jour.toordinal() % len(bank)]
     )
     return pack(
-        cat, liste("appli" if kind == "appli" else "conseil", item), title=item[0]
+        cat, liste("appli" if kind == "appli" else "conseil", item, jour.toordinal() + (creneau == "soir")), title=item[0]
     )
 
 

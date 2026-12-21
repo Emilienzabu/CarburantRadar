@@ -14,9 +14,20 @@ class QuotidienCourt(unittest.TestCase):
     instant = datetime(2026, 12, 21, 17, tzinfo=PARIS)
 
     def test_deux_creneaux_distincts(self):
+        from collections import Counter
+        self.assertEqual(Counter(x for jour in GRILLE for x in jour),
+                         dict(conseil=6, ville=4, evolution=1, duel=1, detour=1, appli=1))
         self.assertEqual(len(GRILLE), 7)
         for matin, soir in GRILLE:
             self.assertNotEqual(matin, soir)
+
+    def test_accroches(self):
+        from courts.programme import CONSEILS, liste
+        for item in CONSEILS:
+            a, b = [liste("conseil", item, i) for i in (0, 1)]
+            self.assertNotEqual(a["voix"][0], b["voix"][0])
+            self.assertEqual(a["voix"][1:4], b["voix"][1:4])
+            self.assertEqual(b["voix"][0], b["ecrans"][0][0])
 
     def test_varier(self):
         j = self.instant.date()

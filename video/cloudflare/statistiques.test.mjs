@@ -40,15 +40,15 @@ test('reprise après échec et concurrence à chaque horizon', async () => {
   assert.equal((await appeler('recu',{...pub,id_video:'autre'})).status,409);
   assert.equal((await appeler('relever',pub,async()=>{throw Error()})).status,502);
   const lire=async()=>({vues:0,hashtags:['#reel'],hashtags_source:'plateforme'});
-  for (const jour of [1,3,7,14,30]) {
+  for (const jour of [1,2,3,7,14,30]) {
     const reponses=await Promise.all([1,2].map(()=>appeler('relever',pub,lire,jour*24)));
     const etats=await Promise.all(reponses.map(async r=>(await r.json()).statut));
     assert.deepEqual(etats.sort(),['deja_releve','releve']);
   }
   assert.equal((await (await appeler('relever',pub,lire,30*24+12)).json()).statut,'hors_fenetre');
   const {lignes}=await (await appeler('mesures')).json();
-  assert.equal(lignes.length,5);
-  assert.deepEqual(lignes.map(l=>l.horizon_jours),[1,3,7,14,30]);
+  assert.equal(lignes.length,6);
+  assert.deepEqual(lignes.map(l=>l.horizon_jours),[1,2,3,7,14,30]);
   assert.equal(lignes[0].musique,4);
   assert.equal(lignes[0].vues,0);
   assert.deepEqual(lignes[0].hashtags,['#reel']);
@@ -97,4 +97,23 @@ test('adaptateur Instagram conserve les hashtags du reçu si la légende est ina
   assert.equal(m.partages,0);
   assert.deepEqual(m.hashtags,['#test']);
   assert.equal(m.hashtags_source,'texte_envoye');
+});
+
+test('Instagram à 48 h avec et sans durée de visionnage', async t => {
+  const {pub,appeler,env}=fixture();
+  Object.assign(pub,{plateforme:'instagram',video_id:'12345'});
+  env.CONFIG_KV={get:async()=>JSON.stringify({access_token:'test'})};
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.includes('metric=saved') && url.includes('12345')) throw Error();
+    const m=url.includes('metric=saved') ? {saved:2,ig_reels_avg_watch_time:3500} : {views:100};
+    return Response.json({data:Object.entries(m).map(([name,value])=>({name,values:[{value}]}))});
+  });
+  for (const video_id of ['12345','67890']) {
+    const fiche={...pub,video_id,id_video:video_id};
+    await appeler('recu',fiche);
+    assert.equal((await appeler('relever',fiche,undefined,48)).status,200);
+  }
+  const {lignes}=await (await appeler('mesures')).json();
+  assert.deepEqual(lignes.map(m=>[m.vues,m.visionnage_moyen_ms,m.enregistrements]),
+    [[100,undefined,undefined],[100,3500,2]]);
 });
