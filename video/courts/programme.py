@@ -314,8 +314,8 @@ def comparaison(kind, f):
     )
 
 
-def selection(jour, creneau, historique, maintenant, mesures=()):
-    kind = GRILLE[jour.weekday()][creneau == "soir"]
+def selection(jour, creneau, historique, maintenant, mesures=(), *, format_choisi=None):
+    kind = format_choisi or GRILLE[jour.weekday()][creneau == "soir"]
     used = recentes(jour, historique)
     scores = potentiels(mesures) if kind in ("ville", "duel", "evolution") else {}
     titres = {s.sujet for d, s in historique if jour - d < timedelta(days=15)}

@@ -128,12 +128,25 @@ def executer(session, cle, jour, creneau, sortie, maintenant, *, apercu=False, c
         from courts.programme import selection, produire
         experience = None
         with etape_publication("Sélection du sujet court"):
-            def mesures():
-                try:
-                    yield from pages(session, "mesures")
-                except (OSError, RuntimeError, KeyError, TypeError, ValueError):
-                    print("::warning::Statistiques incomplètes, utilisation des données disponibles.")
-            sujet = selection(jour, creneau, historique, maintenant, mesures())
+            from courts.adaptation import decision, attente
+            from courts.programme import GRILLE
+            import time
+            choix = GRILLE[jour.weekday()][creneau == "soir"]
+            cible, mesures = None, []
+            try:
+                mesures = list(pages(session, "mesures"))
+                choix, cible = decision(mesures, jour, creneau, choix)
+            except (OSError, RuntimeError, KeyError, TypeError, ValueError, AttributeError, OverflowError):
+                mesures = []
+                print("::warning::Statistiques indisponibles, grille habituelle.")
+            if not apercu and os.getenv("GITHUB_EVENT_NAME") == "schedule":
+                delai = attente(datetime.now(PARIS), cible)
+                if delai:
+                    time.sleep(delai)
+                    maintenant = datetime.now(PARIS)
+                    if maintenant.date() != jour:
+                        return
+            sujet = selection(jour, creneau, historique, maintenant, mesures, format_choisi=choix)
         with etape_publication("Rendu et contrôle du Reel court"):
             textes = produire(sujet, identifiant, sortie)
     else:

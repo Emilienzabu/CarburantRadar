@@ -138,3 +138,18 @@ style, catégorie et échéance (24 h, 48 h, 7 jours). Chaque échéance couvre 
 Les lignes par accroche et par heure de confirmation à Paris décrivent le même
 ensemble sous deux angles. Ne pas additionner ces lignes. Chaque métrique donne
 son propre effectif. Un effectif nul indique une donnée indisponible.
+
+## Ajustement hebdomadaire des créneaux
+
+Le lundi à Paris sert de date de référence aux 28 jours de fenêtres J+2 closes.
+Seules les vidéos Instagram organiques ambre-v1 sont comparées. Le même choix
+sert aux deux plateformes. Il faut 25 % de vues médianes supplémentaires sans
+baisse du visionnage médian, avec au moins huit mesures de chaque indicateur
+par format. Seul le vendredi matin (ville vers conseil) ou le samedi soir
+(conseil vers ville) peut changer. Le délai de réutilisation des villes reste intact.
+
+Pour un même format et créneau, il faut quatre observations par heure comparée
+et le même avantage face à la deuxième heure. Les heures observées sont celles
+de confirmation à Paris. Le lancement planifié peut attendre au maximum une
+heure avant le rendu, sans rattrapage si la cible est passée. Une confirmation
+peut donc arriver plus tard. Aucun changement de fréquence ni nouvel envoi.
