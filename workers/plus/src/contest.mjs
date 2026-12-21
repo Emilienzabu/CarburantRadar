@@ -11,15 +11,25 @@ export function contestWindow(env, now) {
   return {open: opensAt <= now && now < closesAt, opensAt, closesAt};
 }
 
-export function registerContest(ledger, env, data, now) {
+const contactEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const publicEntry = /^ig:[a-z0-9._]{1,30}$/;
+
+export function registerContest(ledger, env, data, now, direct = false) {
   const edition = contestWindow(env, now);
   if (!edition.open) throw new LedgerError('contest_closed', 409);
   const name = typeof data.name === 'string' ? data.name.trim() : '';
   const instagram = typeof data.instagram === 'string' ? data.instagram.trim().replace(/^@/, '').toLowerCase() : '';
+  const email = typeof data.email === 'string' ? data.email.trim() : '';
   if (!/^[\p{L}\p{M}\p{N}_. -]{2,30}$/u.test(name) || !/[\p{L}\p{N}]/u.test(name) ||
       !/^[a-z0-9._]{1,30}$/.test(instagram) || data.follows !== true ||
-      typeof data.email !== 'string' || data.email.length > 254) throw new LedgerError('contest_invalid');
-  ledger.registerContest(edition.opensAt, data.account, data.email, name, instagram, now);
+      email.length > 254 || !contactEmail.test(email)) throw new LedgerError('contest_invalid');
+  if (direct) {
+    if (!/^[a-f0-9]{64}$/.test(data.rateKey)) throw new LedgerError('contest_invalid');
+    ledger.limit(data.rateKey, 'contest-entry', now, 12, 3600000);
+    ledger.registerContest(edition.opensAt, 'ig:' + instagram, email, name, instagram, now);
+  } else {
+    ledger.registerContest(edition.opensAt, data.account, email, name, instagram, now);
+  }
   return {registered: true};
 }
 
@@ -32,7 +42,7 @@ export async function contestAdminAction(ledger, env, action, data, now) {
     return {...ledger.contestAdmin(edition, offset), canDraw: now >= closesAt, mailEnabled: contestMailEnabled(env)};
   }
   if (action === '/contest/verify') {
-    if (!/^[a-f0-9]{64}$/.test(data.account) || typeof data.verified !== 'boolean') throw new LedgerError('invalid_request');
+    if (!(/^[a-f0-9]{64}$/.test(data.account) || publicEntry.test(data.account)) || typeof data.verified !== 'boolean') throw new LedgerError('invalid_request');
     ledger.verifyContest(edition, data.account, data.verified);
     return {updated: true};
   }

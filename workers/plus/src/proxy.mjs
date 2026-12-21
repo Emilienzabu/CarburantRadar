@@ -2,7 +2,7 @@ import {guestAccount} from './guest-credits.mjs';
 import {contestAdminRoutes} from './contest.mjs';
 
 const operationRoutes = new Set(['/trip', '/trip/complete', '/alerts/add', '/alerts/edit', '/alerts/renew', '/alerts/toggle', '/alerts/remove']);
-const routes = new Set(['/contest/status', '/contest/register', '/status', '/claim', '/preview', '/redeem', '/issue', '/gifts', '/gifts/uses', '/checkout', '/portal',
+const routes = new Set(['/contest/status', '/contest/register', '/contest/enter', '/status', '/claim', '/preview', '/redeem', '/issue', '/gifts', '/gifts/uses', '/checkout', '/portal',
   '/stripe/webhook', '/radar', '/analysis', '/trip/available', '/simulation/start', '/simulation/finish', ...operationRoutes, ...contestAdminRoutes]);
 
 export async function accountIdentity(email, created) {
@@ -45,6 +45,14 @@ export async function forwardPlus(request, env, headers, authenticate, isAdmin, 
     forwardedHeaders.authorization = 'Bearer ' + env.PLUS_ADMIN_TOKEN;
     payload = await request.json().catch(() => null);
     if (!payload || Array.isArray(payload) || typeof payload !== 'object') return fail('invalid_request', 400);
+  } else if (action === '/contest/enter') {
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body) || JSON.stringify(body).length > 1500) {
+      return fail('contest_invalid', 400);
+    }
+    const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+    payload = {email: body.email, name: body.name, instagram: body.instagram, follows: body.follows,
+      rateKey: await accountIdentity('contest:' + ip, 0)};
   } else if (action !== '/contest/status') {
     const authorization = request.headers.get('Authorization');
     const guest = authorization?.startsWith('Bearer guest.') ? await guestAccount(authorization, env.PLUS_ADMIN_TOKEN) : null;

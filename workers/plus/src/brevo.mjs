@@ -142,12 +142,14 @@ export function contestMailEnabled(env) {
   return env.CONTEST_MAIL_LIVE === '1' && Boolean(env.BREVO_API_KEY);
 }
 
-export async function sendContestPrize(env, {email, code}) {
+export async function sendContestPrize(env, {email, code, account}) {
   if (!contestMailEnabled(env) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
       !/^(?:[A-F0-9]{4}-){5}[A-F0-9]{4}$/.test(code)) throw new Error('Mail unavailable');
   const link = productionOrigin + '/france/#cadeau=' + code;
   const subject = 'Tu as gagné un mois de CarburantRadar Plus';
-  const instructions = 'Connecte-toi au compte utilisé pour le concours. Sélectionne « Vérifier le code », puis « Activer le code ».';
+  const instructions = account?.startsWith('ig:')
+    ? 'Connecte-toi ou crée un compte CarburantRadar. Sélectionne « Vérifier le code », puis « Activer le code ». Le code est utilisable une seule fois.'
+    : 'Connecte-toi au compte utilisé pour le concours. Sélectionne « Vérifier le code », puis « Activer le code ».';
   return deliverMessage(env, {
     sender, to: [{email}], subject,
     textContent: subject + '\n\nTon code personnel : ' + code + '\n\n' + instructions + '\n' + link,

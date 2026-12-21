@@ -1058,6 +1058,30 @@ test('proxy requires the entered address to match the authenticated account', as
   assert.equal((await result.json()).error, 'contest_email_mismatch');
 });
 
+test('direct contest entry needs only a contact address and a verified Instagram subscription', async () => {
+  const store = ledger();
+  const end = contestStart + 4 * 86400000;
+  const entry = {email: 'contact@example.org', name: 'Camille', instagram: '@Camille.test', follows: true};
+  const env = {PLUS: {fetch: (target, init) => handleRequest(new Request(target, init), store, adminToken, contestStart, contestEnv)}};
+  const enter = body => forwardPlus(new Request('https://example.org/plus/contest/enter', {
+    method: 'POST', headers: {'CF-Connecting-IP': '192.0.2.1'}, body: JSON.stringify(body),
+  }), env, {}, () => assert.fail('sign-in requested'));
+  assert.equal((await enter({...entry, email: 'invalid'})).status, 400);
+  assert.deepEqual(await (await enter(entry)).json(), {registered: true});
+  assert.deepEqual(await (await enter({...entry, instagram: 'camille.test', email: 'other@example.org'})).json(), {registered: true});
+  assert.equal(store.contestAdmin(contestStart, 0).entries.length, 1);
+  await assert.rejects(store.drawContest(contestStart, end), {message: 'contest_no_eligible_entries'});
+  const verified = await handleRequest(request('/contest/verify', {account: 'ig:camille.test', verified: true}, {authorization: 'Bearer ' + adminToken}),
+    store, adminToken, contestStart, contestEnv);
+  assert.equal(verified.status, 200);
+  assert.equal((await store.drawContest(contestStart, end)).name, 'Camille');
+  const delivery = store.startContestDelivery(contestStart);
+  assert.equal(delivery.email, entry.email);
+  assert.equal((await store.preview('different-cr-account', delivery.code, end)).months, 1);
+  await store.redeem('different-cr-account', delivery.code, end);
+  await assert.rejects(store.redeem('second-cr-account', delivery.code, end), {message: 'code_used_up'});
+});
+
 test('contest admin requires authorization and waits for closure', async () => {
   const store = ledger();
   const result = await handleRequest(request('/contest/draw', {}), store, adminToken, contestStart, contestEnv);

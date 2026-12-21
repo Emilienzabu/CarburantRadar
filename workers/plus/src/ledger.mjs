@@ -218,8 +218,11 @@ export class PlusLedger {
   }
 
   registerContest(edition, account, email, name, instagram, now) {
-    this.sql.exec(`INSERT INTO contest_entry VALUES (?, ?, ?, ?, ?, ?)
-      ON CONFLICT(edition, account) DO NOTHING`, edition, account, email, name, instagram, now);
+    this.sql.exec(`INSERT INTO contest_entry
+      SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS
+        (SELECT 1 FROM contest_entry WHERE edition = ? AND instagram = ?)
+      ON CONFLICT(edition, account) DO NOTHING`, edition, account, email, name, instagram, now,
+      edition, instagram);
   }
 
   contestAdmin(edition, offset) {
@@ -264,7 +267,7 @@ export class PlusLedger {
 
   startContestDelivery(edition) {
     return this.transaction(() => {
-      const winner = this.row('SELECT email, code, delivery FROM contest_winner WHERE edition = ?', edition);
+      const winner = this.row('SELECT email, code, delivery, account FROM contest_winner WHERE edition = ?', edition);
       if (winner?.delivery !== 'pending') throw new LedgerError('contest_delivery_unavailable', 409);
       this.sql.exec("UPDATE contest_winner SET delivery = 'sending' WHERE edition = ?", edition);
       return winner;
@@ -765,7 +768,7 @@ export class PlusLedger {
     const code = this.row('SELECT * FROM gift_code WHERE hash = ?', hash);
     if (!code) throw new LedgerError('code_invalid', 404);
     const winner = this.row('SELECT account FROM contest_winner WHERE hash = ?', hash);
-    if (winner && winner.account !== account) throw new LedgerError('code_invalid', 404);
+    if (winner && !winner.account.startsWith('ig:') && winner.account !== account) throw new LedgerError('code_invalid', 404);
     if (this.row('SELECT 1 FROM gift_use WHERE hash = ? AND account = ?', hash, account)) {
       throw new LedgerError('code_used', 409);
     }

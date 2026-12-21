@@ -141,10 +141,13 @@ export async function migrationProxyFetch(request, env, ctx) {
       if (pathname === '/plus/stripe/webhook') {
         return await forwardPlus(request, env, headers, identity, () => false);
       }
-      const body = await boundedJson(request, 12000);
+      const directContest = pathname === '/plus/contest/enter';
+      if (directContest && !network) return reply({error: 'rate_limited'}, 429);
+      const body = await boundedJson(request, directContest ? 1500 : 12000);
       if (!body) return reply({error: 'invalid_request'}, 400);
       const safe = new Request(request.url, {method: 'POST', headers: {'Content-Type': 'application/json',
-        Authorization: request.headers.get('Authorization') || ''}, body: JSON.stringify(body)});
+        Authorization: request.headers.get('Authorization') || '',
+        ...(directContest ? {'CF-Connecting-IP': ip} : {})}, body: JSON.stringify(body)});
       return await forwardPlus(safe, env, headers, identity, () => false);
     }
     if (oldAccountRoutes.has(pathname) && request.method === 'POST') {

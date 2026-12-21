@@ -29,6 +29,18 @@
     button.button { border: 0; cursor: pointer; font: inherit; font-weight: 750; justify-self: start }
     button:disabled { opacity: .7; cursor: wait }
     a:focus-visible { outline: 3px solid #fff5e7; outline-offset: 4px }
+
+    .entry-step { display:grid; grid-template-columns:1.75rem minmax(0,1fr); gap:.7rem; align-items:start; padding:.85rem; background:#24252c; border:1px solid #444047; border-radius:.9rem }
+    .entry-step label { font-weight:700 }
+    .entry-step small { display:block; margin-top:.4rem; color:#d5c9bd; line-height:1.4 }
+    .step-icon { display:grid; place-items:center; inline-size:1.6rem; block-size:1.6rem; border-radius:50%; background:#213b2d; color:#a3edb7; font-weight:800 }
+    .follow-check { display:flex; align-items:start; gap:.65rem; min-height:44px; padding:.55rem .1rem; cursor:pointer }
+    .follow-check input { flex:none; inline-size:1.2rem; block-size:1.2rem; accent-color:#ffb12d }
+    form .button { justify-self:stretch; min-height:44px }
+    #retour { background:#24252c; border:1px solid #554233; border-radius:.7rem; padding:.75rem }
+    :where(button,a,label),:where(button,a,label) * { -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent }
+    input { -webkit-user-select:text;user-select:text }
+    :where(button,input):focus-visible { outline:2px solid #ffb12d;outline-offset:3px }
   </style>
 </head>
 <body>
@@ -41,19 +53,38 @@
     <section aria-labelledby="inscriptions">
       <h2 id="inscriptions">Inscriptions fermées</h2>
       <p id="calendrier">Un tirage a lieu tous les deux mois. À chaque édition, tu as quatre jours à compter de l’ouverture pour t’inscrire. La date de la prochaine édition sera affichée ici.</p>
-      <p id="connexion" hidden><a class="button" href="../france/">Ouvrir CarburantRadar pour me connecter</a></p>
       <form id="participation" hidden>
-        <label>E-mail de ton compte <input name="email" type="email" maxlength="254" autocomplete="email" required></label>
-        <label>Pseudo public <input name="name" maxlength="30" minlength="2" required></label>
-        <label>Pseudo Instagram <input name="instagram" maxlength="31" required></label>
-        <label><input name="follows" type="checkbox" required> Je suis le compte Instagram de CarburantRadar.</label>
-        <p>Si tu gagnes, seul ton pseudo public pourra être annoncé dans le Reel. Ton e-mail servira à te contacter.</p>
+        <div class="entry-step">
+          <span class="step-icon" aria-hidden="true">✓</span>
+          <div>
+            <label for="contest-instagram">Ton pseudo Instagram</label>
+            <input id="contest-instagram" name="instagram" placeholder="@tonpseudo" maxlength="31" autocapitalize="none" spellcheck="false" aria-describedby="instagram-help" required>
+            <small id="instagram-help">On vérifiera que ce compte est abonné à CarburantRadar avant le tirage.</small>
+          </div>
+        </div>
+        <div class="entry-step">
+          <span class="step-icon" aria-hidden="true">✓</span>
+          <div>
+            <label for="contest-name">Ton pseudo public</label>
+            <input id="contest-name" name="name" placeholder="Ex. Alex" maxlength="30" minlength="2" aria-describedby="name-help" required>
+            <small id="name-help">C’est le nom qui sera annoncé dans le Reel si tu gagnes.</small>
+          </div>
+        </div>
+        <div class="entry-step">
+          <span class="step-icon" aria-hidden="true">✓</span>
+          <div>
+            <label for="contest-email">Ton e-mail de contact</label>
+            <input id="contest-email" name="email" placeholder="toi@exemple.fr" type="email" maxlength="254" autocomplete="email" aria-describedby="email-help" required>
+            <small id="email-help">Si tu gagnes, tu recevras ton code à cette adresse. Elle peut être différente de celle de ton compte CarburantRadar.</small>
+          </div>
+        </div>
+        <label class="follow-check"><input name="follows" type="checkbox" required><span>Je suis le compte Instagram de CarburantRadar.</span></label>
         <button type="submit" class="button">M’inscrire au concours</button>
       </form>
       <p id="retour" role="status" hidden></p>
     </section>
     <a class="button" href="../">Découvrir CarburantRadar</a>
   </main>
-  <script src="inscription.js" defer></script>
+  <script src="inscription.js?v=direct" defer></script>
 </body>
 </html>

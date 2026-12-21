@@ -88,6 +88,7 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
     if (!data || typeof data !== 'object' || Array.isArray(data)) return reply({error: 'invalid_request'}, 400);
     if (contestAdminRoutes.has(pathname)) return reply(await contestAdminAction(ledger, billingEnv, pathname, data, now));
     if (pathname === '/contest/status') return reply(contestWindow(billingEnv, now));
+    if (pathname === '/contest/enter') return reply(registerContest(ledger, billingEnv, data, now, true));
     if (pathname === '/issue') return reply(await ledger.issue(data, now), 201);
     if (pathname === '/gifts' || pathname === '/gifts/uses') {
       const offset = data.offset ?? 0;
