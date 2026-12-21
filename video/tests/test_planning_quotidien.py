@@ -33,6 +33,7 @@ class PlanQuotidien(unittest.TestCase):
         self.assertEqual((sujet.villes, sujet.carburant), (("lyon",), "e10"))
         self.assertEqual((fiche["prix_litre"], fiche["stations"]), (1.65, 2))
         self.assertIn("1 rue Test", fiche["adresse"])
+        self.assertEqual(fiche["prix_max"], 1.69)
 
     def test_deux_sujets_et_exclusion_des_communes_deja_utilisees(self):
         releves = [station("1", 1.65), station("2", 1.69)]

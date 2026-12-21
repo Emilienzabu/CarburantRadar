@@ -298,7 +298,7 @@ def verifier_manifeste(manifeste, mp4, *, exiger_slot=False):
 # ---------- point d'entrée unique ----------
 
 def valider_avant_publication(mp4, manifeste, *, sonder_fn=sonder, conteneur_fn=verifier_conteneur,
-                              decodage_fn=verifier_decodage, audio_fn=verifier_audio, exiger_slot=False):
+                              decodage_fn=verifier_decodage, audio_fn=verifier_audio, exiger_slot=False, format_court=None):
     """Exécute TOUS les contrôles sans s'arrêter au premier échec ; toute exception devient une erreur."""
     mp4, manifeste = Path(mp4), Path(manifeste)
     if not mp4.is_file():
@@ -316,7 +316,12 @@ def valider_avant_publication(mp4, manifeste, *, sonder_fn=sonder, conteneur_fn=
         except Exception as exc:  # noqa: BLE001 - fail closed : une panne de contrôle refuse la publication
             erreurs.append(f"{nom}:exception_{type(exc).__name__}")
 
-    etape("sonde", lambda: verifier_sonde(sonder_fn(mp4)))
+    bornes = {"ville": (7, 13), "astuce": (7, 15), "concours": (7, 15)}
+    if format_court is None:
+        etape("sonde", lambda: verifier_sonde(sonder_fn(mp4)))
+    else:
+        mini, maxi = bornes[format_court]
+        etape("sonde", lambda: verifier_sonde(sonder_fn(mp4), duree_min=mini, duree_max=maxi))
     etape("conteneur", lambda: conteneur_fn(mp4))
     etape("decodage", lambda: decodage_fn(mp4))
     etape("audio", lambda: audio_fn(mp4))
@@ -328,6 +333,8 @@ def valider_avant_publication(mp4, manifeste, *, sonder_fn=sonder, conteneur_fn=
             donnees = json.loads(manifeste.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return ("manifeste_illisible",)
+        if format_court and donnees.get("format") != format_court:
+            return ("format_court_incoherent",)
         return verifier_manifeste(donnees, mp4, exiger_slot=exiger_slot)
     etape("manifeste", _manifeste)
     return _resultat(erreurs)

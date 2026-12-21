@@ -40,23 +40,24 @@ def workflow_script():
 
 
 def args_du_workflow(evenement, publier, fmt, creneau="", ville="", carburant="", horaire="40 6 * * *",
-                     planning=False):
+                     planning=False, diagnostic=False):
     """Arguments réellement construits par le workflow (la dernière ligne python est remplacée par un affichage)."""
     script = workflow_script()
     aiguille = 'python video/generate_video.py "${ARGS[@]}"'
     assert script.count(aiguille) == 1
     script = script.replace(aiguille, 'if [ ${#ARGS[@]} -gt 0 ]; then printf "<%s>\\n" "${ARGS[@]}"; fi')
     commande = "exec python video/quotidien.py"
-    assert script.count(commande) == 1
+    assert script.count(commande) == 3  # diagnostic, publication manuelle et planification
     simulation = ('gh() { printf "%s\\n" "2026-11-24T11:00:00Z"; }\n'
                   'quotidien() { printf "<%s>\\n" "$@"; exit 0; }\n')
     script = simulation + script.replace("python -m pip install playwright==1.65.2", ":")
     script = script.replace(commande, "quotidien video/quotidien.py")
     env = {**os.environ, "EVENEMENT": evenement, "PUBLIER": publier, "FORMAT": fmt,
            "CRENEAU": creneau, "VILLE": ville, "CARBURANT": carburant, "HORAIRE_PREVU": horaire,
+           "DIAGNOSTIC_EDITORIAL": "true" if diagnostic else "false",
            "PLANNING_ACTIF": "true" if planning else "false"}
     r = subprocess.run(["bash", "-e", "-c", script], env=env, text=True, capture_output=True)
-    assert r.returncode == 0, r.stderr
+    assert r.returncode == 0, r.stderr + r.stdout
     return [x[1:-1] for x in r.stdout.splitlines() if x.startswith("<") and x.endswith(">")]
 
 
@@ -133,12 +134,21 @@ class GardeAvecLeWorkflowReel(unittest.TestCase):
         for params in [("schedule", "", "", ""), ("schedule", "", "planning", "auto"),
                        ("schedule", "", "ville", "", "marseille", "gazole"),
                        ("workflow_dispatch", "true", "ville", "", "paris", "e10"),
-                       ("workflow_dispatch", "true", "classement"), ("workflow_dispatch", "true", "planning"),
+                       ("workflow_dispatch", "true", "classement"),
                        ("workflow_dispatch", "true", "astuce", "soir")]:
             with self.subTest(params=params):
                 a = self.resultat(*params)
                 self.assertTrue(a.publier)
                 self.assertEqual((a.format, a.ville, a.carburant), ("astuce", None, None))
+
+    def test_planning_manuel_exige_un_creneau_et_distingue_apercu(self):
+        with self.assertRaisesRegex(AssertionError, "Choisir matin ou soir"):
+            args_du_workflow("workflow_dispatch", "true", "planning")
+        for diagnostic in (True, False):
+            argv = args_du_workflow("workflow_dispatch", "true", "planning", "matin", diagnostic=diagnostic)
+            self.assertEqual(argv[0], "video/quotidien.py")
+            self.assertEqual("--apercu" in argv, diagnostic)
+            self.assertEqual(argv[argv.index("--creneau") + 1], "matin")
 
     def test_deux_declenchements_retardes_gardent_deux_sujets(self):
         from datetime import date

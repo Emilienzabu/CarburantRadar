@@ -1,0 +1,4 @@
+-r ../requirements.txt
+piper-tts==1.9.1
+scipy>=1.12
+num2words==0.5.14

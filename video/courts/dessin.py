@@ -1,0 +1,338 @@
+from PIL import Image, ImageDraw, ImageFont
+from math import sin, cos, pi
+from functools import lru_cache
+import numpy as np
+from pathlib import Path
+
+O = "#f5a623"
+D = "#16161f"
+W = "#e8e8f0"
+G = "#f5a623"
+P = "#ff7920"
+y, x = np.mgrid[:1920, :1080]
+bg = Image.fromarray(
+    np.uint8(
+        [10, 10, 15]
+        + np.exp(-(((x - 500) / 620) ** 2 + ((y - 1020) / 630) ** 2))[..., None]
+        * [27, 22, 22]
+    )
+)
+
+
+@lru_cache(None)
+def font(n, w):
+    f = ImageFont.truetype(str(Path(__file__).with_name("Outfit.ttf")), n)
+    f.set_variation_by_axes([w])
+    return f
+
+
+def txt(y, s, n, c=W, x=506, w=800):
+    width = 850 if x == 506 else 530
+    while font(n, w).getlength(s) > width and n > 34:
+        n -= 2
+    if font(n, w).getlength(s) > width:
+        raise ValueError(f"Texte trop long : {s}")
+    d.text((x, y), s, c, font(n, w), anchor="mm")
+
+
+def box(x, y, a, b, r, c, o=None):
+    d.rounded_rectangle((x - a, y - b, x + a, y + b), r, c, o, 4)
+
+
+def dot(x, y, r, c):
+    d.ellipse((x - r, y - r, x + r, y + r), c)
+
+
+def e(t):
+    return 1 - (1 - max(0, min(t, 1))) ** 3
+
+
+def route(t, times, info):
+    city = info["type"] == "ville"
+    T = times[-1]
+    global d
+    im = bg.copy()
+    d = ImageDraw.Draw(im)
+    i = sum(t >= a for a in times[1:4])
+    u = t - times[i]
+    k = e(u / 0.41)
+    box(506, 245, 430, 48, 48, O)
+    txt(242, info["titre"], 39, D)
+    a, b, c, h = info["ecrans"][i]
+    txt(
+        450 + 38 * (1 - k),
+        a,
+        163 if len(a) < 6 else 136 if city else 119,
+        G if i != 3 or city else "#ffb85a",
+    )
+    txt(610, b, 66 if len(b) > 20 else 73)
+    for j in range(12):
+        x = (j * 110 - t * 64) % 1320 - 140
+        H = 70 + abs(sin(j * 11)) * 157
+        box(x, 1130 - H / 2, 50, H / 2, 9, "#252535")
+        for l in range(3):
+            for r in range(int(H // 50)):
+                box(
+                    x + l * 27 - 27,
+                    1150 - H + r * 45,
+                    7,
+                    10,
+                    2,
+                    "#46464f" if (j + l + r) % 3 else "#87673e",
+                )
+    d.rectangle((0, 1120, 1080, 1203), "#353540")
+    for j in range(10):
+        x = (j * 130 - 435 * t) % 1300 - 150
+        box(x, 1160, 33, 5, 4, W)
+    # animated petrol pump
+    x = 757 + 360 * (1 - e((t - 0.05) / 0.64))
+    d.line([(x + 64, 897), (x + 130, 916), (x + 130, 1056), (x + 86, 1056)], O, 16)
+    box(x, 948, 92, 170, 23, O)
+    box(x, 859, 72, 57, 12, D)
+    txt(857, "€/L", 50, W, x)
+    box(x, 1105, 116, 17, 9, "#eb7027")
+    txt(995, info["carburant"][0] if city else "€", 88, D, x)
+    # spinning coins
+    for j in range(3 if city else 2):
+        p = (t * 0.64 + j / 3) % 1
+        q = 170 + 420 * p
+        y = 965 - 202 * sin(p * pi)
+        f = 8 + 34 * abs(cos(p * 10))
+        box(q, y, f, 44, min(40, f), "#ffd56c", "#e4831c")
+        if f > 23:
+            txt(y, "€", 53, "#88450a", q)
+    x = 290 + 32 * sin(t * 3) - 560 * (1 - e(t / 0.9)) + 64 * sin(t * 1.6)
+    y = 1039 + 3 * sin(24 * t)
+    d.polygon([(x - 158, y), (x - 88, y - 105), (x + 51, y - 105), (x + 144, y)], G)
+    d.polygon(
+        [(x - 120, y - 14), (x - 75, y - 90), (x - 22, y - 90), (x - 22, y - 14)], D
+    )
+    d.polygon(
+        [(x - 6, y - 90), (x + 42, y - 90), (x + 110, y - 14), (x - 6, y - 14)], D
+    )
+    box(x, y + 17, 200, 53, 35, G)
+    box(x + 174, y, 24, 12, 10, W)
+    for q in [x - 122, x + 120]:
+        dot(q, 1100, 51, D)
+        dot(q, 1100, 31, W)
+        dot(q, 1100, 22, "#36374c")
+        dot(q + 14 * cos(16 * t), 1100 + 14 * sin(16 * t), 6, G)
+    if not city and i in (1, 2):
+        im.paste(bg.crop((0, 699, 1080, 1210)), (0, 699))
+        box(506, 953, 430, 232, 44, "#16161f")
+        for l in range(8):
+            d.line((100, 760 + 55 * l, 915, 760 + 55 * l), "#313149", 3)
+            d.line((145 + 101 * l, 740, 145 + 101 * l, 1165), "#313149", 3)
+        pts = [(194 + 615 * j / 100, 958 - 132 * sin(j * pi / 50)) for j in range(101)]
+        d.line(pts, "#53546e", 23)
+        l = min(100, int(100 * max(0, u) / 0.78)) if i == 1 else 100
+        if i == 1 and u > 0.78:
+            l = max(0, int(100 * (1 - (u - 0.78) / 0.8)))
+        d.line(pts[: l + 1], G if i == 1 else "#ffb85a", 16)
+        for xx in (194, 809):
+            dot(xx, 958, 24, W)
+        if i == 1:
+            xx, yy = pts[l]
+            dot(xx, yy, 37, O)
+            dot(xx, yy, 18, D)
+
+        else:
+            box(506, 953, 245, 78, 34, D)
+            txt(949, "2 € − 3 €", 79 + int(3 * sin(t * 8)), W)
+    if not city and i == 3:
+        im.paste(bg.crop((0, 697, 1080, 1212)), (0, 697))
+        box(506, 959, 321, 222, 48, D, "#484854")
+        for j, (label, price) in enumerate(
+            [("Pompe", "+2 €"), ("Détour", "−3 €"), ("Bilan", "−1 €")]
+        ):
+            y = 832 + 124 * j
+            txt(y, label, 58, W, 346)
+            txt(y, price, 65, O, 665 + 50 * (1 - e((u - 0.23 * j) / 0.4)))
+        if t >= times[4]:
+            im.paste(bg.crop((0, 170, 1080, 1490)), (0, 170))
+            txt(470, "Envoie ça", 130, O)
+            txt(617, info["partage"][0], 76, W)
+            txt(719, info["partage"][1], 94, W)
+            p = (t - times[4]) / (T - times[4])
+            x = 302 + 420 * p
+            y = 1110 - 175 * p + 45 * sin(p * 6.28)
+            d.line([(x - 230, y + 80), (x - 120, y + 30)], W, 9)
+            d.polygon(
+                [
+                    (x - 144, y - 39),
+                    (x + 152, y - 123),
+                    (x + 14, y + 134),
+                    (x - 18, y + 25),
+                ],
+                O,
+            )
+            d.line([(x - 18, y + 25), (x + 92, y - 78)], D, 9)
+            c = "CarburantRadar"
+    txt(1300, c, 65 if len(c) > 20 else 81, O)
+    txt(1400, h, 54, W, w=600)
+    txt(
+        1584,
+        (
+            info["date"] + "   •   CarburantRadar"
+            if city
+            else "CarburantRadar   •   Trajet"
+        ),
+        40,
+        "#bcbcc9",
+        w=600,
+    )
+    return im
+
+
+def cadeau(t, times, info):
+    t = float(np.interp(t, times, [0, 1.98, 4.52, 7.8, 11.51]))
+    global d
+    im = bg.copy()
+    d = ImageDraw.Draw(im)
+    for i in range(24):
+        x = (i * 313) % 1080
+        y = (i * 117 - t * 65) % 1920
+        dot(x, y, 3 + i % 4, "#393940")
+    box(506, 248, 202, 45, 45, O)
+    txt(246, "JEU CONCOURS", 38, D)
+    for i, (start, end, a, b) in enumerate(
+        [
+            (0, 1.98, "1 MOIS", "À GAGNER"),
+            (1.98, 4.52, "RECHERCHES", "ILLIMITÉES"),
+            (4.52, 7.8, "COMMENT", "PARTICIPER ?"),
+        ]
+    ):
+        if start <= t < end or (i == 0 and t >= 11.30):
+            x = 506
+            txt(425, a, [163, 110, 125][i], W, x, 900)
+            txt(580, b, [138, 137, 123][i], O, x, 900)
+    header = im.crop((0, 0, 1080, 668))
+    footer = im.crop((0, 1495, 1080, 1920))
+    if t < 2.18 or t > 11.17:
+        u = t if t < 3 else t - 11.51
+        z = e((u - 0.35) / 0.48)
+        x = 506 + 14 * sin(40 * u) * (1 - z)
+        y = 1090 + 70 * sin(max(0, min(1, u / 0.35)) * pi) + 1100 * z + P0(u)
+        box(x, y, 220, 171, 32, "#df550d")
+        box(x, y - 16, 220, 157, 30, O)
+        box(x, y, 39, 170, 1, "#ffecbb")
+        l = y - 150 - 2600 * z
+        box(x, l, 244, 54, 18, "#ff7b12")
+        box(x, l, 43, 54, 4, W)
+        for s in [-1, 1]:
+            h = x + s * 71
+            d.ellipse((h - 73, l - 153, h + 73, l - 36), outline=W, width=29)
+        if z:
+            for j in range(44):
+                a = j * 2.4
+                r = (270 + j % 9 * 47) * z
+                q = x + r * cos(a)
+                h = 1060 + r * sin(a) + 400 * (u - 0.5) ** 2
+                d.line(
+                    (q, h, q + 18 * sin(a + 8 * u), h + 26 * cos(a + 8 * u)),
+                    [G, O, P, W][j % 4],
+                    11,
+                )
+            cy = 1390 - 405 * z + 17 * sin(8 * u) - 1300 * e((u - 1.77) / 0.41)
+            box(506, cy, 369, 161, 46, "#ff8715")
+            box(506, cy - 14, 369, 157, 46, O, W)
+            txt(cy - 67, "CarburantRadar", 76, D)
+            txt(cy + 52, "PLUS", 118, D, 506, 900)
+    if 1.8 < t < 4.75:
+        h = 1000 + 860 * (1 - e((t - 1.8) / 0.43)) - 1460 * e((t - 4.32) / 0.43)
+        for r in [300, 222, 144, 65]:
+            d.ellipse(
+                (506 - r, h - r, 506 + r, h + r),
+                fill="#16161f",
+                outline="#704923",
+                width=4,
+            )
+        for j in range(65):
+            a = t * 5 - j * 0.017
+            c = "#%02x%02x%02x" % (245 - j * 3, 166 - j * 2, 35)
+            d.line((506, h, 506 + 298 * cos(a), h + 298 * sin(a)), c, 6)
+        dot(506, h, 23, W)
+        for j, (x, y) in enumerate([(367, -89), (664, -54), (540, 143)]):
+            k = e((t - 2.32 - j * 0.49) / 0.27)
+            if k:
+                y += h - 93 * (1 - k) + 9 * sin(7 * t + j)
+                dot(x, y, 57, O)
+                d.polygon([(x - 48, y + 31), (x + 48, y + 31), (x, y + 90)], O)
+                dot(x, y, 23, D)
+    if t > 4.32:
+        for i, s in enumerate(["Abonne-toi", "Lien en bio"]):
+            u = t - 4.36 - i * 1.12
+            x = 506 + 1100 * (1 - e(u / 0.38)) - 1220 * e((t - 7.56 - i * 0.09) / 0.34)
+            y = 876 + 264 * i
+            box(x, y, 394, 111, 40, "#16161f", "#454550")
+            dot(x - 296, y, 49, G if u > 0.6 else P)
+            txt(y - 25, s, 72, W, x + 58)
+            txt(
+                y + 51,
+                ["@carburantradar", "Remplis le formulaire"][i],
+                41,
+                O,
+                x + 58,
+                600,
+            )
+            k = e((u - 0.59) / 0.28)
+            if k:
+                d.line(
+                    [
+                        (x - 321, y),
+                        (x - 301, y + 19 * k),
+                        (x - 301 + 34 * k, y + 19 * k - 42 * k),
+                    ],
+                    D,
+                    11,
+                )
+            else:
+                txt(y, str(i + 1), 52, W, x - 296)
+        if 6.24 < t < 7.57:
+            x = 506 + 23 * sin(7 * t)
+            y = 1304 + 14 * cos(7 * t)
+            d.polygon(
+                [
+                    (x - 20, y + 48),
+                    (x - 19, y),
+                    (x - 49, y),
+                    (x, y - 42),
+                    (x + 49, y),
+                    (x + 19, y),
+                    (x + 20, y + 48),
+                ],
+                G,
+            )
+    im.paste(header, (0, 0))
+    im.paste(footer, (0, 1495))
+    if 7.8 <= t < 11.30:
+        txt(425, "INSCRIPTIONS", 108, W)
+        txt(574, "OUVERTES", 135, O)
+        y = 996 + 480 * (1 - e((t - 7.8) / 0.4)) + 10 * sin(7 * t)
+        box(506, y, 291, 233, 45, W)
+        box(506, y - 155, 291, 77, 34, O)
+        txt(y - 155, info["jour"], 60, D)
+        txt(y + 21, info["numero"], 179, D)
+        txt(y + 158, info["mois"], 51, D)
+        for x in [340, 672]:
+            box(x, y - 232, 20, 45, 19, D)
+        for j in range(10):
+            a = t + j * pi / 5
+            dot(506 + 359 * cos(a), y + 318 * sin(a), 8, O)
+    box(506, 1425, 421, 65, 57, D)
+    txt(
+        1422,
+        (
+            "Lien en bio"
+            if 7.8 <= t < 11.3
+            else info["limite"] if t < 1.91 or t > 4.4 else "0 crédit dépensé"
+        ),
+        52,
+        G,
+    )
+    txt(1555, "CarburantRadar Plus", 46, W, w=600)
+    return im
+
+
+def P0(u):
+    return 1190 * (1 - e((u + 0.34) / 0.34)) if u < 0 else 1150 * e((u - 1.71) / 0.42)

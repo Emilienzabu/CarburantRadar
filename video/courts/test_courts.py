@@ -1,0 +1,36 @@
+import unittest
+from courts.scenarios import concours, astuce, ville, PARIS, datetime
+
+
+class Courts(unittest.TestCase):
+    def test_calendrier(self):
+        s = dict(open=True, opensAt=1797721200000, closesAt=1798066800000)
+        c = concours(s, datetime(2026, 12, 23, 23, 59, tzinfo=PARIS))
+        self.assertEqual((c["jour"], c["numero"]), ("MERCREDI", "23"))
+        with self.assertRaises(ValueError):
+            concours(s, datetime(2026, 12, 24, tzinfo=PARIS))
+        with self.assertRaises(ValueError):
+            concours(dict(s, open=False), datetime(2026, 12, 22, tzinfo=PARIS))
+
+    def test_ecart(self):
+        d = dict(
+            commune="Reims",
+            prix_litre=1.864,
+            prix_max=2.01,
+            stations=5,
+            adresse="12 avenue Brébant, 51100 Reims",
+            verifie_le="2026-12-21T13:00:00+00:00",
+        )
+        c = ville(d, "gazole")
+        self.assertEqual(c["ecrans"][0][0], "7,30 €")
+        self.assertIn("cinq stations", c["voix"][1])
+        self.assertIn("#Reims", c["legende"])
+        voix = ville(dict(d, adresse="58 Bd Président Wilson, 51100 Reims"), "gazole")[
+            "voix"
+        ]
+        self.assertIn("boulevard", voix[2])
+        with self.assertRaises(ValueError):
+            ville(dict(d, prix_max=d["prix_litre"]), "gazole")
+
+    def test_variantes(self):
+        self.assertEqual(len({astuce(i)["voix"][-1] for i in range(3)}), 3)

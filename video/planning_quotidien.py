@@ -58,6 +58,7 @@ def fiches_communes(villes, stations, maintenant):
                 maj, valeur, adresse = min(stations_valides, key=lambda ligne: (ligne[1], ligne[2]))
                 sujet = Sujet("ville_du_jour", (ville["slug"],), carburant)
                 yield sujet, {"commune": ville["nom"], "adresse": adresse, "prix_litre": valeur,
+                              "prix_max": max(ligne[1] for ligne in stations_valides),
                               "stations": len(stations_valides), "prix_releve_le": maj.isoformat(),
                               "verifie_le": maintenant.isoformat()}
 
