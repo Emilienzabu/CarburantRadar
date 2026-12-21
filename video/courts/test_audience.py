@@ -42,8 +42,8 @@ class Audience(TestCase):
     def test_rotation(self):
         j = date.today()
         s = Sujet("ville_du_jour", ("paris",), "gazole")
-        self.assertIn("paris", recentes(j, [(j - timedelta(days=20), s)]))
-        self.assertNotIn("paris", recentes(j, [(j - timedelta(days=21), s)]))
+        self.assertIn("paris", recentes(j, [(j - timedelta(days=14), s)]))
+        self.assertNotIn("paris", recentes(j, [(j - timedelta(days=15), s)]))
 
     def test_duel(self):
         j = date.today()

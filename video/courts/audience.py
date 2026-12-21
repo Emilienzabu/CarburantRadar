@@ -63,6 +63,6 @@ def recentes(jour, historique):
     return {
         identite_commune(v)
         for d, s in historique
-        if jour - d < timedelta(days=21)
+        if jour - d < timedelta(days=15)
         for v in s.villes
     }

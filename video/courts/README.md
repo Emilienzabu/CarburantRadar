@@ -57,4 +57,4 @@ Après filtrage des prix, le classement privilégie le potentiel d’audience. L
 initiaux du catalogue et le signal fourni pour Saint-Denis sont ajustés selon
 les médianes de vues Instagram organiques à J+1 des sujets à ville unique.
 Les duels utilisent la moyenne des deux scores. Le bonus lié au prix est plafonné
-à 30 centimes par litre. Une ville redevient éligible après 21 jours.
+à 30 centimes par litre. Une ville redevient éligible après 15 jours.
