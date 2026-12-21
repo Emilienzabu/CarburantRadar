@@ -61,6 +61,7 @@ def ville(f, code, variante=0):
         phrase = f"{gain.strip()} d’écart pour cinquante litres de {oral}, {localisation[0].lower() + localisation[1:]} !"
     return dict(
         type="ville",
+        variante="montant" if variante else "ville",
         titre=nom.upper() + " / " + label.upper(),
         carburant=label,
         date=date_str,
@@ -68,20 +69,20 @@ def ville(f, code, variante=0):
             phrase,
             f"La moins chère des {mots(n)} stations ?",
             adresse + ".",
-            "Compare les prix sur l’appli Carburant Radar !",
+            "Sur Carburant Radar, tu compares les prix près de toi.",
         ],
         ecrans=[
             (montant, "d’écart sur 50 L", f"{n} stations comparées", ""),
             ("Où payer", "le moins cher ?", prix, f"Sur {n} stations comparées"),
             (prix, localisation[0].lower() + localisation[1:], rue, lieu),
             (
-                "Compare",
-                "les prix près de toi",
+                "Les prix",
+                "près de toi",
                 "CarburantRadar",
-                f"Envoie ça à un pote de {nom} !",
+                "Quelle ville ensuite ?" if variante else "Quel prix près de toi ?",
             ),
         ],
-        legende=f"{nom} • {montant} d’écart sur 50 L de {label}.\nMinimum parmi {n} stations avec un prix récent au {date_str} • {prix} au {rue}, {lieu}.\nCompare les prix sur carburantradar.fr.\n#CarburantRadar #Carburant #{label.replace('-','')} #"
+        legende=f"{nom} • {montant} d’écart sur 50 L de {label}.\nMinimum parmi {n} stations avec un prix récent au {date_str} • {prix} au {rue}, {lieu}.\n{'Quelle ville ensuite ?' if variante else 'Tu le paies combien près de chez toi ?'}\ncarburantradar.fr\n#CarburantRadar #Carburant #{label.replace('-','')} #"
         + re.sub(r"\W", "", nom),
         source=f,
     )

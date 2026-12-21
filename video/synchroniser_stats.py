@@ -9,7 +9,7 @@ import subprocess
 from zipfile import BadZipFile, ZipFile
 
 import requests
-from performance import horizon_mesure, rapport
+from performance import horizon_mesure, rapport, bilan_courts
 
 BASE = "https://video-automation.emilienzabukovec09.workers.dev/api/stats"
 
@@ -109,8 +109,11 @@ def main():
                     f.write(json.dumps(mesure, ensure_ascii=False) + "\n")
         else:
             synchroniser(session, os.environ["GITHUB_REPOSITORY"], os.environ["BRANCHE_PUBLICATION"])
-            mesures_j30 = [m for m in pages(session, "mesures") if m.get("horizon_jours") == 30]
-            appel(session, "POST", "decisions", json=rapport(mesures_j30))
+            mesures = list(pages(session, "mesures"))
+            mesures_j30 = [m for m in mesures if m.get("horizon_jours") == 30]
+            resultat = rapport(mesures_j30)
+            resultat["indicateurs"]["courts_14j"] = bilan_courts(mesures, datetime.now(timezone.utc))
+            appel(session, "POST", "decisions", json=resultat)
 
 
 if __name__ == "__main__":

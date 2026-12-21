@@ -438,7 +438,7 @@ def capsule(t, times, info):
             dot(x, y, 96, O if active else "#393744")
             if active:
                 k = e(u / 0.28) if i == j + 1 else 1
-                if info["ecrans"][0][0].startswith(("3 erreurs", "3 pièges")):
+                if info.get("erreurs", info["ecrans"][0][0].startswith(("3 erreurs", "3 pièges"))):
                     for sign in (-1, 1):
                         d.line(
                             [

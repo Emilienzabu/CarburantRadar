@@ -25,6 +25,9 @@ class QuotidienCourt(unittest.TestCase):
         from courts.programme import CONSEILS, liste
         for item in CONSEILS:
             a, b = [liste("conseil", item, i) for i in (0, 1)]
+            self.assertEqual(a["erreurs"], b["erreurs"])
+            self.assertEqual(b["erreurs"], item[0].startswith(("3 erreurs", "3 pièges")))
+            self.assertEqual(a["voix"][-1], b["voix"][-1])
             self.assertNotEqual(a["voix"][0], b["voix"][0])
             self.assertEqual(a["voix"][1:4], b["voix"][1:4])
             self.assertEqual(b["voix"][0], b["ecrans"][0][0])

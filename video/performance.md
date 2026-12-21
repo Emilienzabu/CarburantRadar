@@ -129,3 +129,12 @@ les seuils. Le hashtag peut être favorisé indépendamment sur chaque
 plateforme qui atteint les seuils. Hors expérience, environ un épisode sur
 cinq conserve la référence. Les catégories, durées et carburants figurent
 dans les indicateurs descriptifs.
+
+## Bilan privé des formats courts
+
+Le rapport privé contient dans `indicateurs.courts_14j` les médianes par plateforme,
+style, catégorie et échéance (24 h, 48 h, 7 jours). Chaque échéance couvre les
+14 jours de publications dont la fenêtre de collecte de 12 h vient de se terminer.
+Les lignes par accroche et par heure de confirmation à Paris décrivent le même
+ensemble sous deux angles. Ne pas additionner ces lignes. Chaque métrique donne
+son propre effectif. Un effectif nul indique une donnée indisponible.

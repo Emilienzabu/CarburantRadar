@@ -176,10 +176,12 @@ def liste(kind, items, variante=0):
             ("Garde cette vidéo !", "Sur Carburant Radar, tu compares les prix. Garde cette vidéo !"),
             ("Abonne-toi !", "Carburant Radar compare les prix. Abonne-toi pour la suite !"),
             ("Envoie à un ami !", "Carburant Radar compare les prix. Envoie ça à un ami !"),
-        ][variante % 3]
+            ("Et toi, tu fais quoi ?", "Sur Carburant Radar, tu compares les prix. Et toi, tu fais comment ?"),
+        ][(variante // 2) % 4]
     else:
         action, fin = "Essaie l’appli !", "Essaie cette fonction sur l’appli Carburant Radar !"
-    return capsule(
+    tags = "#AstuceAuto #Économies" if kind == "conseil" else "#AppliAuto"
+    info = capsule(
         kind,
         [(titre, "")]
         + [(s, f"{j} / 3") for j, s in enumerate(points, 1)]
@@ -201,8 +203,10 @@ def liste(kind, items, variante=0):
         titre
         + "\n"
         + " • ".join(points)
-        + f"\n{action}\ncarburantradar.fr #CarburantRadar #Carburant",
+        + f"\n{action}\ncarburantradar.fr #CarburantRadar #Carburant {tags}",
     )
+    info["erreurs"] = items[0].startswith(("3 erreurs", "3 pièges"))
+    return info
 
 
 def comparaison(kind, f):
@@ -392,9 +396,11 @@ def selection(jour, creneau, historique, maintenant, mesures=()):
     item = next(
         (x for x in bank if x[0] not in titres), bank[jour.toordinal() % len(bank)]
     )
-    return pack(
-        cat, liste("appli" if kind == "appli" else "conseil", item, jour.toordinal() + (creneau == "soir")), title=item[0]
-    )
+    variante = jour.toordinal() + (creneau == "soir")
+    info = liste("appli" if kind == "appli" else "conseil", item, variante)
+    if kind != "appli":
+        info["variante"] = "question" if info["voix"][0].endswith("?") else "affirmation"
+    return pack(cat, info, title=item[0])
 
 
 def produire(sujet, identifiant, sortie):
@@ -427,6 +433,10 @@ def produire(sujet, identifiant, sortie):
         musique=1 if info["type"] == "ville" else 2,
         voix="fr_FR-siwis-medium",
         identite_visuelle="ambre-v1",
+        accroche=info["voix"][0],
+        conclusion=info["voix"][-1],
+        variante=info.get("variante"),
+        creneau=sujet["creneau"],
         experience=None,
     )
     texte = info["legende"]

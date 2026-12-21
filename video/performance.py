@@ -203,6 +203,34 @@ def rapport(lignes):
                             "carburants": decrire_carburants(lignes)}, "experiences": analyser(lignes)}
 
 
+def bilan_courts(lignes, maintenant):
+    """Quatorze jours de publications par échéance, fenêtres terminées uniquement."""
+    from zoneinfo import ZoneInfo
+    paris = ZoneInfo("Europe/Paris")
+    groupes = defaultdict(list)
+    for m in mesures_eligibles(lignes):
+        j = m["horizon_jours"]
+        date = instant(m["publie_le"]).astimezone(timezone.utc)
+        age = (instant(maintenant).astimezone(timezone.utc) - date).total_seconds() / 3600
+        if j not in (1, 2, 7) or not HORIZONS[j][1] <= age < HORIZONS[j][1] + 14 * 24:
+            continue
+        base = (m["plateforme"], j, m.get("identite_visuelle"), m.get("categorie"))
+        groupes[base + ("ensemble", None)].append(m)
+        for axe, valeur in (("accroche", m.get("variante")),
+                            ("heure_paris", date.astimezone(paris).hour)):
+            if valeur is not None:
+                groupes[base + (axe, valeur)].append(m)
+    bilan = []
+    for (plateforme, j, style, categorie, axe, valeur), lot in groupes.items():
+        ligne = dict(plateforme=plateforme, horizon_jours=j, style=style, categorie=categorie,
+                     axe=axe, valeur=valeur, videos=len(lot))
+        for champ in ("vues", "visionnage_moyen_ms", "enregistrements", "commentaires", "partages"):
+            valeurs = [m[champ] for m in lot if type(m.get(champ)) in (int, float) and m[champ] >= 0]
+            ligne[champ] = dict(n=len(valeurs), mediane=median(valeurs) if valeurs else None)
+        bilan.append(ligne)
+    return bilan
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mesures", type=Path, help="Fichier JSONL des observations")
