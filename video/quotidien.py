@@ -150,7 +150,7 @@ def executer(session, cle, jour, creneau, sortie, maintenant, *, apercu=False, c
             except (OSError, RuntimeError, KeyError, TypeError, ValueError, AttributeError, OverflowError):
                 mesures = []
                 print("::warning::Statistiques indisponibles, grille habituelle.")
-            if not apercu and os.getenv("GITHUB_EVENT_NAME") == "schedule":
+            if not apercu and (os.getenv("GITHUB_EVENT_NAME") == "schedule" or os.getenv("CR_HORLOGE")):
                 delai = attente(datetime.now(PARIS), cible)
                 if delai:
                     time.sleep(delai)
@@ -254,6 +254,17 @@ def main():
         parser.error("--declenche-le doit inclure son fuseau horaire.")
     maintenant = datetime.now(PARIS)
     automatique = os.getenv("GITHUB_EVENT_NAME") == "schedule" and not args.apercu
+    source = os.getenv("CR_HORLOGE")
+    if source and not args.apercu:
+        args.declenche_le = datetime.fromisoformat(source)
+        if args.declenche_le.utcoffset() != timedelta(0) or (
+            args.declenche_le.hour, args.declenche_le.minute
+        ) != ({"matin": 6, "soir": 16}[args.creneau], 40):
+            parser.error("Horloge incompatible avec le créneau")
+        if not timedelta(0) <= maintenant - args.declenche_le < timedelta(hours=2):
+            print("::warning::Déclenchement Cloudflare périmé ou prématuré.")
+            return
+        automatique = True
     jour = jour_prevu(args.declenche_le, args.creneau, automatique)
     if not encore_valide(jour, args.creneau, maintenant) or (not automatique and jour != maintenant.date()):
         print(f"::warning::Créneau du {jour} expiré. Jour courant {maintenant.date()}.")

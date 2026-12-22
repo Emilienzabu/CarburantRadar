@@ -153,3 +153,15 @@ et le même avantage face à la deuxième heure. Les heures observées sont cell
 de confirmation à Paris. Le lancement planifié peut attendre au maximum une
 heure avant le rendu, sans rattrapage si la cible est passée. Une confirmation
 peut donc arriver plus tard. Aucun changement de fréquence ni nouvel envoi.
+
+## Horloge Cloudflare
+
+Le Worker carburant-mcp appelle uniquement le workflow video-du-jour.yml sur main
+avec le format planning, le créneau et l’heure UTC de départ. Le gestionnaire
+scheduled appelle horloge(event, (path, body) => gh(env, REPO, "POST", path, body))
+du module video/cloudflare/horloge.mjs. Les deux expressions UTC sont
+`40 6 * * *` et `40 16 * * *`. Les horaires suivent donc l’heure d’été.
+Les déclenchements GitHub existants restent en secours. Les deux chemins
+réservent la même clé date/créneau avant envoi. Un lancement supplémentaire
+peut apparaître dans Actions sans publier de vidéo. Pour suspendre uniquement
+Cloudflare, retirer ces deux déclencheurs dans les paramètres du Worker.

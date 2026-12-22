@@ -7,6 +7,10 @@ on:
     - cron: "40 16 * * *"   # soir (17h40 hiver / 18h40 été)
   workflow_dispatch:
     inputs:
+      horloge:
+        description: "Instant UTC Cloudflare (laisser vide pour un lancement manuel)"
+        type: string
+        required: false
       diagnostic_editorial:
         description: "Tester le pipeline éditorial sans réserver ni publier (choisir matin ou soir)"
         type: boolean
@@ -63,6 +67,7 @@ jobs:
           VIDEO_API_KEY: ${{ secrets.VIDEO_API_KEY }}
           GH_TOKEN: ${{ github.token }}
           PLANNING_ACTIF: ${{ vars.CR_PLANNING_ACTIF }}
+          CR_HORLOGE: ${{ inputs.horloge }}
           EVENEMENT: ${{ github.event_name }}
           HORAIRE_PREVU: ${{ github.event.schedule }}
           DIAGNOSTIC_EDITORIAL: ${{ inputs.diagnostic_editorial }}
@@ -73,6 +78,10 @@ jobs:
           CARBURANT: ${{ inputs.carburant }}
         run: |
           ARGS=()
+          if [ -n "${CR_HORLOGE:-}" ]; then
+            [ "$PLANNING_ACTIF" = true ] || exit 0
+            [ "$FORMAT" = planning ] || exit 1
+          fi
           if [ "$DIAGNOSTIC_EDITORIAL" = "true" ]; then
             case "$CRENEAU" in matin|soir) ;; *) echo "::error::Choisir matin ou soir"; exit 1 ;; esac
             DECLENCHE_LE=$(date --iso-8601=seconds)
