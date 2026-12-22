@@ -48,7 +48,13 @@ def ville(f, code, variante=0):
         ("chem", "chemin"),
     ):
         rue = re.sub(rf"\b{abbr}\b\.?\s*", complet + " ", rue, flags=re.I)
-    adresse = re.sub(r"\b\d+\b", lambda m: mots(int(m[0])), rue)
+    rue = " ".join(rue.split())
+    adresse = re.sub(r"\b1er\b", "premier", rue, flags=re.I)
+    adresse = re.sub(r"\b(St|Ste)(?=[ .-]|$)\.?", lambda m: "Sainte" if len(m[1]) == 3 else "Saint", adresse, flags=re.I)
+    adresse = re.sub(r"\b(RN|RD|D|N)\s*(?=\d)", lambda m: "départementale " if m[1].lower().endswith("d") else "nationale ", adresse, flags=re.I)
+    adresse = re.sub(r"^(\d+)\s*[-–]\s*(\d+)\b", r"\1 à \2", adresse)
+    adresse = re.sub(r"\b(\d+)(bis|ter)\b", r"\1 \2", adresse, flags=re.I)
+    adresse = re.sub(r"\b\d+\b", lambda m: mots(int(m[0])), adresse)
     date = datetime.fromisoformat(f["verifie_le"]).astimezone(PARIS)
     date_str = date.strftime("%d/%m/%Y")
     localisation = (
@@ -82,7 +88,7 @@ def ville(f, code, variante=0):
                 "Quelle ville ensuite ?" if variante else "Quel prix près de toi ?",
             ),
         ],
-        legende=f"{nom} • {montant} d’écart sur 50 L de {label}.\nMinimum parmi {n} stations avec un prix récent au {date_str} • {prix} au {rue}, {lieu}.\n{'Quelle ville ensuite ?' if variante else 'Tu le paies combien près de chez toi ?'}\ncarburantradar.fr\n#CarburantRadar #Carburant #{label.replace('-','')} #"
+        legende=f"{nom} • {montant} d’écart sur 50 L de {label}.\nMinimum parmi {n} stations avec un prix récent au {date_str} • {prix}.\n{rue}, {lieu}.\n{'Quelle ville ensuite ?' if variante else 'Tu le paies combien près de chez toi ?'}\ncarburantradar.fr\n#CarburantRadar #Carburant #{label.replace('-','')} #"
         + re.sub(r"\W", "", nom),
         source=f,
     )

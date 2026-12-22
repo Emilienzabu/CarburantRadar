@@ -91,7 +91,8 @@ def route(t, times, info):
     box(x, 859, 72, 57, 12, D)
     txt(857, "€/L", 50, W, x)
     box(x, 1105, 116, 17, 9, "#eb7027")
-    txt(995, info["carburant"][0] if city else "€", 88, D, x)
+    code = {"SP95-E10": "E10", "Gazole": "Gazole", "SP95": "SP95"}.get(info["carburant"], "€") if city else "€"
+    txt(995, code, 40 if len(code) > 4 else 52 if len(code) > 3 else 68 if city else 88, D, x)
     # spinning coins
     for j in range(3 if city else 2):
         p = (t * 0.64 + j / 3) % 1
@@ -168,8 +169,17 @@ def route(t, times, info):
             )
             d.line([(x - 18, y + 25), (x + 92, y - 78)], D, 9)
             c = "CarburantRadar"
-    txt(1300, c, 65 if len(c) > 20 else 81, O)
-    txt(1400, h, 54, W, w=600)
+    if city and i == 2 and " " in c and font(56, 800).getlength(c) > 850:
+        # Équilibrer les lignes selon la largeur réelle des mots.
+        cuts = [k for k, char in enumerate(c) if char == " "]
+        cut = min(cuts, key=lambda k: max(font(56, 800).getlength(part)
+                                         for part in (c[:k], c[k + 1:])))
+        for j, part in enumerate((c[:cut], c[cut + 1:])):
+            txt(1268 + 68 * j + 16 * (1 - e((u - .06 * j) / .25)), part, 56, O)
+        txt(1420, h, 46, W, w=600)
+    else:
+        txt(1300, c, 65 if len(c) > 20 else 81, O)
+        txt(1400, h, 54, W, w=600)
     txt(
         1584,
         (

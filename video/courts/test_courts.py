@@ -34,3 +34,17 @@ class Courts(unittest.TestCase):
 
     def test_variantes(self):
         self.assertEqual(len({astuce(i)["voix"][-1] for i in range(3)}), 3)
+
+class AdresseVille(unittest.TestCase):
+    def test_adresses(self):
+        from courts.dessin import route
+        for rue, oral in [
+            ("12bis Bd. St-Martin", "douze bis boulevard Saint-Martin"),
+            ("RN113", "nationale cent treize"),
+            ("RD 8", "départementale huit"),
+            ("12-14 Av. du 1er Mai", "douze à quatorze avenue du premier Mai"),
+        ]:
+            info = ville(dict(commune="Reims", prix_litre=1.75, prix_max=1.9, stations=5,
+                              adresse=rue + ", 51100 Reims", verifie_le="2026-12-21T12:00:00Z"), "e10")
+            self.assertEqual(info["voix"][2].lower(), oral.lower() + ".")
+            self.assertEqual(route(2.5, list(range(5)), info).size, (1080, 1920))
