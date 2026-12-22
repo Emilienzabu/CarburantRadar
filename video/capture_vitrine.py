@@ -43,9 +43,13 @@ def parcourir(page, dossier):
     expect(localisation).to_be_enabled(timeout=35_000)
     if "Localisation trop longue" in page.locator("#status").inner_text():
         localisation.tap()
-    expect(page.locator("#page-radar #sc")).to_have_text(re.compile(r"^[1-9]\d*$"), timeout=ATTENTE)
+    carte = page.locator("#page-radar .cr-radar-card").first
+    prix = carte.locator(".cr-radar-unit strong")
+    expect(prix).to_be_visible(timeout=ATTENTE)
+    expect(prix).to_have_text(re.compile(r"\d+[,.]\d+\s*€/L"))
     try:
-        page.locator("#page-radar .card.best .mv.s").first.wait_for(state="visible", timeout=20_000)
+        carte.locator(".cr-radar-metrics strong").filter(has_text="€").first.wait_for(
+            state="visible", timeout=20_000)
     except PlaywrightTimeout:
         print("Radar : prix chargés, calcul des coûts encore indisponible.", flush=True)
     capture(page, dossier, "radar")

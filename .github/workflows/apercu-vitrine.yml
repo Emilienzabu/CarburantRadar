@@ -64,6 +64,11 @@ jobs:
       - name: Tester le Worker anti-doublon avec des plateformes simulées
         run: node --test workers/video-automation/test/*.test.mjs
 
+      - name: Générer le tutoriel Radar sans capture mobile
+        run: |
+          python video/pilotes_beige.py quantite --captures-mobiles video/sortie/captures \
+            --sortie video/sortie/pilote-quantite.mp4
+
       - name: Capturer le site réel
         run: python video/capture_vitrine.py --sortie video/sortie/captures
 
@@ -78,7 +83,7 @@ jobs:
 
       - name: Générer les pilotes beige
         run: |
-          for scenario in detour quantite analyse carte; do
+          for scenario in detour analyse carte; do
             python video/pilotes_beige.py "$scenario" --captures-mobiles video/sortie/captures \
               --sortie "video/sortie/pilote-$scenario.mp4"
           done
