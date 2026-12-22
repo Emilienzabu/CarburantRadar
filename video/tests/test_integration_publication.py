@@ -212,7 +212,16 @@ class FluxDePublication(unittest.TestCase):
         rep = Reponse({"youtube": {"success": False}, "instagram": {"success": True}})
         code, _, log, _, _ = self.lancer(post=lambda u, **k: rep)
         self.assertEqual(code, 0)
-        self.assertIn("YouTube=False, Instagram=True", log)
+        self.assertIn("YouTube — échec signalé, Instagram — succès signalé, identifiant manquant", log)
+
+    def test_reponse_incomplete_sans_succes_reste_incertaine(self):
+        for data in ({}, {"youtube": {"success": False}}, {"instagram": {"success": "false"}}):
+            with self.subTest(data=data):
+                code, appels, log, resume, _ = self.lancer(post=lambda u, **k: Reponse(data))
+                self.assertIn("INCERTAIN", str(code))
+                self.assertEqual(len(appels), 1)
+                self.assertIn("**incertain**", resume)
+                self.assertNotIn("Instagram : publié", log)
 
     def test_echec_clair_sur_les_deux_plateformes(self):
         rep = Reponse({"youtube": {"success": False}, "instagram": {"success": False}})

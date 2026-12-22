@@ -143,7 +143,7 @@ def publier(chemin, info, cle, slot_id, *, textes=None, url=WORKER_URL):
     if res.get("slot_id", slot_id) != slot_id or res.get("sha256", sha256) != sha256:
         return {"etat": "incertain", "detail": "créneau ou empreinte différent dans la réponse"}
     log("YouTube : " + (yt.get("url") or json.dumps(yt, ensure_ascii=False)[:400]))
-    log("Instagram : " + ("publié" if ig.get("success") else json.dumps(ig, ensure_ascii=False)[:400]))
+    log("Instagram : " + ("publié" if ig.get("success") is True else json.dumps(ig, ensure_ascii=False)[:400]))
     if not res.get("youtube") and res.get("error"):
         log(res["error"])
     yt_ok, ig_ok = yt.get("success") is True, ig.get("success") is True
@@ -158,7 +158,13 @@ def publier(chemin, info, cle, slot_id, *, textes=None, url=WORKER_URL):
         etat = "partiel" if yt_ok != ig_ok else "incertain"
     elif etat_worker is None and not rejoue:
         # Le Worker historique n'expose que les résultats des plateformes.
-        etat = "complet" if (yt_ok and ig_ok) else "partiel" if (yt_ok or ig_ok) else "echec"
+        if yt_ok or ig_ok:
+            etat = "complet" if yt_ok and ig_ok else "partiel"
+        elif yt.get("success") is False and ig.get("success") is False:
+            etat = "echec"
+        else:
+            etat = "incertain"
+            detail = "réponse incomplète des plateformes"
     else:
         etat = "incertain"
     # Un rejeu renvoie les identifiants historiques, sans nouvelle date de publication.
@@ -362,7 +368,7 @@ def main():
         if resultat["etat"] == "refuse":
             raise SystemExit(f"Envoi refusé par le Worker ({resultat.get('detail')}).")
         if resultat["etat"] == "partiel":
-            log(f"::warning::Publication PARTIELLE (YouTube={resultat['youtube']}, Instagram={resultat['instagram']}). "
+            log(f"::warning::Publication PARTIELLE (YouTube — {statut_plateforme(resultat, 'youtube')}, Instagram — {statut_plateforme(resultat, 'instagram')}). "
                 "Ne relance pas ce créneau : l'autre plateforme a déjà la vidéo, un nouvel envoi créerait un doublon.")
             return
         if resultat["etat"] == "incertain":
