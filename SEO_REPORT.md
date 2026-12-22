@@ -1,18 +1,18 @@
 # SEO_REPORT — pages générées
 
-Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 22/12/2026 11:49 UTC. Rapport déterministe (aucun horodatage de génération).
+Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 22/12/2026 13:30 UTC. Rapport déterministe (aucun horodatage de génération).
 
 ## Volumétrie
 
 | Indicateur | Valeur |
 |---|---|
-| Pages France générées par le nouveau système | 472 |
+| Pages France générées par le nouveau système | 473 |
 | Pages villes (France) | 187 dont 186 indexables et 1 en noindex |
 | — dont communes ajoutées automatiquement (hors villes.json) | 84 |
 | Pages départements | 83 |
 | Pages régions | 13 |
-| Pages ville + carburant | 188 |
-| — dont Gazole | 69 |
+| Pages ville + carburant | 189 |
+| — dont Gazole | 70 |
 | — dont SP95 | 2 |
 | — dont SP98 | 52 |
 | — dont E10 | 55 |
@@ -21,12 +21,12 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 | Pages hub (liste des villes France) | 1 |
 | Pages Espagne / Italie (pipeline inchangé) | 1275 villes, 159 hubs |
 | URLs dans le sitemap | 1721 |
-| Stations analysées (jeu de données) | 9848 |
+| Stations analysées (jeu de données) | 9847 |
 | Jours d'historique enregistrés | 30 (du 2026-11-21 au 2026-12-22) |
 
 ## Espagne (pages enrichies)
 
-- Source : API officielle du Ministerio ; 11565 stations exploitables ; données du 22/12/2026 11:00 UTC.
+- Source : API officielle du Ministerio ; 11565 stations exploitables ; données du 22/12/2026 12:00 UTC.
 - Pages villes : 461 dont 460 indexables (358 ajoutées automatiquement) ; pages provinces : 50.
 
 ## Italie (pages enrichies)
@@ -48,10 +48,10 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 | Balise | Valeurs distinctes / pages |
 |---|---|
-| Titles | 472 / 472 |
-| Meta descriptions | 472 / 472 |
-| H1 | 472 / 472 |
-| Canonicals | 472 / 472 |
+| Titles | 473 / 473 |
+| Meta descriptions | 473 / 473 |
+| H1 | 473 / 473 |
+| Canonicals | 473 / 473 |
 
 ## Qualité du contenu
 
@@ -64,7 +64,7 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 ## Maillage interne (pages France générées)
 
-- Liens internes distincts au total : 4816 ; moyenne par page : 10.2
+- Liens internes distincts au total : 4821 ; moyenne par page : 10.2
 - Pages orphelines indexables : 0 ; pages noindex non liées : 3
 
 ## Pages les plus / moins riches (villes)
@@ -89,7 +89,7 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 - Pages villes : contenu unique moyen 51 % (min 41 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
 - Pages ville + carburant : contenu unique moyen 34 % (min 24 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
-- Pages départements / régions : contenu unique moyen 45 % (min 33 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
+- Pages départements / régions : contenu unique moyen 45 % (min 34 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
 
 ## Validation
 
