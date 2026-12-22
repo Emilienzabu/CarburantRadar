@@ -4,6 +4,12 @@ from courts.dessin import capsule, classement
 
 
 class Economie(unittest.TestCase):
+    def test_arrondi_demi_centime(self):
+        info = economie(5, 0)
+        for i in range(101):
+            pct, _, loin, _ = classement(info, i / 100)
+            self.assertEqual(loin, int(150 + 175 * pct / 2 + .5))
+
     def test_gain_net(self):
         for cents in (5, 10):
             for variante in (0, 1):

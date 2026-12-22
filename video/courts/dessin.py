@@ -350,7 +350,7 @@ def classement(info, progression):
     pct = 5 * round(pct / 5)
     # Totaux en centimes, avec 50 centimes de trajet commun.
     proche = 50 + 180 * pct // 2
-    loin = 150 + (180 - ecart) * pct // 2
+    loin = 150 + ((180 - ecart) * pct + 1) // 2
     return pct, proche, loin, transition(.39, .59)
 
 
