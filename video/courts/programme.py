@@ -180,13 +180,13 @@ def economie(centimes, variante):
     reste = gains[-1] - 1
     net = "un euro" if reste == 1 else mots(reste) + " euros"
     voix += [f"Un euro de détour ? Il te reste {net}.",
-             "Carburant Radar inclut le trajet dans le calcul."]
+             "Sur Carburant Radar, indique combien de litres tu comptes ajouter pour affiner le calcul."]
     return dict(type="capsule", genre="economie", titre="EXEMPLE", volumes=volumes, gains=gains,
                 voix=voix, ecrans=[(intro, question)] +
                 [(f"{g} €", f"sur {v} litres") for v, g in zip(volumes, gains)] +
-                [(f"{reste} € de gain net", "Détour de 1 € déduit"), ("CarburantRadar", "Trajet inclus")],
+                [(f"{reste} € de gain net", "Détour de 1 € déduit"), ("CarburantRadar", "Radar → Filtres")],
                 legende=f"{intro}. {question}\nExemple avant frais de trajet • " +
-                " et ".join(preuve) + f". Avec 1 € de détour sur {volumes[-1]} L, tu gagnes {reste} €." + "\nTu fais combien de kilomètres pour payer moins cher ?"
+                " et ".join(preuve) + f". Avec 1 € de détour sur {volumes[-1]} L, tu gagnes {reste} €." + "\nDans Radar → Filtres → Quantité à acheter, ajuste le curseur au plus près des litres que tu prévois d’ajouter. L’appli tient compte du trajet."
                 "\ncarburantradar.fr #CarburantRadar #PrixDuCarburant #Économies")
 
 

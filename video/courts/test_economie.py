@@ -16,6 +16,8 @@ class Economie(unittest.TestCase):
                 self.assertIn(f"{gain} € de gain net", info["ecrans"][3])
                 self.assertIn(f"tu gagnes {gain} €", info["legende"])
                 self.assertIn("Carburant Radar", info["voix"][-1])
+                self.assertIn("litres", info["voix"][-1])
+                self.assertIn("Quantité à acheter", info["legende"])
                 for i in range(5):
                     frame = capsule(i + .5, list(range(6)), info)
                     self.assertEqual(frame.size, (1080, 1920))
