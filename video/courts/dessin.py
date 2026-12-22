@@ -369,7 +369,24 @@ def capsule(t, times, info):
             W,
         )
     txt(717, sub, 69, O)
-    if i == 4:
+    if i == 4 and info["genre"] == "economie":
+        # Reproduire les pas de 5 % de Radar sans passer par le mode Plein.
+        debut, fin = info["reglage"]
+        progression = min(1, u / max(.1, times[-1] - times[i]))
+        glisse = (1 - cos(pi * min(1, progression / .72))) / 2
+        pct = 5 * round((debut + (fin - debut) * glisse) / 5)
+        gauche, droite = 150, 862
+        x = gauche + (droite - gauche) * (pct - 5) / 95
+        box(506, 1080, 410, 237, 48, "#22222e", "#474755")
+        txt(925, "Quantité à acheter", 49, W, 382, 600)
+        txt(925, f"{pct} %", 58, O, 779)
+        d.line((gauche, 1040, droite, 1040), "#555565", 19)
+        d.line((gauche, 1040, x, 1040), O, 19)
+        dot(x, 1040, 31 + 3 * sin(9 * u), O)
+        litres = f"{pct / 2:g}".replace(".", ",")
+        txt(1155, f"{litres} L à acheter", 68, W)
+        txt(1250, "Réservoir de 50 L", 43, "#c2c2d0", w=500)
+    elif i == 4:
         for j in range(3):
             radius = 55 + 176 * ((u * 0.62 + j / 3) % 1)
             d.ellipse(

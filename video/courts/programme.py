@@ -182,6 +182,7 @@ def economie(centimes, variante):
     voix += [f"Un euro de détour ? Il te reste {net}.",
              "Sur Carburant Radar, indique combien de litres tu comptes ajouter pour affiner le calcul."]
     return dict(type="capsule", genre="economie", titre="EXEMPLE", volumes=volumes, gains=gains,
+                reglage=(20, 80) if centimes == 5 else (80, 20),
                 voix=voix, ecrans=[(intro, question)] +
                 [(f"{g} €", f"sur {v} litres") for v, g in zip(volumes, gains)] +
                 [(f"{reste} € de gain net", "Détour de 1 € déduit"), ("CarburantRadar", "Radar → Filtres")],

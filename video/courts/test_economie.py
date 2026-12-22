@@ -9,6 +9,9 @@ class Economie(unittest.TestCase):
             for variante in (0, 1):
                 info = economie(cents, variante)
                 self.assertEqual(len(info["voix"]), len(info["ecrans"]))
+                self.assertIn(info["reglage"][1] / 2, info["volumes"])
+                for percent in info["reglage"]:
+                    self.assertIn(percent, range(5, 101, 5))
                 for i, litres in enumerate(info["volumes"]):
                     self.assertEqual(info["gains"][i] * 100, litres * cents)
                     self.assertEqual(info["ecrans"][i + 1][0], f'{info["gains"][i]} €')
