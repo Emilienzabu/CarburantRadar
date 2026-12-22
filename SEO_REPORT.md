@@ -26,7 +26,7 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 ## Espagne (pages enrichies)
 
-- Source : API officielle du Ministerio ; 11567 stations exploitables ; données du 22/12/2026 09:00 UTC.
+- Source : API officielle du Ministerio ; 11566 stations exploitables ; données du 22/12/2026 10:00 UTC.
 - Pages villes : 461 dont 460 indexables (358 ajoutées automatiquement) ; pages provinces : 50.
 
 ## Italie (pages enrichies)
