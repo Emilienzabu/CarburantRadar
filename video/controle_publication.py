@@ -57,7 +57,7 @@ def sonder(chemin, timeout=30):
     p = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries",
          "format=duration:stream=codec_type,codec_name,width,height,pix_fmt,avg_frame_rate,sample_aspect_ratio,"
-         "sample_rate,channels:stream_tags=rotate:stream_side_data=rotation",
+         "sample_rate,channels,start_time,duration:stream_tags=rotate:stream_side_data=rotation",
          "-of", "json", str(chemin)],
         capture_output=True, text=True, timeout=timeout, check=True)
     return json.loads(p.stdout)
@@ -113,6 +113,20 @@ def verifier_sonde(sonde, *, duree_min=DUREE_MIN, duree_max=DUREE_MAX):
             e.append("audio_frequence_illisible")
         if a.get("channels") not in (1, 2):
             e.append("audio_canaux_incorrects")
+    if len(videos) == len(audios) == 1:
+        # Laisser une marge pour le délai AAC et les arrondis vidéo.
+        try:
+            debuts = [float(s["start_time"]) for s in (videos[0], audios[0])]
+            durees = [float(s["duration"]) for s in (videos[0], audios[0])]
+            if not all(map(math.isfinite, debuts + durees)) or min(durees) <= 0:
+                raise ValueError
+            fins = [debut + duree for debut, duree in zip(debuts, durees)]
+            if abs(debuts[0] - debuts[1]) > .15:
+                e.append("debut_audio_video_decale")
+            if abs(fins[0] - fins[1]) > .15:
+                e.append("fin_audio_video_decalee")
+        except (KeyError, TypeError, ValueError):
+            e.append("horodatage_flux_illisible")
     try:
         d = float(sonde.get("format", {}).get("duration"))
         if not math.isfinite(d) or not (duree_min <= d <= duree_max):

@@ -181,9 +181,28 @@ class FonctionsPures(unittest.TestCase):
         v = {"codec_type": "video", "codec_name": "h264", "width": 1080, "height": 1920, "pix_fmt": "yuv420p",
              "avg_frame_rate": "30/1"}
         a = {"codec_type": "audio", "codec_name": "aac", "sample_rate": "48000", "channels": 2}
+        for flux in (v, a):
+            flux.update(start_time="0", duration="25.3")
         v.update(sur.get("v", {}))
         a.update(sur.get("a", {}))
         return {"streams": [v, a], "format": {"duration": sur.get("duree", "25.3")}}
+
+    def test_raccord_pistes(self):
+        for audio, attendu in [
+            ({"start_time": ".4", "duration": "24.9"}, "debut_audio_video_decale"),
+            ({"duration": "24.9"}, "fin_audio_video_decalee"),
+            ({"duration": "N/A"}, "horodatage_flux_illisible"),
+            ({"start_time": "nan"}, "horodatage_flux_illisible"),
+        ]:
+            self.assertIn(attendu, cp.verifier_sonde(self.sonde(a=audio)))
+        self.assertEqual(cp.verifier_sonde(self.sonde(a={"duration": "25.26"})), ())
+
+    @unittest.skipUnless(FFMPEG, "ffmpeg requis")
+    def test_audio_ecourte(self):
+        with tempfile.TemporaryDirectory() as dossier:
+            film = fabriquer(Path(dossier) / "court.mp4", taille="144x256", duree=3,
+                             extra=("-af", "atrim=duration=2"))
+            self.assertIn("fin_audio_video_decalee", cp.verifier_sonde(cp.sonder(film), duree_min=2))
 
     def test_sonde_conforme(self):
         self.assertEqual(cp.verifier_sonde(self.sonde()), ())
