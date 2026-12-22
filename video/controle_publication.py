@@ -177,18 +177,32 @@ def verifier_conteneur(chemin):
     return tuple(e)
 
 
-def verifier_decodage(chemin, timeout=180):
+def verifier_decodage(chemin, timeout=180, *, court=False):
     """Décode intégralement les deux flux : détecte les troncatures que ffprobe laisse passer."""
+    filtres = []
+    if court:
+        # Seuil bas pour distinguer un écran noir des fonds sombres de Radar.
+        filtres = ["-vf", "blackdetect=d=0.5:pix_th=0.04:pic_th=0.995,freezedetect=n=-65dB:d=3"]
     try:
         p = subprocess.run(
-            ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-xerror", "-err_detect", "explode",
-             "-i", str(chemin), "-map", "0:v:0", "-map", "0:a:0", "-f", "null", "-"],
+            ["ffmpeg", "-nostdin", "-hide_banner", "-nostats", "-loglevel", "info" if court else "error",
+             "-xerror", "-err_detect", "explode", "-i", str(chemin),
+             "-map", "0:v:0", "-map", "0:a:0", *filtres, "-f", "null", "-"],
             capture_output=True, text=True, timeout=timeout, check=False)
     except subprocess.TimeoutExpired:
         return ("decodage_trop_long",)
     except OSError:
         return ("ffmpeg_indisponible",)
-    return () if p.returncode == 0 else ("decodage_echoue",)
+    if p.returncode:
+        return ("decodage_echoue",)
+    erreurs = []
+    if court:
+        for ligne in p.stderr.splitlines():
+            if "blackdetect" in ligne and "black_start:" in ligne:
+                erreurs.append("ecran_noir_prolonge")
+            if "freezedetect" in ligne and "freeze_start:" in ligne:
+                erreurs.append("image_figee_prolongee")
+    return tuple(dict.fromkeys(erreurs))
 
 
 def mesurer_loudness(chemin, timeout=180):
@@ -312,7 +326,7 @@ def verifier_manifeste(manifeste, mp4, *, exiger_slot=False):
 # ---------- point d'entrée unique ----------
 
 def valider_avant_publication(mp4, manifeste, *, sonder_fn=sonder, conteneur_fn=verifier_conteneur,
-                              decodage_fn=verifier_decodage, audio_fn=verifier_audio, exiger_slot=False, format_court=None):
+                              decodage_fn=None, audio_fn=verifier_audio, exiger_slot=False, format_court=None):
     """Exécute TOUS les contrôles sans s'arrêter au premier échec ; toute exception devient une erreur."""
     mp4, manifeste = Path(mp4), Path(manifeste)
     if not mp4.is_file():
@@ -337,7 +351,10 @@ def valider_avant_publication(mp4, manifeste, *, sonder_fn=sonder, conteneur_fn=
         mini, maxi = bornes[format_court]
         etape("sonde", lambda: verifier_sonde(sonder_fn(mp4), duree_min=mini, duree_max=maxi))
     etape("conteneur", lambda: conteneur_fn(mp4))
-    etape("decodage", lambda: decodage_fn(mp4))
+    if decodage_fn is None:
+        etape("decodage", lambda: verifier_decodage(mp4, court=bool(format_court)))
+    else:
+        etape("decodage", lambda: decodage_fn(mp4))
     etape("audio", lambda: audio_fn(mp4))
 
     def _manifeste():

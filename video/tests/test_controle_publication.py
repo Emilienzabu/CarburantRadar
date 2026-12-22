@@ -301,3 +301,18 @@ class CommandeDeRenduReelle(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+@unittest.skipUnless(FFMPEG, "ffmpeg requis")
+class ImagesCourtes(unittest.TestCase):
+    def test_defauts_visuels(self):
+        with tempfile.TemporaryDirectory() as dossier:
+            for filtre, attendu in [
+                ("drawbox=color=black:t=fill:enable='between(t,1,1.8)'", ("ecran_noir_prolonge",)),
+                ("drawbox=color=black:t=fill:enable='between(t,1,1.2)'", ()),
+                ("drawbox=color=black:t=fill:enable='gte(t,3)'", ("ecran_noir_prolonge",)),
+                ("trim=end_frame=1,tpad=stop_mode=clone:stop_duration=4", ("image_figee_prolongee",)),
+            ]:
+                with self.subTest(filtre=filtre):
+                    film = fabriquer(Path(dossier) / "court.mp4", taille="144x256", duree=4,
+                                     extra=("-vf", filtre))
+                    self.assertEqual(cp.verifier_decodage(film, court=True), attendu)
