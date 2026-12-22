@@ -58,3 +58,12 @@ class AdresseVille(unittest.TestCase):
         self.assertEqual(info["titre"], "REIMS / SP95-E10")
         self.assertIn("#Reims", info["legende"])
         self.assertEqual(texte_piper("Reimsois"), "Reimsois")
+
+class BoucleMusicale(unittest.TestCase):
+    def test_tempo_sur_les_deux_formats(self):
+        from courts.bande_son import rythme_boucle
+        for duree in (7.25, 8.09, 8.13, 9.5, 10.03):
+            temps, pas = rythme_boucle(duree)
+            self.assertEqual(temps % 2, 0)
+            self.assertAlmostEqual(temps * pas, duree)
+            self.assertTrue(120 <= 60 / pas <= 140)

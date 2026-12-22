@@ -14,7 +14,13 @@ def texte_piper(phrase):
     return re.sub(r"\bcinq stations\b", "cink stations", phrase)
 
 
-def mix(name, path, lines, model):
+def rythme_boucle(duree):
+    # Terminer sur un nombre pair de temps pour conserver le contretemps.
+    temps = 2 * max(1, round(duree / (.465 * 2)))
+    return temps, duree / temps
+
+
+def mix(name, path, lines, model, *, boucle=False):
     from piper import PiperVoice, SynthesisConfig
     import wave
 
@@ -54,25 +60,36 @@ def mix(name, path, lines, model):
         )
         a += g * w * np.exp(-4 * s / d) * np.minimum(s * 600, 1)
 
-    for b in range(int(T * 2.15)):
-        t = b * 0.465
+    if boucle:
+        T = round(T * 60) / 60
+        temps, pas = rythme_boucle(T)
+    else:
+        temps, pas = int(T * 2.15), .465
+    for b in range(temps):
+        t = b * pas
         f = ([98, 123.47, 82.4, 110] if name == "ville" else [110, 130.81, 98, 87.31])[
             b // 4 % 4
         ]
         hit(m, t, 0.31, 53, 0.16, 3)
-        hit(m, t + 0.23, 0.07, 0, 0.022)
+        hit(m, t + pas / 2 if boucle else t + .23, 0.07, 0, 0.022)
         if b % 2:
             hit(m, t, 0.12, 0, 0.042)
         for n in [2, 3, 5]:
-            hit(m, t + 0.116, 0.32, n * f, 0.032)
-        hit(m, t + 0.32, 0.27, f * (1 if b % 2 else 2), 0.079)
+            hit(m, t + pas / 4 if boucle else t + .116, 0.32, n * f, 0.032)
+        hit(m, t + (pas * .69 if boucle else .32), 0.27, f * (1 if b % 2 else 2), 0.079)
     for t in starts:
         hit(fx, t, 0.22, 144, 0.11, 8)
         for j in range(3):
             hit(fx, t + 0.09 * j + 0.1, 0.24, 660 * 1.2**j, 0.043, -1)
     for t in np.arange(starts[1], starts[2], 0.14):
         hit(fx, t, 0.07, 755, 0.037, 3)
-    a = (m + v + fx)[: round(T * R)]
-    a[-18000:] *= np.linspace(1, 0, 18000)
+    fin = round(T * R)
+    if boucle:
+        # Prolonger la résonance musicale au début, sans répéter la voix.
+        suite = m[fin:fin + R]
+        m[:len(suite)] += suite
+    a = (m + v + fx)[:fin]
+    if not boucle:
+        a[-18000:] *= np.linspace(1, 0, 18000)
     write(path / "mix.wav", R, (a * 26500 / abs(a).max()).astype("int16"))
     return starts + [T]
