@@ -207,9 +207,15 @@ def ecrire_resume(slot_id, info, resultat):
     if not chemin:
         return
     lignes = [f"### Publication {slot_id} · **{etat}**",
-              f"- Format {info.get('format')}",
-              f"- YouTube — {statut_plateforme(resultat, 'youtube')}",
-              f"- Instagram — {statut_plateforme(resultat, 'instagram')}"]
+              f"- Format {info.get('format')}"]
+    for nom in ("YouTube", "Instagram"):
+        plateforme = nom.lower()
+        lignes.append(f"- {nom} — {statut_plateforme(resultat, plateforme)}")
+        # Un rejeu ne garantit pas que les textes actuels sont ceux de l'envoi initial.
+        ref = (resultat.get("references") or {}).get(plateforme, {})
+        if not resultat.get("rejoue") and ref.get("hashtags_source") == "texte_envoye":
+            tags = " ".join(ref.get("hashtags") or [])
+            lignes.append(f"  - Hashtags envoyés · {tags or 'aucun'}")
     if resultat.get("rejoue"):
         lignes.append("- Réponse déjà enregistrée. Les références existantes sont conservées sans nouvel envoi.")
     if resultat["etat"] in ("partiel", "incertain", "echec", "bloque"):

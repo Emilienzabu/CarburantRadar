@@ -312,6 +312,24 @@ class SecoursQualite(unittest.TestCase):
                 self.assertFalse(any(c.args[1] == "POST" for c in appel.call_args_list))
 
 class BilanPlateformes(unittest.TestCase):
+    def test_hashtags_envoyes_par_plateforme_et_sans_rejeu(self):
+        from generate_video import ecrire_resume
+        from metadonnees_video import references_confirmees
+        ok = {"success": True}
+        with TemporaryDirectory() as dossier:
+            fichier = Path(dossier) / "resume"
+            with patch.dict("os.environ", GITHUB_STEP_SUMMARY=str(fichier)):
+                for ig, rejoue in ((ok, False), ({}, False), (ok, True)):
+                    refs = references_confirmees("#Lyon", "#lyon #Rhone", "#Villeurbanne", ok, ig)
+                    fichier.write_text("")
+                    ecrire_resume("matin", {"format": "ville"}, dict(
+                        etat="complet" if ig else "partiel", references=refs, rejoue=rejoue))
+                    yt, insta = fichier.read_text().split("- Instagram —")
+                    self.assertEqual("Hashtags envoyés · #lyon #rhone" in yt, not rejoue)
+                    self.assertEqual("#villeurbanne" in insta, bool(ig) and not rejoue)
+                    self.assertNotIn("#villeurbanne", yt)
+                    self.assertNotIn("#lyon", insta)
+
     def test_preuve_conservee_si_autre_reponse_illisible(self):
         from generate_video import publier, statut_plateforme
         for valide, autre, preuve in (
