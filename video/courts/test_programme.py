@@ -312,6 +312,16 @@ class SecoursQualite(unittest.TestCase):
                 self.assertFalse(any(c.args[1] == "POST" for c in appel.call_args_list))
 
 class BilanPlateformes(unittest.TestCase):
+    def test_completer_hashtags_locaux(self):
+        textes = ("Titre", "#SaintDenis #ReimsCentre", "#REIMS")
+        villes = ["saint-denis", "reims", "reims"]
+        resultat = quotidien.completer_hashtags_locaux(textes, villes)
+        self.assertEqual(resultat, ("Titre", "#SaintDenis #ReimsCentre\n#Reims", "#REIMS\n#SaintDenis"))
+        self.assertEqual(quotidien.completer_hashtags_locaux(resultat, villes), resultat)
+        self.assertEqual(quotidien.completer_hashtags_locaux(textes, []), textes)
+        accents = ("Titre", "#SaintÉtienne", "#SaintEtienne")
+        self.assertEqual(quotidien.completer_hashtags_locaux(accents, ["saint-etienne"]), accents)
+
     def test_hashtags_envoyes_par_plateforme_et_sans_rejeu(self):
         from generate_video import ecrire_resume
         from metadonnees_video import references_confirmees

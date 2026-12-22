@@ -14,7 +14,7 @@ import requests
 
 from comparatifs_beige import CARBURANTS, affichage_date, nom
 from generate_video import WORKER_URL, ecrire_resume, publier
-from metadonnees_video import ecrire_recu
+from metadonnees_video import ecrire_recu, extraire_hashtags
 from performance import (PLATEFORMES_ACTIVES, experience_appariee, garder_temoin,
                          musique_confirmee, plateformes_confirmees)
 from planning_editorial import SCENARIOS_APP
@@ -27,6 +27,23 @@ PARIS = ZoneInfo("Europe/Paris")
 URL_EDITORIALE = WORKER_URL.removesuffix("/api/upload") + "/api/editorial/upload"
 HASHTAG_VILLE = "#prixcarburant"
 FACTEURS_VILLE = {"musique": (3, 8), "hashtag": ("", HASHTAG_VILLE)}
+
+
+def completer_hashtags_locaux(textes, villes):
+    """Complète chaque légende indépendamment, sans modifier le titre ni doubler les accents."""
+    titre, description, legende = textes
+    attendus = {}
+    for ville in villes:
+        tag = "".join(m.capitalize() for m in slugify(nom(ville)).split("-"))
+        if tag:
+            attendus[tag.lower()] = "#" + tag
+
+    def completer(texte):
+        presents = {slugify(t).replace("-", "") for t in extraire_hashtags(texte)}
+        ajouts = [tag for cle, tag in attendus.items() if cle not in presents]
+        return texte + "\n" + " ".join(ajouts) if ajouts else texte
+
+    return titre, completer(description), completer(legende)
 
 
 def textes_publication(sujet, identifiant="", decisions=(), experience=None):
@@ -219,6 +236,7 @@ def executer(session, cle, jour, creneau, sortie, maintenant, *, apercu=False, c
         with etape_publication("Rendu et contrôle de la vidéo"):
             rendre(sujet, identifiant, sortie, captures, decisions=decisions, experience=experience)
     fiche = json.loads(sortie.with_suffix(".creation.json").read_text(encoding="utf-8"))
+    textes = completer_hashtags_locaux(textes, fiche["villes"])
     if apercu:
         print(f"Aperçu validé pour {identifiant}.")
         return
