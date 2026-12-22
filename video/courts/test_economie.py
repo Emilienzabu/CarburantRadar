@@ -1,6 +1,6 @@
 import unittest
 from courts.programme import economie
-from courts.dessin import capsule
+from courts.dessin import capsule, classement
 
 
 class Economie(unittest.TestCase):
@@ -9,7 +9,10 @@ class Economie(unittest.TestCase):
             for variante in (0, 1):
                 info = economie(cents, variante)
                 self.assertEqual(len(info["voix"]), len(info["ecrans"]))
-                self.assertIn(info["reglage"][1] / 2, info["volumes"])
+                for t, sens in [(0, -1), (.4, 0), (1, 1)]:
+                    pct, proche, loin, _ = classement(info, t)
+                    self.assertEqual((proche > loin) - (proche < loin), sens)
+                    self.assertEqual(proche - loin, pct / 2 * cents - 100)
                 for percent in info["reglage"]:
                     self.assertIn(percent, range(5, 101, 5))
                 for i, litres in enumerate(info["volumes"]):

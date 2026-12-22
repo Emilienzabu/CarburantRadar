@@ -338,6 +338,22 @@ def P0(u):
     return 1190 * (1 - e((u + 0.34) / 0.34)) if u < 0 else 1150 * e((u - 1.71) / 0.42)
 
 
+def classement(info, progression):
+    debut, fin = info["reglage"]
+    ecart = info["centimes"]
+    seuil = 200 / ecart  # 1 € de détour, réservoir de 50 L
+    def transition(a, b):
+        return (1 - cos(pi * min(1, max(0, (progression - a) / (b - a))))) / 2
+
+    pct = debut + (seuil - debut) * transition(.09, .36)
+    pct += (fin - seuil) * transition(.46, .83)
+    pct = 5 * round(pct / 5)
+    # Totaux en centimes, avec 50 centimes de trajet commun.
+    proche = 50 + 180 * pct // 2
+    loin = 150 + (180 - ecart) * pct // 2
+    return pct, proche, loin, transition(.39, .59)
+
+
 def capsule(t, times, info):
     """Affichage synchronisé avec chaque phrase, deux lignes au maximum."""
     global d
@@ -371,21 +387,30 @@ def capsule(t, times, info):
     txt(717, sub, 69, O)
     if i == 4 and info["genre"] == "economie":
         # Reproduire les pas de 5 % de Radar sans passer par le mode Plein.
-        debut, fin = info["reglage"]
-        progression = min(1, u / max(.1, times[-1] - times[i]))
-        glisse = (1 - cos(pi * min(1, progression / .72))) / 2
-        pct = 5 * round((debut + (fin - debut) * glisse) / 5)
-        gauche, droite = 150, 862
-        x = gauche + (droite - gauche) * (pct - 5) / 95
-        box(506, 1080, 410, 237, 48, "#22222e", "#474755")
-        txt(925, "Quantité à acheter", 49, W, 382, 600)
-        txt(925, f"{pct} %", 58, O, 779)
-        d.line((gauche, 1040, droite, 1040), "#555565", 19)
-        d.line((gauche, 1040, x, 1040), O, 19)
-        dot(x, 1040, 31 + 3 * sin(9 * u), O)
+        progression = u / max(.1, times[-1] - times[i])
+        pct, proche, loin, swap = classement(info, progression)
+        x = 150 + 712 * (pct - 5) / 95
+        box(506, 886, 410, 106, 40, "#22222e", "#474755")
         litres = f"{pct / 2:g}".replace(".", ",")
-        txt(1155, f"{litres} L à acheter", 68, W)
-        txt(1250, "Réservoir de 50 L", 43, "#c2c2d0", w=500)
+        txt(843, "Quantité à acheter", 49, W, 382, 600)
+        txt(843, f"{litres} L", 60, O, 779)
+        d.line((150, 937, 862, 937), "#555565", 19)
+        d.line((150, 937, x, 937), O, 19)
+        dot(x, 937, 30, O)
+        txt(1041, "Total avec trajet" if proche != loin else "Même coût avec trajet", 43, W)
+        # Séparer les cartes avant de les croiser, puis les réaligner.
+        spread = min(1, swap * 4, (1 - swap) * 4)
+        vertical = min(1, max(0, 2 * swap - .5))
+        for sign, nom, prix in ((-1, "Centre", proche), (1, "Jardins", loin)):
+            cx = 506 + sign * 212 * spread
+            cy = 1214 + sign * 74 * (1 - 2 * vertical)
+            best = prix == min(proche, loin)
+            box(cx, cy, 410 - 212 * spread, 63, 30,
+                "#34281b" if best else "#22222e", O if best else "#474755")
+            offset = 232 - 132 * spread
+            size = round(54 - 15 * spread)
+            txt(cy, nom, size, W, cx - offset)
+            txt(cy, f"{prix / 100:.2f} €".replace(".", ","), size, O if best else W, cx + offset)
     elif i == 4:
         for j in range(3):
             radius = 55 + 176 * ((u * 0.62 + j / 3) % 1)
