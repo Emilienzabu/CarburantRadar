@@ -35,3 +35,27 @@ class Economie(unittest.TestCase):
                 for i in range(5):
                     frame = capsule(i + .5, list(range(6)), info)
                     self.assertEqual(frame.size, (1080, 1920))
+
+    def test_rotation_conseils(self):
+        from datetime import date, timedelta
+        from types import SimpleNamespace
+        from courts.programme import GRILLE, selection
+
+        historique = []
+        passages = {5: [], 10: []}
+        for i in range(60):
+            jour = date(2026, 12, 22) + timedelta(days=i)
+            for slot, genre in zip(("matin", "soir"), GRILLE[jour.weekday()]):
+                if genre != "conseil":
+                    continue
+                sujet = selection(jour, slot, historique, None)
+                historique.append((jour, SimpleNamespace(**sujet)))
+                info = sujet["donnees"]
+                if info["genre"] == "economie":
+                    passages[info["centimes"]].append(i)
+                    seuil = 100 // info["centimes"]
+                    self.assertIn(f"À {seuil} L, les deux stations", info["legende"])
+        for jours in passages.values():
+            self.assertGreaterEqual(len(jours), 2)
+            for a, b in zip(jours, jours[1:]):
+                self.assertGreaterEqual(b - a, 15)

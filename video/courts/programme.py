@@ -170,9 +170,8 @@ def capsule(kind, lines, voix, legende):
 def economie(centimes, variante):
     volumes = {10: (10, 30), 5: (20, 40)}[centimes]
     gains = [v * centimes // 100 for v in volumes]
-    question = "Ça change quoi sur un plein ?" if variante % 2 else "Combien tu économises ?"
+    question = "Ça vaut le détour ?" if variante % 2 else "Combien tu économises ?"
     intro = f"{centimes} centimes de moins par litre"
-    preuve = [f"{v} L → {g} €" for v, g in zip(volumes, gains)]
     voix = [f"{mots(centimes)} centimes de moins par litre. {question}"]
     for v, g in zip(volumes, gains):
         montant = "un euro" if g == 1 else mots(g) + " euros"
@@ -186,8 +185,12 @@ def economie(centimes, variante):
                 voix=voix, ecrans=[(intro, question)] +
                 [(f"{g} €", f"sur {v} litres") for v, g in zip(volumes, gains)] +
                 [(f"{reste} € de gain net", "Détour de 1 € déduit"), ("CarburantRadar", "Radar → Filtres")],
-                legende=f"{intro}. {question}\nExemple avant frais de trajet • " +
-                " et ".join(preuve) + f". Avec 1 € de détour sur {volumes[-1]} L, tu gagnes {reste} €." + "\nDans Radar → Filtres → Quantité à acheter, ajuste le curseur au plus près des litres que tu prévois d’ajouter. L’appli tient compte du trajet."
+                legende=f"{intro}. {question}\n"
+                f"Dans cet exemple, le détour coûte 1 € de plus. À {volumes[0]} L, les deux stations "
+                f"reviennent au même prix. Au-delà, le détour devient rentable. "
+                f"À {volumes[1]} L, tu gagnes {reste} € une fois le trajet déduit.\n"
+                "Dans CarburantRadar, va dans Radar → Filtres → Quantité à acheter. "
+                "Ajuste le curseur selon les litres que tu comptes ajouter pour comparer les stations, trajet inclus."
                 "\ncarburantradar.fr #CarburantRadar #PrixDuCarburant #Économies")
 
 
