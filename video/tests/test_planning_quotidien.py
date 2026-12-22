@@ -24,6 +24,15 @@ def station(identifiant, prix, *, ville="Lyon 3ème", lat=45.76, age=1, disponib
 
 
 class PlanQuotidien(unittest.TestCase):
+    def test_retour_en_solo_quinze_jours_apres_un_duel(self):
+        duel = Sujet("ville_contre_ville", ("nantes", "lyon-69"), "gazole")
+        for age in (1, 14, 15, 30):
+            with self.subTest(age=age):
+                passe = [(JOUR - timedelta(days=age), duel)]
+                plan = planifier(JOUR, [LYON], [station("1", 1.65), station("2", 1.69)],
+                                 {"days": {}}, passe, INSTANT)
+                self.assertEqual(any("lyon" in s["villes"] for s in plan), age >= 15)
+
     def test_minimum_du_carburant_dans_la_commune_avec_adresse(self):
         releves = [station("1", 1.65), station("2", 1.69), station("1", 1.3, age=2),
                    station("3", 1.1, ville="Villeurbanne"), station("4", 1.2, age=6),
@@ -65,6 +74,8 @@ class PlanQuotidien(unittest.TestCase):
             self.assertEqual(ville["donnees"]["prix_litre"], 1.65)
             deja = {"id_video": "2026-10-24:matin", "categorie": "ville_du_jour",
                     "villes": ["ville-essai"], "carburant": "e10"}
+            self.assertIn("ville_du_jour", {s["categorie"] for s in preparer(JOUR, [deja], INSTANT)})
+            deja["id_video"] = "2026-11-10:matin"
             self.assertNotIn("ville_du_jour", {s["categorie"] for s in preparer(JOUR, [deja], INSTANT)})
 
     def test_plafond_comparaison_sauf_ville_du_jour(self):

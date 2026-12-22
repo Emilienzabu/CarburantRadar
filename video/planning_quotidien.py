@@ -17,7 +17,7 @@ from generator.geo import haversine, norm_name, same_commune, slugify
 
 from comparaisons import comparer
 from donnees import ASTUCES, MAX_AGE_JOURS
-from planning_editorial import CARBURANTS, SCENARIOS_APP, Sujet, choisir, identite_commune
+from planning_editorial import CARBURANTS, SCENARIOS_APP, Sujet, choisir, identite_commune, villes_recentes
 
 RAYON_HOMONYMES_KM = 15
 PROJETS_APP = tuple(Sujet(fiche[0], sujet=nom) for nom, fiche in SCENARIOS_APP.items())
@@ -97,7 +97,7 @@ def fiches_comparaisons(historique, jour, villes_utilisees, *, audience=None):
 def planifier(jour, villes, stations, historique_prix, publications, maintenant, *, sans_captures=False):
     """Renvoie uniquement les sujets encore disponibles pour ce jour."""
     publications = list(publications)
-    villes_utilisees = {identite_commune(v) for _, sujet in publications for v in sujet.villes}
+    villes_utilisees = villes_recentes(jour, publications)
     communes = fiches_communes((v for v in villes if identite_commune(v["slug"]) not in villes_utilisees),
                                stations, maintenant)
     sujets = dict(communes)

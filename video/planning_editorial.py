@@ -2,7 +2,7 @@
 import re
 from collections import Counter
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 LOCALES = {"ville_du_jour": 1, "ville_avant_maintenant": 1, "ville_contre_ville": 2}
 CATEGORIES = LOCALES.keys() | {"astuce", "fonctionnement", "avantage"}
@@ -32,11 +32,20 @@ def identite_commune(slug):
     return re.sub(r"-(?:\d{2,3}|2[ab])$", "", slug)
 
 
+def villes_recentes(jour, historique):
+    return {
+        identite_commune(v)
+        for d, s in historique
+        if d <= jour and jour - d < timedelta(days=15)
+        for v in s.villes
+    }
+
+
 def choisir(jour: date, candidats, historique):
     """Renvoie jusqu'à deux sujets supplémentaires. L'ordre des candidats tranche les égalités."""
     historique = list(historique)
     mois = Counter(s.categorie for d, s in historique if (d.year, d.month) == (jour.year, jour.month))
-    villes = {identite_commune(ville) for _, s in historique for ville in s.villes}
+    villes = villes_recentes(jour, historique)
     sujets = {(s.categorie, s.sujet) for _, s in historique if s.sujet}
     carburants = Counter((s.categorie, s.carburant) for _, s in historique if s.carburant)
     retenus = []

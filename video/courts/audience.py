@@ -1,11 +1,10 @@
 """Priorité éditoriale, sans prédiction du nombre de vues."""
 
 from collections import defaultdict
-from datetime import timedelta
 from statistics import median, mean
 from performance import visionnage_pct
 from donnees import VILLES_POIDS
-from planning_editorial import identite_commune
+from planning_editorial import identite_commune, villes_recentes as recentes
 from planning_quotidien import slugify
 
 
@@ -81,12 +80,3 @@ def potentiels(mesures):
 def priorite(villes, scores, ecart):
     audience = mean(scores.get(identite_commune(v), 1) for v in villes)
     return audience + min(abs(float(ecart)), 0.30) * 5, abs(float(ecart))
-
-
-def recentes(jour, historique):
-    return {
-        identite_commune(v)
-        for d, s in historique
-        if jour - d < timedelta(days=15)
-        for v in s.villes
-    }
