@@ -64,6 +64,36 @@ def voiture(x, y, t):
         dot(q + 14 * cos(16 * t), y + 61 + 14 * sin(16 * t), 6, G)
 
 
+def ouverture_auto(t, duree, erreurs):
+    p = min(1, max(0, t / duree))
+    # La voiture ralentit au centre du cadre, la route suit son déplacement.
+    avance = 1 - (1 - p) ** 2
+    x = 310 + 310 * avance
+    y = 1060 + 4 * sin(7 * pi * avance)
+    box(506, 1179, 425, 49, 42, "#292938")
+    for j in range(6):
+        xx = 150 + (128 * j - 310 * avance) % 768
+        box(xx, 1196, 34, 5, 4, W)
+    voiture(x, y, (x - 310) / (51 * 16))
+    if erreurs:
+        for j in range(3):
+            q = (p * 1.4 + j / 3) % 1
+            cx = x - 140 - 232 * q
+            cy = y - 58 - 189 * sin(pi * q)
+            rayon = 47 * min(1, q * 8, (1 - q) * 8, max(0, (cx - 78) / 47))
+            if rayon > 1:
+                dot(cx, cy, rayon, O)
+                if rayon > 39:
+                    txt(cy, "€", 51, D, cx)
+    else:
+        box(x - 15, y - 151, 155, 42, 40, W)
+        d.line((x - 160, y - 151, x + 130, y - 151), D, 8)
+        for j in range(3):
+            xx = x - 240 - (p * 420 + j * 57) % 155
+            if xx > 90:
+                box(xx, y - 102 + j * 43, 42, 5, 5, O)
+
+
 def illustrer_conseil(scene, p):
     mouvement = (1 - cos(pi * p)) / 2
     if scene == "reserve":
@@ -572,6 +602,8 @@ def capsule(t, times, info):
                 d.line((140, y + 56, 140 + width, y + 56), O if winner or i == j + 1 else W, 13)
         for j in range(3):
             dot(416 + 90 * j, 1340 + 12 * sin(t * 7 - j), 10, O)
+    elif info.get("animations") and i == 0:
+        ouverture_auto(t, times[1], info["erreurs"])
     elif info.get("animations") and 1 <= i <= 3:
         p = min(1, u / max(.01, times[i + 1] - times[i]))
         illustrer_conseil(info["animations"][i - 1], p)

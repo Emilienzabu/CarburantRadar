@@ -269,6 +269,7 @@ def liste(kind, items, variante=0):
         }
         if items[0] in animations:
             info["animations"] = animations[items[0]]
+            info["voix"][-1] = "Compare les prix sur Carburant Radar !"
     info["erreurs"] = items[0].startswith(("3 erreurs", "3 pièges"))
     return info
 

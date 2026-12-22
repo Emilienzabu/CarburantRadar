@@ -248,3 +248,12 @@ class IllustrationsConseils(unittest.TestCase):
                     return capsule(i + p, list(range(6)), info).crop((80, 800, 950, 1350)).tobytes()
                 self.assertNotEqual(image(0), image(.85))
         self.assertEqual(len(scenes), 6)
+
+    def test_animation_des_la_premiere_image(self):
+        from courts.programme import CONSEILS, liste
+        from courts.dessin import capsule
+        for item in (CONSEILS[0], CONSEILS[2]):
+            info = liste("conseil", item)
+            frames = [capsule(t, list(range(6)), info).crop((0, 770, 1000, 1250)).tobytes()
+                      for t in (0, .04, .5, .95)]
+            self.assertEqual(len(set(frames)), 4)
