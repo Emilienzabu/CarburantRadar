@@ -40,3 +40,18 @@ class Retard(unittest.TestCase):
                 self.assertEqual(executer.called, lance)
                 if lance:
                     self.assertEqual(executer.call_args.args[2:4], (date(2026, 12, 22), "matin"))
+
+    def test_recu_par_plateforme(self):
+        from quotidien import etat_creneau
+        from io import StringIO
+        from contextlib import redirect_stdout
+        slot = "2026-12-22:soir"
+        p = dict(id_video=slot, plateforme="instagram", video_id="123")
+        sortie = StringIO()
+        with redirect_stdout(sortie):
+            etat_creneau(slot, [p, p, dict(p, plateforme="youtube", id_video="2026-12-22:matin")])
+        self.assertIn("instagram : reçu confirmé", sortie.getvalue())
+        self.assertIn("youtube : aucun reçu", sortie.getvalue())
+        with redirect_stdout(sortie):
+            etat_creneau(slot, [p, dict(p, video_id="456")])
+        self.assertIn("plusieurs identifiants", sortie.getvalue())

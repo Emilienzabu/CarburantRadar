@@ -123,17 +123,33 @@ def verifier_references(resultat):
     return resultat
 
 
+def etat_creneau(identifiant, publications):
+    """Les réservations ne prouvent pas qu'une plateforme a reçu la vidéo."""
+    for plateforme in sorted(PLATEFORMES_ACTIVES):
+        ids = {p["video_id"] for p in publications
+               if p.get("id_video") == identifiant and p.get("plateforme") == plateforme
+               and p.get("video_id")}
+        if len(ids) == 1:
+            print(f"{identifiant} · {plateforme} : reçu confirmé.")
+        elif ids:
+            print(f"::warning::{identifiant} · {plateforme} : plusieurs identifiants, vérifier les doublons.")
+        else:
+            print(f"::warning::{identifiant} · {plateforme} : aucun reçu confirmé. Aucun nouvel envoi.")
+
+
 def executer(session, cle, jour, creneau, sortie, maintenant, *, apercu=False, courts=False):
     """Un créneau déjà connu conserve son sujet, même si le premier envoi est incertain."""
     identifiant = f"{jour}:{creneau}"
     # La route éditoriale vérifie aussi la disponibilité du journal anti-doublon.
     with etape_publication("Lecture du registre"):
         reservations = list(pages(session, "editorial"))
-        lignes = reservations + list(pages(session, "publications"))
+        publications = list(pages(session, "publications"))
+        lignes = reservations + publications
     with etape_publication("Lecture de l’historique éditorial"):
         historique, occupes = historique_editorial(lignes, jour)
     if creneau in occupes:
         print(f"Créneau {identifiant} déjà enregistré.")
+        etat_creneau(identifiant, publications)
         return
     if courts:
         from courts.programme import selection, produire
