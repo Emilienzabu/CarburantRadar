@@ -1,0 +1,21 @@
+import unittest
+from courts.programme import economie
+from courts.dessin import capsule
+
+
+class Economie(unittest.TestCase):
+    def test_gain_net(self):
+        for cents in (5, 10):
+            for variante in (0, 1):
+                info = economie(cents, variante)
+                self.assertEqual(len(info["voix"]), len(info["ecrans"]))
+                for i, litres in enumerate(info["volumes"]):
+                    self.assertEqual(info["gains"][i] * 100, litres * cents)
+                    self.assertEqual(info["ecrans"][i + 1][0], f'{info["gains"][i]} €')
+                gain = info["gains"][-1] - 1
+                self.assertIn(f"{gain} € de gain net", info["ecrans"][3])
+                self.assertIn(f"tu gagnes {gain} €", info["legende"])
+                self.assertIn("Carburant Radar", info["voix"][-1])
+                for i in range(5):
+                    frame = capsule(i + .5, list(range(6)), info)
+                    self.assertEqual(frame.size, (1080, 1920))

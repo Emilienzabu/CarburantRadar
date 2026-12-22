@@ -387,6 +387,33 @@ def capsule(t, times, info):
         for j, (xx, yy) in enumerate([(394, 993), (639, 1032), (483, 1190)]):
             dot(xx, yy, 26 + 4 * sin(6 * t - j), O)
             dot(xx, yy, 10, D)
+    elif info["genre"] == "economie":
+        # Même réservoir de 50 L pour que les deux quantités restent comparables.
+        petit, grand = info["volumes"]
+        depart, arrivee = [(0, petit), (petit, petit), (petit, grand), (grand, grand)][i]
+        progression = min(1, u / max(0.1, times[i + 1] - times[i]))
+        niveau = (depart + (arrivee - depart) * e(progression * 1.4)) / 50
+        box(506, 1080, 379, 142, 56, D, "#575466")
+        box(898, 1080, 13, 46, 10, W)
+        for j in range(10):
+            x = 200 + j * 68
+            box(x, 1080, 27, 105, 18, "#343240")
+            h = min(1, max(0, 10 * niveau - j)) * 105
+            if h > 1:
+                box(x, 1185 - h, 27, h, min(h, 18), O if i != 3 else P)
+        if i:
+            nombre = info["gains"][0 if i == 1 else 1]
+            for k in range(nombre):
+                x = 506 + (k - (nombre - 1) / 2) * 114
+                y = 1320 + 8 * sin(7 * t + k)
+                if i < 3:
+                    x -= 900 * (1 - e((u - (nombre - 1 - k) * 0.09) / 0.45))
+                elif k == nombre - 1:
+                    x += 810 * e((u - 0.1) / 0.65)
+                dot(x, y, 47, O)
+                dot(x, y, 41, D)
+                dot(x, y, 36, O)
+                txt(y, "€", 46, D, x)
     elif info["genre"] == "evolution":
         # Deux repères identiques à chaque plan, avec leur prix au litre.
         for j, x in enumerate(info["source"]["valeurs"]):

@@ -167,6 +167,29 @@ def capsule(kind, lines, voix, legende):
     return dict(type="capsule", genre=kind, ecrans=lines, voix=voix, legende=legende)
 
 
+def economie(centimes, variante):
+    volumes = {10: (10, 50), 5: (20, 40)}[centimes]
+    gains = [v * centimes // 100 for v in volumes]
+    question = "Ça change quoi sur un plein ?" if variante % 2 else "Combien tu économises ?"
+    intro = f"{centimes} centimes de moins par litre"
+    preuve = [f"{v} L → {g} €" for v, g in zip(volumes, gains)]
+    voix = [f"{mots(centimes)} centimes de moins par litre. {question}"]
+    for v, g in zip(volumes, gains):
+        montant = "un euro" if g == 1 else mots(g) + " euros"
+        voix.append(f"Sur {mots(v)} litres, {montant}.")
+    reste = gains[-1] - 1
+    net = "un euro" if reste == 1 else mots(reste) + " euros"
+    voix += [f"Un euro de détour ? Il te reste {net}.",
+             "Carburant Radar inclut le trajet dans le calcul."]
+    return dict(type="capsule", genre="economie", titre="EXEMPLE", volumes=volumes, gains=gains,
+                voix=voix, ecrans=[(intro, question)] +
+                [(f"{g} €", f"sur {v} litres") for v, g in zip(volumes, gains)] +
+                [(f"{reste} € de gain net", "Détour de 1 € déduit"), ("CarburantRadar", "Trajet inclus")],
+                legende=f"{intro}. {question}\nExemple avant frais de trajet • " +
+                " et ".join(preuve) + f". Avec 1 € de détour sur {volumes[-1]} L, tu gagnes {reste} €." + "\nTu fais combien de kilomètres pour payer moins cher ?"
+                "\ncarburantradar.fr #CarburantRadar #PrixDuCarburant #Économies")
+
+
 def liste(kind, items, variante=0):
     titre, *points = items
     if kind == "conseil":
@@ -175,8 +198,8 @@ def liste(kind, items, variante=0):
         action, fin = [
             ("Garde cette vidéo !", "Sur Carburant Radar, tu compares les prix. Garde cette vidéo !"),
             ("Abonne-toi !", "Carburant Radar compare les prix. Abonne-toi pour la suite !"),
-            ("Envoie à un ami !", "Carburant Radar compare les prix. Envoie ça à un ami !"),
-            ("Et toi, tu fais quoi ?", "Sur Carburant Radar, tu compares les prix. Et toi, tu fais comment ?"),
+            ("Envoie ça à un ami !", "Carburant Radar compare les prix. Envoie ça à un ami !"),
+            ("Et toi, tu fais comment ?", "Sur Carburant Radar, tu compares les prix. Et toi, tu fais comment ?"),
         ][(variante // 2) % 4]
     else:
         action, fin = "Essaie l’appli !", "Essaie cette fonction sur l’appli Carburant Radar !"
@@ -397,6 +420,9 @@ def selection(jour, creneau, historique, maintenant, mesures=(), *, format_chois
         (x for x in bank if x[0] not in titres), bank[jour.toordinal() % len(bank)]
     )
     variante = jour.toordinal() + (creneau == "soir")
+    exemples = {"3 détails à vérifier": 10, "Tu fais un petit plein ?": 5}
+    if kind != "appli" and item[0] in exemples:
+        return pack(cat, economie(exemples[item[0]], variante), title=item[0])
     info = liste("appli" if kind == "appli" else "conseil", item, variante)
     if kind != "appli":
         info["variante"] = "question" if info["voix"][0].endswith("?") else "affirmation"
