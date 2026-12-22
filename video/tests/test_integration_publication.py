@@ -204,6 +204,8 @@ class FluxDePublication(unittest.TestCase):
         self.assertEqual(len(appels), 1)
         self.assertIn("::warning::Publication PARTIELLE", log)
         self.assertIn("**partiel**", resume)
+        self.assertIn("YouTube — succès signalé, identifiant manquant", resume)
+        self.assertIn("Instagram — échec signalé", resume)
         self.assertIn("doublon", resume)
 
     def test_succes_partiel_instagram_seul(self):

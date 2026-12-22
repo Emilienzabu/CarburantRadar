@@ -61,7 +61,7 @@ def references_confirmees(titre, description, legende, youtube, instagram):
         ("youtube", youtube, (titre, description)),
         ("instagram", instagram, (legende,)),
     ):
-        if retour.get("success"):
+        if retour.get("success") is True:
             resultats[plateforme] = {
                 "video_id": identifiant_publication(plateforme, retour),
                 "hashtags": extraire_hashtags(*textes),

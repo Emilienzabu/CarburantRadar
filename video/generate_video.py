@@ -146,7 +146,7 @@ def publier(chemin, info, cle, slot_id, *, textes=None, url=WORKER_URL):
     log("Instagram : " + ("publié" if ig.get("success") else json.dumps(ig, ensure_ascii=False)[:400]))
     if not res.get("youtube") and res.get("error"):
         log(res["error"])
-    yt_ok, ig_ok = bool(yt.get("success")), bool(ig.get("success"))
+    yt_ok, ig_ok = yt.get("success") is True, ig.get("success") is True
     etat_worker = res.get("etat")
     detail = res.get("code")
     if etat_worker in ("refuse", "bloque") and not (yt_ok or ig_ok):
@@ -162,10 +162,28 @@ def publier(chemin, info, cle, slot_id, *, textes=None, url=WORKER_URL):
     else:
         etat = "incertain"
     # Un rejeu renvoie les identifiants historiques, sans nouvelle date de publication.
-    references = (references_confirmees(titre, description, legende, yt, ig)
-                  if not rejoue and (yt_ok or ig_ok) else {})
+    preuves = references_confirmees(titre, description, legende, yt, ig)
+    references = {} if rejoue else preuves
     return {"etat": etat, "youtube": yt_ok, "instagram": ig_ok, "youtube_url": yt.get("url"),
-            "references": references, "rejoue": rejoue, "detail": detail}
+            "references": references, "rejoue": rejoue, "detail": detail,
+            "historiques": preuves if rejoue else {},
+            "echecs": [p for p, r in (("youtube", yt), ("instagram", ig)) if r.get("success") is False]}
+
+
+def statut_plateforme(resultat, plateforme):
+    refs = resultat.get("historiques" if resultat.get("rejoue") else "references") or {}
+    ref = refs.get(plateforme, {})
+    identifiant = ref.get("video_id")
+    if identifiant:
+        statut = "référence existante" if resultat.get("rejoue") else "publication confirmée"
+        if plateforme == "youtube":
+            return f"{statut} · [Voir le Short](https://www.youtube.com/shorts/{identifiant})"
+        return f"{statut} · identifiant Instagram `{identifiant}`"
+    if plateforme in refs or resultat.get(plateforme) is True:
+        return "succès signalé, identifiant manquant"
+    if plateforme in resultat.get("echecs", ()):
+        return "échec signalé"
+    return "aucune confirmation reçue"
 
 
 def ecrire_resume(slot_id, info, resultat):
@@ -177,11 +195,12 @@ def ecrire_resume(slot_id, info, resultat):
     chemin = os.environ.get("GITHUB_STEP_SUMMARY")
     if not chemin:
         return
-    lignes = [f"### Publication {slot_id} : **{resultat['etat']}**",
-              f"- format : {info.get('format')}", f"- YouTube : {resultat.get('youtube_url') or resultat.get('youtube')}",
-              f"- Instagram : {resultat.get('instagram')}"]
+    lignes = [f"### Publication {slot_id} · **{etat}**",
+              f"- Format {info.get('format')}",
+              f"- YouTube — {statut_plateforme(resultat, 'youtube')}",
+              f"- Instagram — {statut_plateforme(resultat, 'instagram')}"]
     if resultat.get("rejoue"):
-        lignes.append("- Créneau déjà publié. Le Worker a renvoyé les références existantes.")
+        lignes.append("- Réponse déjà enregistrée. Les références existantes sont conservées sans nouvel envoi.")
     if resultat["etat"] in ("partiel", "incertain", "echec", "bloque"):
         lignes.append("- **Ne relance pas ce créneau sans avoir vérifié sur YouTube et Instagram : "
                       "une nouvelle publication créerait un doublon.**")

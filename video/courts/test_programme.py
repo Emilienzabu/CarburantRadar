@@ -310,3 +310,19 @@ class SecoursQualite(unittest.TestCase):
                     self.assertNotEqual(*[c.args[0]["sujet"] for c in rendu.call_args_list])
                 post.assert_not_called()
                 self.assertFalse(any(c.args[1] == "POST" for c in appel.call_args_list))
+
+class BilanPlateformes(unittest.TestCase):
+    def test_partiel(self):
+        from generate_video import statut_plateforme
+        resultat = dict(etat="partiel", references={"youtube": {"video_id": "abcdefghijk"}},
+                        echecs=["instagram"])
+        self.assertIn("shorts/abcdefghijk", statut_plateforme(resultat, "youtube"))
+        self.assertEqual(statut_plateforme(resultat, "instagram"), "échec signalé")
+        self.assertEqual(statut_plateforme({}, "instagram"), "aucune confirmation reçue")
+        self.assertIn("manquant", statut_plateforme({"instagram": True}, "instagram"))
+
+    def test_rejeu(self):
+        from generate_video import statut_plateforme
+        resultat = dict(rejoue=True, historiques={"instagram": {"video_id": "123"}})
+        self.assertIn("existante", statut_plateforme(resultat, "instagram"))
+        self.assertIn("123", statut_plateforme(resultat, "instagram"))
