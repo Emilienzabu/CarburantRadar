@@ -136,14 +136,11 @@ def publier(chemin, info, cle, slot_id, *, textes=None, url=WORKER_URL):
     except Exception:
         log(f"Réponse inattendue ({r.status_code}) : {str(r.text)[:500]}")
         return {"etat": "incertain", "detail": f"réponse illisible (HTTP {r.status_code})"}
-    yt = res.get("youtube", {}) or {}
-    ig = res.get("instagram", {}) or {}
-    if not isinstance(yt, dict) or not isinstance(ig, dict):
-        return {"etat": "incertain", "detail": "résultats des plateformes illisibles"}
     if res.get("slot_id", slot_id) != slot_id or res.get("sha256", sha256) != sha256:
         return {"etat": "incertain", "detail": "créneau ou empreinte différent dans la réponse"}
-    log("YouTube : " + (yt.get("url") or json.dumps(yt, ensure_ascii=False)[:400]))
-    log("Instagram : " + ("publié" if ig.get("success") is True else json.dumps(ig, ensure_ascii=False)[:400]))
+    illisibles = [nom for nom in ("youtube", "instagram")
+                  if res.get(nom) is not None and not isinstance(res[nom], dict)]
+    yt, ig = ({} if nom in illisibles else res.get(nom) or {} for nom in ("youtube", "instagram"))
     if not res.get("youtube") and res.get("error"):
         log(res["error"])
     yt_ok, ig_ok = yt.get("success") is True, ig.get("success") is True
@@ -167,16 +164,24 @@ def publier(chemin, info, cle, slot_id, *, textes=None, url=WORKER_URL):
             detail = "réponse incomplète des plateformes"
     else:
         etat = "incertain"
+    if illisibles:
+        etat = "incertain"
+        detail = "réponse illisible pour " + ", ".join(illisibles)
     # Un rejeu renvoie les identifiants historiques, sans nouvelle date de publication.
     preuves = references_confirmees(titre, description, legende, yt, ig)
     references = {} if rejoue else preuves
-    return {"etat": etat, "youtube": yt_ok, "instagram": ig_ok, "youtube_url": yt.get("url"),
+    resultat = {"etat": etat, "youtube": yt_ok, "instagram": ig_ok, "youtube_url": yt.get("url"),
             "references": references, "rejoue": rejoue, "detail": detail,
-            "historiques": preuves if rejoue else {},
+            "historiques": preuves if rejoue else {}, "illisibles": illisibles,
             "echecs": [p for p, r in (("youtube", yt), ("instagram", ig)) if r.get("success") is False]}
+    for plateforme in ("YouTube", "Instagram"):
+        log(f"{plateforme} : {statut_plateforme(resultat, plateforme.lower())}")
+    return resultat
 
 
 def statut_plateforme(resultat, plateforme):
+    if plateforme in resultat.get("illisibles", ()):
+        return "réponse illisible"
     refs = resultat.get("historiques" if resultat.get("rejoue") else "references") or {}
     ref = refs.get(plateforme, {})
     identifiant = ref.get("video_id")

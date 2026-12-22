@@ -312,6 +312,21 @@ class SecoursQualite(unittest.TestCase):
                 self.assertFalse(any(c.args[1] == "POST" for c in appel.call_args_list))
 
 class BilanPlateformes(unittest.TestCase):
+    def test_preuve_conservee_si_autre_reponse_illisible(self):
+        from generate_video import publier, statut_plateforme
+        for valide, autre, preuve in (
+            ("youtube", "instagram", {"videoId": "abcdefghijk"}),
+            ("instagram", "youtube", {"mediaId": "123"}),
+        ):
+            with self.subTest(valide=valide), patch("generate_video.requests.post") as post:
+                post.return_value.json.return_value = {valide: {"success": True, **preuve}, autre: ["erreur"]}
+                resultat = publier(__file__, {}, "test", "matin", textes=("titre", "", ""))
+                post.assert_called_once()
+                self.assertEqual(resultat["etat"], "incertain")
+                self.assertEqual(set(resultat["references"]), {valide})
+                self.assertIn("confirmée", statut_plateforme(resultat, valide))
+                self.assertEqual(statut_plateforme(resultat, autre), "réponse illisible")
+
     def test_partiel(self):
         from generate_video import statut_plateforme
         resultat = dict(etat="partiel", references={"youtube": {"video_id": "abcdefghijk"}},
