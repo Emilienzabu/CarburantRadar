@@ -212,7 +212,7 @@ def executer(session, cle, jour, creneau, sortie, maintenant, *, apercu=False, c
                 raise RuntimeError(f"Aucun sujet éligible pour {identifiant}")
 
         captures = None
-        if sujet["categorie"] in ("fonctionnement", "avantage"):
+        if sujet["categorie"] in ("fonctionnement", "avantage") and sujet["donnees"]["scenario"] != "quantite":
             from playwright.sync_api import TimeoutError as CaptureTimeout
 
             try:

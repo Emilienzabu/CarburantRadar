@@ -78,7 +78,7 @@ jobs:
 
       - name: Générer les pilotes beige
         run: |
-          for scenario in detour rayon analyse carte; do
+          for scenario in detour quantite analyse carte; do
             python video/pilotes_beige.py "$scenario" --captures-mobiles video/sortie/captures \
               --sortie "video/sortie/pilote-$scenario.mp4"
           done

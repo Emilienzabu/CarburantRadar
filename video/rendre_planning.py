@@ -87,7 +87,7 @@ def specifier(sujet, captures):
         return defs, partial(SujetBeige, fiche, None), (8, 3)
     if categorie in ("fonctionnement", "avantage"):
         scenario = fiche["scenario"]
-        if captures is None:
+        if captures is None and scenario != "quantite":
             raise ValueError(f"{categorie} exige des captures mobiles")
         defs = [{"id": nom, "min": duree, "texte": texte} for nom, duree, texte in SCENARIOS[scenario]]
         return defs, lambda scenes: Pilote(scenario, scenes, captures, POLICES), MUSIQUES[scenario]

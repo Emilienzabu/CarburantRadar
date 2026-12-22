@@ -25,10 +25,10 @@ SCENARIOS = {
         ("trace", 5.0, "Sur un aller-retour, ajoute le carburant consommé pour rejoindre la station."),
         ("preuve", 5.0, "Dans Carburant Radar, compare le coût total estimé pour décider."),
     ),
-    "rayon": (
-        ("question", 3.6, "Tu veux chercher des stations un peu plus loin ?"),
-        ("geste", 5.0, "Dans le Radar, appuie sur dix kilomètres, juste au-dessous du choix du carburant."),
-        ("zone", 5.0, "La recherche couvre alors une zone plus large autour de toi."),
+    "quantite": (
+        ("petit", 4.2, "Dix centimes de moins par litre, mais deux euros de trajet en plus ?"),
+        ("grand", 4.4, "Pour dix litres, tu perds un euro. Pour quarante, tu en économises deux !"),
+        ("reglage", 4.0, "Sur Carburant Radar, ouvre les filtres et indique combien de litres tu veux acheter."),
     ),
     "analyse": (
         ("courbe", 3.9, "Le prix près de chez toi monte ou baisse ?"),
@@ -41,7 +41,7 @@ SCENARIOS = {
         ("stations_sur_carte", 5.1, "Les prix apparaissent directement à l’emplacement des stations."),
     ),
 }
-MUSIQUES = {"detour": (3, 8), "rayon": (8, 3), "analyse": (8, 3), "carte": (3, 8)}
+MUSIQUES = {"detour": (3, 8), "quantite": (8, 3), "analyse": (8, 3), "carte": (3, 8)}
 
 
 class RenduBeige(Renderer):
@@ -101,9 +101,7 @@ class Pilote(RenduBeige):
     def __init__(self, nom, scenes, captures, fonts):
         super().__init__(scenes, fonts)
         self.nom = nom
-        if nom == "rayon":
-            self.radar = self.extrait(captures / "ecran_radar.png", (.035, .269, .965, .425), 890)
-        elif nom == "detour":
+        if nom == "detour":
             self.trajet = self.extrait(captures / "ecran_trajet.png", (.055, .42, .945, .89), 856)
         elif nom == "analyse":
             analyse = captures / "ecran_analyse.png"
@@ -124,14 +122,6 @@ class Pilote(RenduBeige):
             an.tracer(a, [(180, 1030), (385, 1030), (550, 956), (755, 956), (883, 1000)],
                       an.progression(t, .2, 1.65), an.NOIR, 12)
             an.epingle(a, (780, 962), an.progression(t, 1.1, .52), 43)
-        else:
-            self.titre(d, "Chercher", "plus loin ?")
-            for r in (120, 214, 310):
-                d.ellipse((540-r, 1000-r, 540+r, 1000+r), outline="#d9cdb9", width=4)
-            an.zone(a, (540, 1000), 307, an.progression(t, .16, 1.75))
-            an.epingle(a, (540, 1040), an.progression(t, .35, .48), 42)
-            self.texte(d, 90, 1440, "Élargis le rayon du Radar.", 58)
-
     def trace(self, img, d, a, t):
         self.titre(d, "Plein", "+ détour")
         self.panneau(d, (88, 660, 992, 1300))
@@ -151,24 +141,45 @@ class Pilote(RenduBeige):
         an.surligner(a, (188, 892, 418, 1000), an.progression(t, 1.15, .55))
         self.texte(d, 112, 610 + self.trajet.height + 23, "Exemple dans CarburantRadar", 37, GRIS)
 
-    def geste(self, img, d, a, t):
-        self.titre(d, "Dans Radar", "tape 10 km")
-        y = 755
-        self.capture(img, self.radar, (95, y))
-        x = 95 + round(self.radar.width * .394)
-        cy = y + round(self.radar.height * .60)
-        an.tap(a, (x, cy), an.progression(t, 1.18, .63))
-        an.surligner(a, (x-49, cy-28, x+49, cy+28), an.progression(t, 1.2, .45))
-        self.texte(d, 95, 1168, "Sous le choix du carburant", 49, GRIS)
+    def petit(self, img, d, a, t):
+        self.titre(d, "Le détour", "vaut le coup ?")
+        for i, (label, valeur) in enumerate((("À la pompe", "− 0,10 €/L"), ("Sur le trajet", "+ 2 €"))):
+            y = 670 + i * 365
+            self.panneau(d, (88, y, 992, y+305))
+            self.texte(d, 145, y+46, label, 50, GRIS)
+            an.reveler(a, (145, y+133), valeur, self.fonts.get("bold", 92),
+                       an.progression(t, i * 1.95, .65))
 
-    def zone(self, img, d, a, t):
-        self.titre(d, "Un rayon", "plus large")
-        d.ellipse((390, 847, 690, 1147), outline="#b6a897", width=5)
-        an.zone(a, (540, 997), 310, an.progression(t, .4, 1.45))
-        an.epingle(a, (540, 1035), an.progression(t, .28, .5), 43)
-        an.reveler(a, (92, 1395), "5 km → 10 km", self.fonts.get("bold", 94),
-                   an.progression(t, 1.45, .45))
-        self.texte(d, 95, 1525, "Zone de recherche illustrée", 42, GRIS)
+    def grand(self, img, d, a, t):
+        self.titre(d, "Trajet inclus", "qui gagne ?")
+        litres = round(10 + 30 * an.progression(t, 1.55, 1.1))
+        self.jauge(d, litres)
+        delta = 2 - litres / 10
+        lignes = [("Proche", 1.80 * litres + .50), ("Éloignée", 1.70 * litres + 2.50)]
+        if delta < 0:
+            lignes.reverse()
+        for i, (nom, total) in enumerate(lignes):
+            y = 976 + 155 * i
+            self.panneau(d, (88, y, 992, y+130))
+            self.texte(d, 135, y+37, nom, 53)
+            self.texte(d, 635, y+37, f"{total:.2f} €".replace(".", ","), 53, ORANGE_TEXTE)
+        bilan = "Égalité" if not delta else f"{abs(delta):g} € de {'plus' if delta > 0 else 'moins'}".replace(".", ",")
+        self.texte(d, 95, 1360, "Détour · " + bilan, 55)
+
+    def jauge(self, d, litres):
+        self.panneau(d, (88, 650, 992, 916))
+        self.texte(d, 135, 710, "Quantité à acheter", 48)
+        self.texte(d, 780, 710, f"{litres} L", 53, ORANGE_TEXTE)
+        x = 145 + round(790 * litres / 50)
+        d.rounded_rectangle((145, 831, 935, 853), 11, fill="#e5dbca")
+        d.rounded_rectangle((145, 831, x, 853), 11, fill=an.ORANGE)
+        d.ellipse((x-26, 816, x+26, 868), fill=an.ORANGE)
+
+    def reglage(self, img, d, a, t):
+        self.titre(d, "Radar", "Filtres")
+        self.jauge(d, round(10 + 30 * an.progression(t, .7, 1.8)))
+        an.reveler(a, (95, 1060), "Mode Moins cher", self.fonts.get("bold", 73),
+                   an.progression(t, 2.2, .5))
 
     def courbe(self, img, d, a, t):
         self.titre(d, "Le prix", "monte ou baisse ?")

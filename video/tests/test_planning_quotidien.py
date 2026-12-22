@@ -88,10 +88,10 @@ class PlanQuotidien(unittest.TestCase):
 
     def test_change_de_fonctionnalite_et_respecte_le_plafond(self):
         passe = [(JOUR - timedelta(days=i), Sujet("astuce", sujet=f"Astuce {i}")) for i in (1, 2)]
-        passe.append((JOUR - timedelta(days=1), Sujet("fonctionnement", sujet="rayon")))
+        passe.append((JOUR - timedelta(days=1), Sujet("fonctionnement", sujet="quantite")))
         plan = planifier(JOUR, [], [], {"days": {}}, passe, INSTANT)
         self.assertIn(("fonctionnement", "analyse"), [(s["categorie"], s["sujet"]) for s in plan])
-        self.assertNotIn(("fonctionnement", "rayon"), [(s["categorie"], s["sujet"]) for s in plan])
+        self.assertNotIn(("fonctionnement", "quantite"), [(s["categorie"], s["sujet"]) for s in plan])
         passe.append((JOUR - timedelta(days=2), Sujet("fonctionnement", sujet="analyse")))
         plan = planifier(JOUR, [], [], {"days": {}}, passe, INSTANT)
         self.assertNotIn("fonctionnement", {s["categorie"] for s in plan})

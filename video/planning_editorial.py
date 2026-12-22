@@ -8,8 +8,8 @@ LOCALES = {"ville_du_jour": 1, "ville_avant_maintenant": 1, "ville_contre_ville"
 CATEGORIES = LOCALES.keys() | {"astuce", "fonctionnement", "avantage"}
 CARBURANTS = ("gazole", "e10", "sp98", "e85", "gplc", "sp95")
 SCENARIOS_APP = {
-    "rayon": ("fonctionnement", "Comment élargir le rayon dans Radar",
-              "Change le rayon sous le choix du carburant pour chercher plus loin autour de toi."),
+    "quantite": ("fonctionnement", "10 L ou 40 L, même station ?",
+              "Dans Radar, ouvre Filtres et ajuste la quantité à acheter. Compare les totaux en mode Moins cher, trajet compris."),
     "analyse": ("fonctionnement", "Comment lire l’évolution des prix dans Analyse",
                 "Ouvre Analyse, déplie la moyenne de ta zone et choisis la période du graphique."),
     "carte": ("fonctionnement", "Comment repérer les prix sur la carte",
