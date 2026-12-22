@@ -262,6 +262,13 @@ def liste(kind, items, variante=0):
                           ("CarburantRadar", "Près du boulot")]
         info["voix"][-1] = "Carburant Radar compare les stations près de ton travail."
         info["legende"] += "\nLe repère Travail doit déjà être enregistré."
+    if kind == "conseil":
+        animations = {
+            "3 erreurs avant le plein": ("reserve", "detour", "prix"),
+            "3 gestes avant de partir": ("pneu", "coffre", "station"),
+        }
+        if items[0] in animations:
+            info["animations"] = animations[items[0]]
     info["erreurs"] = items[0].startswith(("3 erreurs", "3 pièges"))
     return info
 

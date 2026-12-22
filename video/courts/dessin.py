@@ -47,6 +47,80 @@ def e(t):
     return 1 - (1 - max(0, min(t, 1))) ** 3
 
 
+def voiture(x, y, t):
+    d.polygon([(x - 158, y), (x - 88, y - 105), (x + 51, y - 105), (x + 144, y)], G)
+    d.polygon(
+        [(x - 120, y - 14), (x - 75, y - 90), (x - 22, y - 90), (x - 22, y - 14)], D
+    )
+    d.polygon(
+        [(x - 6, y - 90), (x + 42, y - 90), (x + 110, y - 14), (x - 6, y - 14)], D
+    )
+    box(x, y + 17, 200, 53, 35, G)
+    box(x + 174, y, 24, 12, 10, W)
+    for q in [x - 122, x + 120]:
+        dot(q, y + 61, 51, D)
+        dot(q, y + 61, 31, W)
+        dot(q, y + 61, 22, "#36374c")
+        dot(q + 14 * cos(16 * t), y + 61 + 14 * sin(16 * t), 6, G)
+
+
+def illustrer_conseil(scene, p):
+    mouvement = (1 - cos(pi * p)) / 2
+    if scene == "reserve":
+        for j in range(13):
+            angle = pi * (1 + j / 12)
+            color = "#fa684d" if j < 3 else O if j <= 10 - 9 * mouvement else "#393744"
+            d.line([(506 + r * cos(angle), 1190 + r * sin(angle)) for r in (224, 288)], color, 29)
+        angle = pi * (1.84 - .76 * mouvement)
+        d.line((506, 1190, 506 + 201 * cos(angle), 1190 + 201 * sin(angle)), W, 18)
+        dot(506, 1190, 42, O)
+        dot(506, 1190, 20, D)
+    elif scene in ("detour", "station"):
+        amplitude = 237 if scene == "detour" else 86
+        pts = [(184 + 6*j, 1150 - amplitude * sin(pi*j/100)**2) for j in range(101)]
+        if scene == "detour":
+            for j in range(12):
+                d.line((184 + j*50, 1150, 209 + j*50, 1150), "#767689", 10)
+        d.line(pts, "#464659", 32)
+        k = round(100 * mouvement)
+        d.line(pts[:k+1], O, 22)
+        x, y = pts[50 if scene == "detour" else -1]
+        y -= 13 + 9 * sin(4*pi*p)
+        d.polygon([(x-41,y-47),(x+41,y-47),(x,y)], O)
+        dot(x,y-67,46,O)
+        dot(x,y-67,21,D)
+        dot(*pts[k], 31, W)
+        dot(*pts[k], 18, D)
+    elif scene == "prix":
+        for j, montant in enumerate(("1,89", "1,75")):
+            x = 299 + 414*j
+            y = 1060 + (1-2*j)*48*mouvement
+            box(x,y,188,128,33,"#272731",O if j else "#545461")
+            txt(y-28,montant,90,O if j else W,x)
+            txt(y+65,"€/L",50,W,x)
+        txt(1295,"Exemple",40,W)
+    elif scene == "coffre":
+        voiture(506,1160,0)
+        x = 506 + 230 * mouvement
+        y = 1004 - 150 * mouvement
+        box(x,y,162,43,41,W)
+        d.line((x-155,y+9,x+155,y+9),D,8)
+    elif scene == "pneu":
+        dot(425,1070,211,"#363647")
+        dot(425,1070,144,W)
+        dot(425,1070,118,D)
+        for j in range(6):
+            a = pi*j/3
+            d.line((425,1070,425+130*cos(a),1070+130*sin(a)),W,21)
+        dot(425,1070,39,O)
+        d.line([(543,1070),(735,1070),(735,1000)],O,18)
+        dot(735,950,99,O)
+        dot(735,950,84,D)
+        a = pi*(1.1 + .68*mouvement)
+        d.line((735,950,735+65*cos(a),950+65*sin(a)),W,10)
+        dot(735,950,14,O)
+
+
 def route(t, times, info):
     city = info["type"] == "ville"
     T = times[-1]
@@ -104,20 +178,7 @@ def route(t, times, info):
             txt(y, "€", 53, "#88450a", q)
     x = 290 + 32 * sin(t * 3) - 560 * (1 - e(t / 0.9)) + 64 * sin(t * 1.6)
     y = 1039 + 3 * sin(24 * t)
-    d.polygon([(x - 158, y), (x - 88, y - 105), (x + 51, y - 105), (x + 144, y)], G)
-    d.polygon(
-        [(x - 120, y - 14), (x - 75, y - 90), (x - 22, y - 90), (x - 22, y - 14)], D
-    )
-    d.polygon(
-        [(x - 6, y - 90), (x + 42, y - 90), (x + 110, y - 14), (x - 6, y - 14)], D
-    )
-    box(x, y + 17, 200, 53, 35, G)
-    box(x + 174, y, 24, 12, 10, W)
-    for q in [x - 122, x + 120]:
-        dot(q, 1100, 51, D)
-        dot(q, 1100, 31, W)
-        dot(q, 1100, 22, "#36374c")
-        dot(q + 14 * cos(16 * t), 1100 + 14 * sin(16 * t), 6, G)
+    voiture(x, y, t)
     if not city and i in (1, 2):
         im.paste(bg.crop((0, 699, 1080, 1210)), (0, 699))
         box(506, 953, 430, 232, 44, "#16161f")
@@ -376,6 +437,7 @@ def capsule(t, times, info):
     box(506, 248, 430, 48, 48, O)
     txt(
         245,
+        "ERREUR À ÉVITER" if info.get("erreurs") and 1 <= i <= 3 else
         info.get("titre", "DANS L’APPLI" if info["genre"] == "appli" else "ASTUCE"),
         40,
         D,
@@ -510,6 +572,9 @@ def capsule(t, times, info):
                 d.line((140, y + 56, 140 + width, y + 56), O if winner or i == j + 1 else W, 13)
         for j in range(3):
             dot(416 + 90 * j, 1340 + 12 * sin(t * 7 - j), 10, O)
+    elif info.get("animations") and 1 <= i <= 3:
+        p = min(1, u / max(.01, times[i + 1] - times[i]))
+        illustrer_conseil(info["animations"][i - 1], p)
     elif info.get("demo") == "alerte":
         # Exemple de seuil, sans simuler une notification réelle.
         progress = e((t - times[2]) / max(.1, times[3] - times[2]))

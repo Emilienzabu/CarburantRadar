@@ -231,3 +231,20 @@ class DemoRadar(unittest.TestCase):
             self.assertIn(mot, info["legende"])
             for t in (0, 1, 2.5, 3, 3.5, 4.5):
                 capsule(t, list(range(6)), info)
+
+class IllustrationsConseils(unittest.TestCase):
+    def test_six_scenes_animees(self):
+        from courts.programme import CONSEILS, liste
+        from courts.dessin import capsule
+        scenes = set()
+        for item in CONSEILS:
+            info = liste("conseil", item)
+            if "animations" not in info:
+                continue
+            self.assertEqual(info["animations"], liste("conseil", item, 1)["animations"])
+            for i, scene in enumerate(info["animations"], 1):
+                scenes.add(scene)
+                def image(p):
+                    return capsule(i + p, list(range(6)), info).crop((80, 800, 950, 1350)).tobytes()
+                self.assertNotEqual(image(0), image(.85))
+        self.assertEqual(len(scenes), 6)
