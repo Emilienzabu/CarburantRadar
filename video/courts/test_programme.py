@@ -177,3 +177,20 @@ class QuotidienCourt(unittest.TestCase):
             comparaison(
                 "evolution", dict(f, valeurs=[a, dict(b, prix=1.805)], ecart=0.005)
             )
+
+class EvolutionLocale(unittest.TestCase):
+    def test_revelation_et_lieu(self):
+        from courts.dessin import capsule
+        a = dict(ville="saint-denis", date="2026-12-01", prix=1.85, stations=7)
+        b = dict(a, date="2026-12-08", prix=1.72)
+        f = dict(valeurs=[a, b], carburant="e10", ecart=-.13)
+        info = comparaison("evolution", f)
+        self.assertIn("#saintdenis", info["legende"])
+        self.assertIn("#SP95E10", info["legende"])
+        self.assertIn("6,50 € de moins", info["legende"])
+        self.assertNotIn("6,50", info["ecrans"][0][0])
+        for i in range(5):
+            capsule(i + .5, list(range(6)), info)
+        for erreur in [dict(b, ville="reims"), dict(b, date=a["date"])]:
+            with self.assertRaises(ValueError):
+                comparaison("evolution", dict(f, valeurs=[a, erreur]))

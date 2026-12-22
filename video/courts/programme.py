@@ -295,7 +295,7 @@ def comparaison(kind, f):
 
         def quand(x):
             d = date.fromisoformat(x["date"])
-            return f"{d.day} {mois[d.month-1]}"
+            return f"{d.day if d.day != 1 else '1er'} {mois[d.month-1]}"
 
         def total(x):
             return (
@@ -307,19 +307,20 @@ def comparaison(kind, f):
                 + " €"
             )
 
-        action = "baisse" if variation < 0 else "hausse"
+        if len(villes) != 1 or a["date"] >= b["date"]:
+            raise ValueError("Évolution attendue dans une même ville à deux dates croissantes")
         lignes = [
-            (gain, sens + " sur 50 L"),
+            (intro, "50 L • hausse ou baisse ?"),
             (total(a), "Le " + quand(a)),
             (total(b), "Le " + quand(b)),
             (gain, sens + " sur 50 L"),
             ("CarburantRadar", "Compare près de toi"),
         ]
         voix = [
-            f"{intro}, le {fuel} est en {action} !",
-            f"Le {quand(a)}, voici le prix le plus bas pour cinquante litres.",
+            f"{intro} ! Le prix minimum du {fuel} a augmenté ou baissé ?",
+            f"Voilà le prix de cinquante litres le {quand(a)}.",
             f"Et le {quand(b)} ?",
-            f"Ça fait {parole} {sens} !",
+            f"Ça fait {parole} {sens} sur cinquante litres !",
             "Compare sur l’appli Carburant Radar !",
         ]
     leg = (
@@ -330,8 +331,9 @@ def comparaison(kind, f):
             for x in (a, b)
         )
     )
+    bilan = f"{gain} d’écart" if duel else f"{gain} {sens}"
     leg += (
-        f"\n{gain} d’écart sur 50 L. Compare sur carburantradar.fr\n#CarburantRadar #Carburant "
+        f"\n{bilan} sur 50 L. Compare sur carburantradar.fr\n#CarburantRadar #Carburant #{label.replace('-', '')} "
         + " ".join("#" + slugify(x).replace("-", "") for x in villes)
     )
     return dict(
