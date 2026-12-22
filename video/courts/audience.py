@@ -3,6 +3,7 @@
 from collections import defaultdict
 from datetime import timedelta
 from statistics import median, mean
+from performance import visionnage_pct
 from donnees import VILLES_POIDS
 from planning_editorial import identite_commune
 from planning_quotidien import slugify
@@ -12,6 +13,7 @@ def potentiels(mesures):
     # Le retour utilisateur sur Saint-Denis est un signal initial, pas une mesure J+1.
     base = {**VILLES_POIDS, "saint-denis": 5}
     groupes = defaultdict(list)
+    retention = defaultdict(list)
     vus = set()
     for m in mesures:
         if (
@@ -43,13 +45,35 @@ def potentiels(mesures):
         ):
             continue
         vus.add(video)
-        groupes[identite_commune(slugify(v[0]))].append(n)
+        ville = identite_commune(slugify(v[0]))
+        groupes[ville].append(n)
+        pct = visionnage_pct(m)
+        if pct is not None and n > 0 and m.get("organique") is True:
+            genre = "evolution" if m["categorie"] == "ville_avant_maintenant" else "ville"
+            retention[genre, m.get("identite_visuelle")].append((ville, pct))
     if not groupes:
         return base
     reference = max(1, median(n for ns in groupes.values() for n in ns))
+    # Comparer la part regardée à format et style identiques.
+    correction = defaultdict(float)
+    for lot in retention.values():
+        if len(lot) < 8:
+            continue
+        cible = median(pct for _, pct in lot)
+        if cible <= 0:
+            continue
+        par_ville = defaultdict(list)
+        for ville, pct in lot:
+            par_ville[ville].append(pct)
+        for ville, valeurs in par_ville.items():
+            if len(valeurs) < 2:
+                continue
+            facteur = max(.85, min(1.15, median(valeurs) / cible))
+            # Pondérer uniquement la fraction de l'historique documentée.
+            correction[ville] += (facteur - 1) * len(valeurs)
     for ville, ns in groupes.items():
         # Deux observations de poids initial pour amortir un succès isolé.
-        score = min(12, 3 * median(ns) / reference)
+        score = min(12, 3 * median(ns) / reference * (1 + correction[ville] / len(ns)))
         base[ville] = (2 * base.get(ville, 1) + len(ns) * score) / (2 + len(ns))
     return base
 

@@ -60,3 +60,17 @@ class Audience(TestCase):
             for s, _ in fiches_comparaisons(h, j, set(), audience=potentiels([]))
         ]
         self.assertIn({"lyon", "paris"}, duels)
+
+    def test_retention_par_format(self):
+        lot = [dict(plateforme="instagram", horizon_jours=1, organique=True,
+                    video_id=str(i), categorie="ville_du_jour", duree_s=10,
+                    villes=["ville-a" if i < 4 else "ville-b"],
+                    vues=110 if i < 4 else 100,
+                    visionnage_moyen_ms=1000 if i < 4 else 6000) for i in range(8)]
+        scores = potentiels(lot)
+        self.assertGreater(scores["ville-b"], scores["ville-a"])
+        for champ in ({"visionnage_moyen_ms": None}, {"duree_s": 0},
+                      {"categorie": "ville_avant_maintenant"}, {"identite_visuelle": "autre"}):
+            modifie = lot[:-1] + [dict(lot[-1], **champ)]
+            self.assertEqual(potentiels(modifie), potentiels([dict(m, duree_s=None) for m in lot]))
+        self.assertEqual(scores, potentiels(lot + lot))
