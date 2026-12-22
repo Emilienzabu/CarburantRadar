@@ -1,6 +1,6 @@
 # SEO_REPORT — pages générées
 
-Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 22/12/2026 10:40 UTC. Rapport déterministe (aucun horodatage de génération).
+Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 22/12/2026 10:50 UTC. Rapport déterministe (aucun horodatage de génération).
 
 ## Volumétrie
 
@@ -32,6 +32,7 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 ## Italie (pages enrichies)
 
 - Source : CSV du MIMIT ; 21391 stations exploitables ; données du 21/12/2026 08:04 UTC.
+- **Source indisponible : dernier jeu de données valide en cache utilisé (1.1 j)** : RuntimeError: Téléchargement impossible de prezzo_alle_8.csv (<urlopen error timed out>)
 - Pages villes : 814 dont 814 indexables (711 ajoutées automatiquement) ; pages provinces : 107.
 
 ## IndexNow (Bing, Yandex, Naver, Seznam)
@@ -89,7 +90,7 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 - Pages villes : contenu unique moyen 51 % (min 41 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
 - Pages ville + carburant : contenu unique moyen 34 % (min 25 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
-- Pages départements / régions : contenu unique moyen 45 % (min 33 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
+- Pages départements / régions : contenu unique moyen 45 % (min 34 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
 
 ## Validation
 
