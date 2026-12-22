@@ -510,6 +510,47 @@ def capsule(t, times, info):
                 d.line((140, y + 56, 140 + width, y + 56), O if winner or i == j + 1 else W, 13)
         for j in range(3):
             dot(416 + 90 * j, 1340 + 12 * sin(t * 7 - j), 10, O)
+    elif info.get("demo") == "alerte":
+        # Exemple de seuil, sans simuler une notification réelle.
+        progress = e((t - times[2]) / max(.1, times[3] - times[2]))
+        pct = 1 + round(2 * progress)
+        y = 1030 + 8 * sin(4 * t)
+        box(506, y, 415, 222, 42, "#252535")
+        txt(y - 147, "Maison   •   Gazole   •   5 km", 47, W)
+        txt(y - 45, f"{pct} % sous la moyenne", 58, O)
+        d.line((160, y + 44, 852, y + 44), "#565662", 16)
+        x = 160 + 692 * 2 * progress / 5
+        d.line((160, y + 44, x, y + 44), O, 16)
+        dot(x, y + 44, 29, O)
+        txt(y + 134, "1 %", 41, W, 164)
+        txt(y + 134, "6 %", 41, W, 848)
+        if i >= 3:
+            box(506, 1330, 410 * e((t - times[3]) / .32), 55, 24, O)
+            if t - times[3] > .21:
+                txt(1330, "Activer l’alerte", 50, D)
+    elif info.get("demo") == "repere":
+        selected = i >= 3
+        y = 910 + 8 * sin(4 * t)
+        box(506, y, 420, 85, 35, "#252535")
+        x = 305 + 402 * e((t - times[2]) / .33)
+        box(x, y, 199, 72, 30, O)
+        txt(y, "Ma position", 46, D if x < 506 else W, 305)
+        if selected:
+            txt(y, "Travail", 50, D, 707)
+        else:
+            for offset, label in ((-25, "Saisir une"), (25, "adresse")):
+                txt(y + offset, label, 45, D if x >= 506 else W, 707)
+        if i == 2:
+            for j, name in enumerate(("Maison", "Travail")):
+                yy = 1100 + j * 155 + 45 * (1 - e((u - .09 * j) / .32))
+                box(506, yy, 415, 66, 32, "#252535")
+                txt(yy, name, 56, O if j else W)
+        elif selected:
+            radius = 145 * ((t - times[3]) % 1)
+            d.ellipse((506-radius, 1190-radius, 506+radius, 1190+radius), outline=O, width=6)
+            dot(506, 1190, 32, O)
+            for dx, dy in ((-212, 43), (108, -72), (195, 91)):
+                dot(506 + dx, 1190 + dy, 18, W)
     elif info.get("mode_radar"):
         # Démonstration du choix entre deux trajets fictifs.
         rapide = info["mode_radar"] == "Plus rapide"

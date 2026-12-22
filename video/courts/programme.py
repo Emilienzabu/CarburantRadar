@@ -115,16 +115,16 @@ APPLI = [
         "Regarde le total avec trajet",
     ),
     (
-        "Tu veux être prévenu quand le prix baisse ?",
-        "Ouvre le menu",
-        "Va dans « Mes alertes »",
-        "Crée une alerte de prix",
+        "Une station sous la moyenne ?",
+        "Dans le menu, ouvre « Mes alertes »",
+        "Choisis ton secteur et ton carburant",
+        "Fixe ton seuil et active l’alerte",
     ),
     (
         "Un plein près du boulot ?",
         "Ouvre les filtres du Radar",
-        "Choisis ton lieu enregistré",
-        "Compare les stations autour",
+        "Appuie sur « Saisir une adresse »",
+        "Choisis ton repère « Travail »",
     ),
 ]
 
@@ -245,6 +245,23 @@ def liste(kind, items, variante=0):
         info["voix"][3] = ("Ici, tu gagnes dix minutes pour six euros de plus." if rapide
                            else "Ici, tu économises six euros pour dix minutes de plus à l’aller.")
         info["legende"] = info["legende"].replace("\n" + action + "\n", "\n" + fin + "\n")
+    if kind == "appli" and items == APPLI[2]:
+        info["demo"] = "alerte"
+        info["ecrans"] = [(titre, "Exemple"), ("Menu", "Mes alertes"),
+                          ("Choisis ta zone", "et ton carburant"),
+                          ("Règle le seuil", "puis active l’alerte"),
+                          ("CarburantRadar", "Mes alertes")]
+        info["voix"][3:] = ["Ici, on choisit trois pour cent sous la moyenne locale.",
+                            "Active l’alerte sur Carburant Radar !"]
+        info["legende"] += "\nExemple avec un seuil de 3 % sous la moyenne locale. Pense à autoriser les notifications."
+    elif kind == "appli" and items == APPLI[3]:
+        info["demo"] = "repere"
+        info["ecrans"] = [(titre, "Avant de partir"), ("Radar", "Filtres"),
+                          ("Saisir une adresse", "Repères enregistrés"),
+                          ("Travail", "Repère sélectionné"),
+                          ("CarburantRadar", "Près du boulot")]
+        info["voix"][-1] = "Carburant Radar compare les stations près de ton travail."
+        info["legende"] += "\nLe repère Travail doit déjà être enregistré."
     info["erreurs"] = items[0].startswith(("3 erreurs", "3 pièges"))
     return info
 

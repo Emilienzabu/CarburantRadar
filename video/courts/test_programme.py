@@ -221,3 +221,13 @@ class DemoRadar(unittest.TestCase):
             self.assertEqual(info.get("mode_radar"), mode)
             for t in (0, 2.2, 3.5, 4.5):
                 capsule(t, list(range(6)), info)
+
+    def test_alertes_et_reperes(self):
+        from courts.programme import APPLI, liste
+        from courts.dessin import capsule
+        for item, demo, mot in zip(APPLI[2:], ("alerte", "repere"), ("moyenne locale", "Travail")):
+            info = liste("appli", item)
+            self.assertEqual(info["demo"], demo)
+            self.assertIn(mot, info["legende"])
+            for t in (0, 1, 2.5, 3, 3.5, 4.5):
+                capsule(t, list(range(6)), info)
