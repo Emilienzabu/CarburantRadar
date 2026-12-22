@@ -19,6 +19,8 @@ class Economie(unittest.TestCase):
                     self.assertEqual(info["gains"][i] * 100, litres * cents)
                     self.assertEqual(info["ecrans"][i + 1][0], f'{info["gains"][i]} €')
                 gain = info["gains"][-1] - 1
+                self.assertEqual(pct / 2, info["volumes"][-1])
+                self.assertEqual(proche - loin, gain * 100)
                 self.assertIn(f"{gain} € de gain net", info["ecrans"][3])
                 self.assertIn(f"tu gagnes {gain} €", info["legende"])
                 self.assertIn("Carburant Radar", info["voix"][-1])

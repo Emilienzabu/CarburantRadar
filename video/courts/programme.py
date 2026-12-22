@@ -168,7 +168,7 @@ def capsule(kind, lines, voix, legende):
 
 
 def economie(centimes, variante):
-    volumes = {10: (10, 50), 5: (20, 40)}[centimes]
+    volumes = {10: (10, 30), 5: (20, 40)}[centimes]
     gains = [v * centimes // 100 for v in volumes]
     question = "Ça change quoi sur un plein ?" if variante % 2 else "Combien tu économises ?"
     intro = f"{centimes} centimes de moins par litre"
@@ -182,7 +182,7 @@ def economie(centimes, variante):
     voix += [f"Un euro de détour ? Il te reste {net}.",
              "Sur Carburant Radar, indique combien de litres tu comptes ajouter pour affiner le calcul."]
     return dict(type="capsule", genre="economie", titre="EXEMPLE", volumes=volumes, gains=gains,
-                centimes=centimes, reglage=(20, 80) if centimes == 5 else (10, 60),
+                centimes=centimes, reglage=(volumes[0], 2 * volumes[1]),
                 voix=voix, ecrans=[(intro, question)] +
                 [(f"{g} €", f"sur {v} litres") for v, g in zip(volumes, gains)] +
                 [(f"{reste} € de gain net", "Détour de 1 € déduit"), ("CarburantRadar", "Radar → Filtres")],
