@@ -482,25 +482,24 @@ def capsule(t, times, info):
         values = info["source"]["valeurs"]
         low = min(x["prix"] for x in values)
         for j, x in enumerate(values):
-            left = 305 + 400 * j
-            height = (
-                300
-                * x["prix"]
-                / max(v["prix"] for v in values)
-                * e((u - 0.08 * j) / 0.55)
-            )
-            highlight = i == j + 1 or (i == 3 and x["prix"] == low)
-            box(
-                left,
-                1200 - height / 2,
-                115,
-                1 + height / 2,
-                min(22, height / 2),
-                O if highlight else "#706450",
-            )
-            txt(1280, info["ecrans"][j + 1][1], 43, W, left)
+            reveal = e((t - times[j + 1]) / .45)
+            winner = i >= 3 and x["prix"] == low
+            y = 920 + 225 * j + 55 * (1 - e((t - times[0] - .15 * j) / .4))
+            box(506, y, 413, 97, 32, "#352818" if winner else "#252535",
+                O if winner else "#414151")
+            city = info["ecrans"][j + 1][1]
+            size = 48
+            while font(size, 800).getlength(city) > 445:
+                size -= 1
+            txt(y - 12, city, size, W, 349)
+            value = info["ecrans"][j + 1][0] if reveal else "?"
+            txt(y - 12 + 14 * (1 - reveal), value, 48, O if winner or i == j + 1 else W, 756)
+            d.line((140, y + 56, 872, y + 56), "#484858", 13)
+            width = 732 * reveal * x["prix"] / max(v["prix"] for v in values)
+            if width:
+                d.line((140, y + 56, 140 + width, y + 56), O if winner or i == j + 1 else W, 13)
         for j in range(3):
-            dot(416 + 90 * j, 842 + 12 * sin(t * 7 - j), 10, O)
+            dot(416 + 90 * j, 1340 + 12 * sin(t * 7 - j), 10, O)
     else:
         for j in range(3):
             x = 270 + j * 236

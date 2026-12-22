@@ -248,9 +248,6 @@ def comparaison(kind, f):
     def prix(x):
         return f"{x['prix']:.3f}".replace(".", ",") + " €/L"
 
-    def repere(x):
-        return nom(x["ville"]) if duel else datefr(x)
-
     variation = Decimal(str(b["prix"])) - Decimal(str(a["prix"]))
     if not ecart_admis(a["prix"], b["prix"]) or variation != Decimal(str(f["ecart"])):
         raise ValueError("Écart trop faible ou incohérent")
@@ -264,33 +261,27 @@ def comparaison(kind, f):
     sens = "de moins" if f["ecart"] < 0 else "de plus"
     intro = " ou ".join(villes) if duel else villes[0]
     titre = f"{intro} • {label}"
-    question = (
-        f"{intro}, où payer ton {fuel} moins cher ?"
-        if duel
-        else f"{intro}, le prix du {fuel} a changé !"
-    )
-    verdict = nom(gagnant["ville"]) if duel else sens
-    lignes = (
-        [(intro, "Où payer moins cher ?" if duel else "Ça monte ou ça baisse ?")]
-        + [(prix(x), repere(x)) for x in (a, b)]
-        + [
-            (gain, verdict + " sur 50 L" if not duel else "sur 50 L • " + verdict),
+    if f.get("indicateur", "minimum") != "minimum":
+        raise ValueError("Comparaison des prix minimums uniquement")
+    if duel:
+        if len(villes) != 2 or a["date"] != b["date"]:
+            raise ValueError("Deux villes distinctes à la même date requises")
+        verdict = nom(gagnant["ville"])
+        lignes = [
+            (intro, "Qui gagne sur 50 L ?"),
+            (prix(a), villes[0]),
+            (prix(b), villes[1]),
+            (gain, f"de moins sur 50 L • {verdict}"),
             ("CarburantRadar", "Compare près de toi"),
         ]
-    )
-    voix = [
-        question,
-        (
-            "Premier arrêt, " + nom(a["ville"]) + "."
-            if duel
-            else "Voici le minimum au premier relevé."
-        ),
-        ("Et à " + nom(b["ville"]) + " ?" if duel else "Et au dernier relevé ?"),
-        (f"{verdict} gagne ! {parole} de moins" if duel else f"{parole} {sens}")
-        + " sur cinquante litres !",
-        "Compare près de toi sur Carburant Radar !",
-    ]
-    if not duel:
+        voix = [
+            f"{intro} ? Où paies-tu ton {fuel} moins cher ?",
+            f"{villes[0]}, {mots(a['stations'])} stations comparées.",
+            f"{villes[1]}, {mots(b['stations'])} stations.",
+            f"{verdict} gagne ! {parole} de moins sur cinquante litres !",
+            "Compare près de toi sur Carburant Radar !",
+        ]
+    else:
         mois = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split()
 
         def quand(x):
@@ -331,7 +322,7 @@ def comparaison(kind, f):
             for x in (a, b)
         )
     )
-    bilan = f"{gain} d’écart" if duel else f"{gain} {sens}"
+    bilan = f"{verdict} arrive en tête avec {gain} de moins" if duel else f"{gain} {sens}"
     leg += (
         f"\n{bilan} sur 50 L. Compare sur carburantradar.fr\n#CarburantRadar #Carburant #{label.replace('-', '')} "
         + " ".join("#" + slugify(x).replace("-", "") for x in villes)

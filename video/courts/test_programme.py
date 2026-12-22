@@ -194,3 +194,20 @@ class EvolutionLocale(unittest.TestCase):
         for erreur in [dict(b, ville="reims"), dict(b, date=a["date"])]:
             with self.assertRaises(ValueError):
                 comparaison("evolution", dict(f, valeurs=[a, erreur]))
+
+    def test_duel_minimum_meme_jour(self):
+        from courts.dessin import capsule
+        a = dict(ville="le-havre", date="2026-12-01", prix=1.75, stations=7)
+        b = dict(a, ville="reims", prix=1.90)
+        f = dict(valeurs=[a, b], carburant="gazole", ecart=.15)
+        info = comparaison("duel", f)
+        self.assertIn("Le Havre", info["ecrans"][3][1])
+        self.assertIn("7,50 € de moins", info["legende"])
+        for tag in ("#lehavre", "#reims"):
+            self.assertIn(tag, info["legende"])
+        for i in range(5):
+            capsule(i + .5, list(range(6)), info)
+        for mauvais in (dict(f, indicateur="moyenne"), dict(f, valeurs=[a, dict(b, date="2026-12-02")]),
+                        dict(f, valeurs=[a, dict(b, ville=a["ville"])])):
+            with self.assertRaises(ValueError):
+                comparaison("duel", mauvais)
