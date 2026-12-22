@@ -6,7 +6,7 @@ import subprocess
 import sys
 from collections import Counter
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -224,6 +224,25 @@ def executer(session, cle, jour, creneau, sortie, maintenant, *, apercu=False, c
         raise RuntimeError(f"Publication {identifiant} : {resultat['etat']}. Sujet conservé dans le registre.")
 
 
+def jour_prevu(declenche, creneau, automatique):
+    """Dernière occurrence UTC du cron, même si GitHub le crée après minuit à Paris."""
+    if not automatique:
+        return declenche.astimezone(PARIS).date()
+    utc = declenche.astimezone(timezone.utc)
+    prevu = utc.replace(hour={"matin": 6, "soir": 16}[creneau], minute=40,
+                        second=0, microsecond=0)
+    if prevu > utc:
+        prevu -= timedelta(days=1)
+    return prevu.astimezone(PARIS).date()
+
+
+def encore_valide(jour, creneau, maintenant):
+    local = maintenant.astimezone(PARIS)
+    return jour == local.date() or (
+        creneau == "soir" and local.hour < 2 and jour == local.date() - timedelta(days=1)
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--creneau", choices=CRENEAUX, required=True)
@@ -234,9 +253,10 @@ def main():
     if args.declenche_le.utcoffset() is None:
         parser.error("--declenche-le doit inclure son fuseau horaire.")
     maintenant = datetime.now(PARIS)
-    jour = args.declenche_le.astimezone(PARIS).date()
-    if jour != maintenant.date():
-        print(f"Créneau du {jour} expiré. Jour courant {maintenant.date()}.")
+    automatique = os.getenv("GITHUB_EVENT_NAME") == "schedule" and not args.apercu
+    jour = jour_prevu(args.declenche_le, args.creneau, automatique)
+    if not encore_valide(jour, args.creneau, maintenant) or (not automatique and jour != maintenant.date()):
+        print(f"::warning::Créneau du {jour} expiré. Jour courant {maintenant.date()}.")
         return
     cle = os.environ["VIDEO_API_KEY"]
     with requests.Session() as session:
