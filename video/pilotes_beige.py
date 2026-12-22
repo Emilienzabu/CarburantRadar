@@ -86,8 +86,20 @@ class RenduBeige(Renderer):
         self.afficher_scene(scene, img, d, calque, u)
         img.paste(calque, mask=calque.getchannel("A"))
         mots = scene.get("mots", [])
-        for i in range(0, len(mots), 4):
-            groupe = mots[i:i+4]
+        tailles = {
+            "petit": (4, 2, 3, 5),
+            "grand": (3, 4, 2, 5),
+            "reglage": (3, 3, 2, 3, 3),
+        } if getattr(self, "nom", None) == "quantite" else {}
+        i = 0
+        groupes = tailles.get(scene["id"], ())
+        if sum(groupes) != len(mots):
+            groupes = (4,) * ((len(mots) + 3) // 4)
+        for taille in groupes:
+            groupe = mots[i:i+taille]
+            i += taille
+            if not groupe:
+                break
             if groupe[0][1] <= t <= groupe[-1][2]:
                 self.texte(d, 90, 1650, " ".join(mot for mot, _, _ in groupe), 47)
                 break
@@ -177,7 +189,7 @@ class Pilote(RenduBeige):
 
     def reglage(self, img, d, a, t):
         self.titre(d, "Radar", "Filtres")
-        self.jauge(d, round(10 + 30 * an.progression(t, .7, 1.8)))
+        self.jauge(d, round(40 - 30 * an.progression(t, .7, 1.8)))
         an.reveler(a, (95, 1060), "Mode Moins cher", self.fonts.get("bold", 73),
                    an.progression(t, 2.2, .5))
 
