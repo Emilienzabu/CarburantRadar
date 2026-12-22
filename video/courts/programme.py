@@ -115,7 +115,7 @@ APPLI = [
         "Regarde le total avec trajet",
     ),
     (
-        "Le prix a baissé ?",
+        "Tu veux être prévenu quand le prix baisse ?",
         "Ouvre le menu",
         "Va dans « Mes alertes »",
         "Crée une alerte de prix",
@@ -207,6 +207,10 @@ def liste(kind, items, variante=0):
         ][(variante // 2) % 4]
     else:
         action, fin = "Essaie l’appli !", "Essaie cette fonction sur l’appli Carburant Radar !"
+        if points[1] == "Choisis « Plus rapide »":
+            action, fin = "Plus rapide", "Sur Carburant Radar, tu vois ce que te coûtent les minutes gagnées."
+        elif points[1] == "Choisis « Moins cher »":
+            action, fin = "Moins cher", "Carburant Radar inclut le coût de l’aller-retour."
     tags = "#AstuceAuto #Économies" if kind == "conseil" else "#AppliAuto"
     info = capsule(
         kind,
@@ -232,6 +236,15 @@ def liste(kind, items, variante=0):
         + " • ".join(points)
         + f"\n{action}\ncarburantradar.fr #CarburantRadar #Carburant {tags}",
     )
+    if kind == "appli" and action in ("Plus rapide", "Moins cher"):
+        info["mode_radar"] = action
+        info["ecrans"][1] = (points[0], "Compare deux stations")
+        info["ecrans"][2] = (points[1], "")
+        rapide = action == "Plus rapide"
+        info["ecrans"][3] = ("10 min gagnées", "6 € de plus") if rapide else ("6 € économisés", "10 min de plus à l’aller")
+        info["voix"][3] = ("Ici, tu gagnes dix minutes pour six euros de plus." if rapide
+                           else "Ici, tu économises six euros pour dix minutes de plus à l’aller.")
+        info["legende"] = info["legende"].replace("\n" + action + "\n", "\n" + fin + "\n")
     info["erreurs"] = items[0].startswith(("3 erreurs", "3 pièges"))
     return info
 

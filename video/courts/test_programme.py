@@ -211,3 +211,13 @@ class EvolutionLocale(unittest.TestCase):
                         dict(f, valeurs=[a, dict(b, ville=a["ville"])])):
             with self.assertRaises(ValueError):
                 comparaison("duel", mauvais)
+
+class DemoRadar(unittest.TestCase):
+    def test_modes(self):
+        from courts.programme import APPLI, liste
+        from courts.dessin import capsule
+        for item, mode in zip(APPLI, ["Plus rapide", "Moins cher", None, None]):
+            info = liste("appli", item)
+            self.assertEqual(info.get("mode_radar"), mode)
+            for t in (0, 2.2, 3.5, 4.5):
+                capsule(t, list(range(6)), info)

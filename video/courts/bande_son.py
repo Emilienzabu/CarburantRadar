@@ -9,6 +9,7 @@ R = 48000
 def texte_piper(phrase):
     """Adapter la diction de Siwis sans modifier les textes publiés."""
     phrase = re.sub(r"\bReims\b", "Rince", phrase, flags=re.I)
+    phrase = phrase.replace("E10 ou SP98", "E dix ou sans plomb quatre-vingt-dix-huit")
     phrase = phrase.replace("sans plomb quatre-vingt-quinze E dix", "sans plomb E dix")
     return re.sub(r"\bcinq stations\b", "cink stations", phrase)
 

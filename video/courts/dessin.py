@@ -510,6 +510,23 @@ def capsule(t, times, info):
                 d.line((140, y + 56, 140 + width, y + 56), O if winner or i == j + 1 else W, 13)
         for j in range(3):
             dot(416 + 90 * j, 1340 + 12 * sin(t * 7 - j), 10, O)
+    elif info.get("mode_radar"):
+        # Démonstration du choix entre deux trajets fictifs.
+        rapide = info["mode_radar"] == "Plus rapide"
+        slide = e((t - times[2]) / .44)
+        position = 1 - slide if rapide else slide
+        box(506, 876, 418, 81, 39, "#252535")
+        box(305 + 402 * position, 876, 199, 66, 30, O)
+        for j, label in enumerate(("Plus rapide", "Moins cher")):
+            txt(876, label, 49, D if j == round(position) else W, 305 + j * 402)
+        for j, (minutes, prix) in enumerate(((5, 78), (15, 72))):
+            y = 1060 + j * 146 + 25 * (1 - e((t - times[0] - .15 * j) / .4))
+            active = j == round(position)
+            box(506, y, 409, 62, 28, "#34281b" if active else "#22222e",
+                O if active else "#474755")
+            txt(y, f"{minutes} min", 61, O if active and not j else W, 294)
+            txt(y, f"{prix} €", 61, O if active and j else W, 718)
+        txt(1326, "Exemple • aller-retour inclus dans le prix", 39, W, w=600)
     else:
         for j in range(3):
             x = 270 + j * 236
