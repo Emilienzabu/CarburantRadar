@@ -394,7 +394,13 @@ def selection(jour, creneau, historique, maintenant, mesures=(), *, format_chois
     if kind == "detour":
         return pack("avantage", astuce(jour.isocalendar().week), title="detour")
     if kind in ("duel", "evolution"):
-        hist = json.loads((RACINE / "france/prix-carburant/history.json").read_text())
+        try:
+            hist = json.loads((RACINE / "france/prix-carburant/history.json").read_text())
+            if not isinstance(hist, dict) or not isinstance(hist.get("days"), dict):
+                raise ValueError("Historique invalide")
+        except (OSError, ValueError):
+            print("::warning::Historique indisponible, recherche de prix récents.")
+            hist = {"days": {}}
         cat = "ville_contre_ville" if kind == "duel" else "ville_avant_maintenant"
         candidats_comparaison = []
         for s, f in fiches_comparaisons(
@@ -411,6 +417,8 @@ def selection(jour, creneau, historique, maintenant, mesures=(), *, format_chois
                 continue
             if any(len(nom(v)) > 17 for v in s.villes):
                 continue
+            if kind == "duel" and len({nom(v).casefold() for v in s.villes}) != 2:
+                continue
             candidats_comparaison.append((s, f))
         if candidats_comparaison:
             s, f = max(
@@ -426,7 +434,11 @@ def selection(jour, creneau, historique, maintenant, mesures=(), *, format_chois
                 if v["pays"] == "france" and identite_commune(v["slug"]) not in used:
                     yield v
 
-        stations, _ = data_fr.load()
+        try:
+            stations, _ = data_fr.load()
+        except (RuntimeError, OSError, ValueError):
+            print("::warning::Prix indisponibles, sélection d’une astuce sans prix local.")
+            return selection(jour, creneau, historique, maintenant, format_choisi="conseil")
         choix = [
             (s, f)
             for s, f in fiches_communes(candidats(), stations, maintenant)

@@ -75,7 +75,8 @@ def fiches_comparaisons(historique, jour, villes_utilisees, *, audience=None):
         villes = sorted(v for v, donnees in jours[derniere].items()
                         if identite_commune(v) not in villes_utilisees and carburant in donnees
                         and donnees[carburant][0] == "c" and donnees[carburant][1] >= 2)
-        paires = [((a, derniere), (b, derniere)) for a, b in zip(villes, villes[1:])]
+        paires = [((a, derniere), (b, derniere)) for a, b in zip(villes, villes[1:])
+                  if identite_commune(a) != identite_commune(b)]
         if audience:
             # Autoriser les duels entre villes populaires éloignées dans l’alphabet.
             principales = sorted((v for v in villes if jours[derniere][v][carburant][1] >= 4),

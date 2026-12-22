@@ -74,3 +74,29 @@ class Audience(TestCase):
             modifie = lot[:-1] + [dict(lot[-1], **champ)]
             self.assertEqual(potentiels(modifie), potentiels([dict(m, duree_s=None) for m in lot]))
         self.assertEqual(scores, potentiels(lot + lot))
+
+    def test_duel_homonymes_et_rotation(self):
+        j = date(2026, 12, 22)
+        villes = ["saint-denis-93", "saint-denis-974", "lyon", "paris"]
+        hist = {"days": {str(j): {v: {"gazole": ["c", 5, 2, 1.7 + i / 10]}
+                                  for i, v in enumerate(villes)}}}
+        duel = Sujet("ville_contre_ville", ("saint-denis", "lyon"), "gazole")
+        for age in (14, 15):
+            exclus = recentes(j, [(j - timedelta(days=age), duel)])
+            paires = [s.villes for s, _ in fiches_comparaisons(hist, j, exclus, audience=potentiels([]))]
+            self.assertEqual(bool(paires), age == 15)
+            self.assertFalse(any(set(p) == set(villes[:2]) for p in paires))
+
+    def test_journee_sans_prix(self):
+        from unittest.mock import patch
+        from courts.programme import selection
+        j = date(2026, 12, 22)
+        with patch("courts.programme.data_fr.load", side_effect=RuntimeError("indisponible")), \
+             patch("courts.programme.fiches_comparaisons", return_value=[]):
+            matin = selection(j, "matin", [], None, format_choisi="duel")
+            historique = [(j, Sujet("astuce", sujet=matin["sujet"]))]
+            soir = selection(j, "soir", historique, None, format_choisi="ville")
+        self.assertNotEqual(matin["sujet"], soir["sujet"])
+        for sujet in (matin, soir):
+            self.assertEqual(sujet["categorie"], "astuce")
+            self.assertFalse(sujet["villes"])
