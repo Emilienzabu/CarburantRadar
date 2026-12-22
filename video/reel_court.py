@@ -137,7 +137,7 @@ def rendre(info, model, dossier, slot=None):
             film, manifest, format_court=mode, exiger_slot=slot is not None
         )
         if not result.accepte:
-            raise RuntimeError(result.erreurs)
+            raise controle.RenduRefuse(result.erreurs)
         (p / "legende.txt").write_text(info["legende"])
         (p / "scenario.json").write_text(
             json.dumps(

@@ -57,10 +57,21 @@ class QuotidienCourt(unittest.TestCase):
         self.assertIn("#nantes", info["legende"])
 
     def test_reservation_unique_et_references(self):
+        self.verifier_reservation(False)
+
+    def test_reservation_unique_apres_secours(self):
+        self.verifier_reservation(True)
+
+    def verifier_reservation(self, secours):
+        from controle_publication import RenduRefuse
+        tentatives = []
         j = self.instant.date()
         reservations = []
 
         def produire(sujet, id_video, sortie):
+            tentatives.append(sujet["sujet"])
+            if secours and len(tentatives) == 2:  # après l’aperçu
+                raise RenduRefuse(("audio:audio_muet",))
             fiche = {k: sujet[k] for k in ("categorie", "villes", "sujet", "carburant")}
             fiche.update(id_video=id_video, sha256="b" * 64)
             sortie.with_suffix(".creation.json").write_text(json.dumps(fiche))
@@ -107,6 +118,10 @@ class QuotidienCourt(unittest.TestCase):
                     self.assertFalse(reservations)
             post.assert_called_once()
             self.assertEqual(len(reservations), 1)
+            self.assertEqual(reservations[0]["sujet"], tentatives[-1])
+            if secours:
+                self.assertEqual(len(tentatives), 3)
+                self.assertNotEqual(tentatives[1], tentatives[2])
             self.assertEqual(
                 len(json.loads(sortie.with_suffix(".publications.json").read_text())), 2
             )
@@ -273,3 +288,25 @@ class IllustrationsConseils(unittest.TestCase):
         for variante in (0, 1):
             self.assertEqual(montage(liste("conseil", CONSEILS[0], variante)), "auto-boucle-v1")
             self.assertEqual(montage(liste("conseil", CONSEILS[1], variante)), "conseil-v1")
+
+class SecoursQualite(unittest.TestCase):
+    def test_refus_avant_reservation(self):
+        from controle_publication import RenduRefuse
+        instant = datetime(2026, 12, 21, 17, tzinfo=PARIS)
+        for motif, apercu, essais in [
+            ("decodage:image_figee_prolongee", False, 2),
+            ("sonde:duree_incorrecte", True, 1),
+            ("manifeste:sha256_incorrect", False, 1),
+            ("audio:exception_RuntimeError", False, 1),
+        ]:
+            with self.subTest(motif=motif), patch.object(quotidien, "pages", return_value=[]), \
+                 patch.object(quotidien, "appel") as appel, patch.object(quotidien, "publier") as post, \
+                 patch("courts.programme.produire", side_effect=RenduRefuse((motif,))) as rendu:
+                with self.assertRaises(RenduRefuse):
+                    quotidien.executer(None, None, instant.date(), "soir", Path("test.mp4"),
+                                       instant, apercu=apercu, courts=True)
+                self.assertEqual(rendu.call_count, essais)
+                if essais == 2:
+                    self.assertNotEqual(*[c.args[0]["sujet"] for c in rendu.call_args_list])
+                post.assert_not_called()
+                self.assertFalse(any(c.args[1] == "POST" for c in appel.call_args_list))

@@ -175,7 +175,18 @@ def executer(session, cle, jour, creneau, sortie, maintenant, *, apercu=False, c
                         return
             sujet = selection(jour, creneau, historique, maintenant, mesures, format_choisi=choix)
         with etape_publication("Rendu et contrôle du Reel court"):
-            textes = produire(sujet, identifiant, sortie)
+            from controle_publication import RenduRefuse
+            from planning_editorial import Sujet
+            try:
+                textes = produire(sujet, identifiant, sortie)
+            except RenduRefuse as erreur:
+                if apercu or not erreur.remplacable():
+                    raise
+                print(f"::warning::Rendu refusé {erreur}. Une seule astuce de secours sera contrôlée.")
+                exclu = Sujet(sujet["categorie"], tuple(sujet["villes"]), sujet["carburant"], sujet["sujet"])
+                sujet = selection(jour, creneau, [*historique, (jour, exclu)], maintenant,
+                                  format_choisi="conseil")
+                textes = produire(sujet, identifiant, sortie)
     else:
         with etape_publication("Sélection du sujet"):
             plan = preparer(jour, lignes, maintenant)

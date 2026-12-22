@@ -45,6 +45,19 @@ class Resultat:
     erreurs: tuple
 
 
+class RenduRefuse(RuntimeError):
+    """Le fichier a été contrôlé et refusé avant toute réservation."""
+
+    def remplacable(self):
+        motifs = set(self.args[0])
+        return bool(motifs) and motifs <= {
+            "sonde:duree_incorrecte", "sonde:debut_audio_video_decale",
+            "sonde:fin_audio_video_decalee", "decodage:ecran_noir_prolonge",
+            "decodage:image_figee_prolongee", "audio:audio_muet",
+            "audio:crete_audio_trop_haute", "audio:loudness_hors_plage",
+        }
+
+
 def _resultat(erreurs):
     erreurs = tuple(dict.fromkeys(erreurs))
     return Resultat(not erreurs, erreurs)
