@@ -267,3 +267,9 @@ class IllustrationsConseils(unittest.TestCase):
             self.assertEqual(capsule(0, times, info), capsule(6 - 1/60, times, info))
             self.assertEqual(capsule(5.6, times, info), plan_capsule(5.6, times, info))
             self.assertNotEqual(capsule(5.85, times, info), plan_capsule(5.85, times, info))
+
+    def test_identifiant_montage(self):
+        from courts.programme import CONSEILS, liste, montage
+        for variante in (0, 1):
+            self.assertEqual(montage(liste("conseil", CONSEILS[0], variante)), "auto-boucle-v1")
+            self.assertEqual(montage(liste("conseil", CONSEILS[1], variante)), "conseil-v1")

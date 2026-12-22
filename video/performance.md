@@ -165,3 +165,9 @@ Les déclenchements GitHub existants restent en secours. Les deux chemins
 réservent la même clé date/créneau avant envoi. Un lancement supplémentaire
 peut apparaître dans Actions sans publier de vidéo. Pour suspendre uniquement
 Cloudflare, retirer ce déclencheur dans les paramètres du Worker.
+
+### Montage et durée regardée
+
+Dans le bilan sur 14 jours, l’axe `montage` distingue les versions à plateforme, catégorie et échéance identiques. « non renseigné » indique une fiche sans version connue. Ce groupe peut contenir plusieurs montages.
+
+`visionnage_pct` donne la médiane des rapports individuels entre visionnage moyen et durée du fichier, en pourcentage. Les relectures peuvent porter ce rapport au-delà de 100 %. Il ne mesure pas le nombre de spectateurs arrivés à la fin. Vérifier `n` avant toute comparaison, les données manquantes sont exclues.

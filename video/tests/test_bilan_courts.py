@@ -22,3 +22,15 @@ class Bilan(unittest.TestCase):
         self.assertEqual(totaux[0]["visionnage_moyen_ms"], dict(n=1, mediane=0))
         self.assertIsNone(totaux[1]["visionnage_moyen_ms"]["mediane"])
         self.assertEqual(bilan[1]["valeur"], 6)
+
+    def test_montage_et_visionnage(self):
+        now = datetime(2026, 12, 21, 17, tzinfo=timezone.utc)
+        base = dict(plateforme="instagram", publie_le=now-timedelta(hours=60),
+                    mesure_le=now-timedelta(hours=12), organique=True, vues=50,
+                    montage="auto-boucle-v1", duree_s=8, visionnage_moyen_ms=4000)
+        lignes = [dict(base, video_id=str(i), **options) for i, options in enumerate([
+            {}, {"visionnage_moyen_ms": 10000}, {"duree_s": 0},
+            {"visionnage_moyen_ms": None}, {"montage": None}])]
+        lots = {r["valeur"]: r for r in bilan_courts(lignes, now) if r["axe"] == "montage"}
+        self.assertEqual(lots["auto-boucle-v1"]["visionnage_pct"], dict(n=2, mediane=87.5))
+        self.assertEqual(lots["non renseigné"]["videos"], 1)

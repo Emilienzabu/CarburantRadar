@@ -216,15 +216,20 @@ def bilan_courts(lignes, maintenant):
             continue
         base = (m["plateforme"], j, m.get("identite_visuelle"), m.get("categorie"))
         groupes[base + ("ensemble", None)].append(m)
+        duree, moyenne = m.get("duree_s"), m.get("visionnage_moyen_ms")
+        if (type(duree) in (float, int) and isfinite(duree) and duree > 0
+                and type(moyenne) in (float, int) and isfinite(moyenne) and moyenne >= 0):
+            m["visionnage_pct"] = moyenne / (10 * duree)
         for axe, valeur in (("accroche", m.get("variante")),
-                            ("heure_paris", date.astimezone(paris).hour)):
+                            ("heure_paris", date.astimezone(paris).hour),
+                            ("montage", m.get("montage") or "non renseigné")):
             if valeur is not None:
                 groupes[base + (axe, valeur)].append(m)
     bilan = []
     for (plateforme, j, style, categorie, axe, valeur), lot in groupes.items():
         ligne = dict(plateforme=plateforme, horizon_jours=j, style=style, categorie=categorie,
                      axe=axe, valeur=valeur, videos=len(lot))
-        for champ in ("vues", "visionnage_moyen_ms", "enregistrements", "commentaires", "partages"):
+        for champ in ("vues", "visionnage_moyen_ms", "visionnage_pct", "enregistrements", "commentaires", "partages"):
             valeurs = [m[champ] for m in lot if type(m.get(champ)) in (int, float) and m[champ] >= 0]
             ligne[champ] = dict(n=len(valeurs), mediane=median(valeurs) if valeurs else None)
         bilan.append(ligne)

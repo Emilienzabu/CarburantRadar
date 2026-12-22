@@ -467,6 +467,14 @@ def selection(jour, creneau, historique, maintenant, mesures=(), *, format_chois
     return pack(cat, info, title=item[0])
 
 
+def montage(info):
+    if info.get("animations"):
+        return "auto-boucle-v1"
+    if info.get("mode_radar"):
+        return "radar-modes-v1"
+    return (info.get("demo") or info.get("genre") or info["type"]) + "-v1"
+
+
 def produire(sujet, identifiant, sortie):
     from reel_court import rendre
     from metadonnees_video import ecrire_fiche
@@ -497,6 +505,7 @@ def produire(sujet, identifiant, sortie):
         musique=1 if info["type"] == "ville" else 2,
         voix="fr_FR-siwis-medium",
         identite_visuelle="ambre-v1",
+        montage=montage(info),
         accroche=info["voix"][0],
         conclusion=info["voix"][-1],
         variante=info.get("variante"),
