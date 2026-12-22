@@ -456,6 +456,24 @@ def classement(info, progression):
 
 
 def capsule(t, times, info):
+    image = plan_capsule(t, times, info)
+    reste = times[-1] - t
+    if not info.get("animations") or reste >= .32:
+        return image
+    # Balayage dans le sens de la voiture, après la conclusion.
+    depart = plan_capsule(0, times, info)
+    if reste <= .025:
+        return depart
+    progression = (.32 - reste) / .295
+    x = round(-240 + 1560 * (1 - cos(pi * progression)) / 2)
+    masque = Image.new("L", image.size)
+    ImageDraw.Draw(masque).polygon([(-500, 0), (x + 170, 0), (x - 170, 1920), (-500, 1920)], 255)
+    image.paste(depart, mask=masque)
+    ImageDraw.Draw(image).line((x + 170, 0, x - 170, 1920), O, 24)
+    return image
+
+
+def plan_capsule(t, times, info):
     """Affichage synchronisé avec chaque phrase, deux lignes au maximum."""
     global d
     im = bg.copy()

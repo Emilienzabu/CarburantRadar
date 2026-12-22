@@ -257,3 +257,13 @@ class IllustrationsConseils(unittest.TestCase):
             frames = [capsule(t, list(range(6)), info).crop((0, 770, 1000, 1250)).tobytes()
                       for t in (0, .04, .5, .95)]
             self.assertEqual(len(set(frames)), 4)
+
+    def test_raccord_auto(self):
+        from courts.programme import CONSEILS, liste
+        from courts.dessin import capsule, plan_capsule
+        for item in (CONSEILS[0], CONSEILS[2]):
+            info = liste("conseil", item)
+            times = [0, 1, 2, 3, 4, 6]
+            self.assertEqual(capsule(0, times, info), capsule(6 - 1/60, times, info))
+            self.assertEqual(capsule(5.6, times, info), plan_capsule(5.6, times, info))
+            self.assertNotEqual(capsule(5.85, times, info), plan_capsule(5.85, times, info))
