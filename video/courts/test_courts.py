@@ -48,3 +48,13 @@ class AdresseVille(unittest.TestCase):
                               adresse=rue + ", 51100 Reims", verifie_le="2026-12-21T12:00:00Z"), "e10")
             self.assertEqual(info["voix"][2].lower(), oral.lower() + ".")
             self.assertEqual(route(2.5, list(range(5)), info).size, (1080, 1920))
+
+    def test_diction_sans_changer_affichage(self):
+        from courts.bande_son import texte_piper
+        info = ville(dict(commune="Reims", prix_litre=1.75, prix_max=1.9, stations=5,
+                          adresse="RN113, 51100 Reims", verifie_le="2026-12-21T12:00:00Z"), "e10")
+        self.assertIn("Rince", texte_piper(info["voix"][0]))
+        self.assertIn("de sans plomb E dix", texte_piper(info["voix"][0]))
+        self.assertEqual(info["titre"], "REIMS / SP95-E10")
+        self.assertIn("#Reims", info["legende"])
+        self.assertEqual(texte_piper("Reimsois"), "Reimsois")

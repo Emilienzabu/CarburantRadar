@@ -1,8 +1,16 @@
+import re
 import numpy as np
 from scipy.io.wavfile import read, write
 from scipy.signal import resample_poly, butter, sosfilt
 
 R = 48000
+
+
+def texte_piper(phrase):
+    """Adapter la diction de Siwis sans modifier les textes publiés."""
+    phrase = re.sub(r"\bReims\b", "Rince", phrase, flags=re.I)
+    phrase = phrase.replace("sans plomb quatre-vingt-quinze E dix", "sans plomb E dix")
+    return re.sub(r"\bcinq stations\b", "cink stations", phrase)
 
 
 def mix(name, path, lines, model):
@@ -13,7 +21,7 @@ def mix(name, path, lines, model):
     for i, line in enumerate(lines):
         with wave.open(str(path / f"{i}.wav"), "wb") as out:
             voice.synthesize_wav(
-                line, out, syn_config=SynthesisConfig(length_scale=0.91)
+                texte_piper(line), out, syn_config=SynthesisConfig(length_scale=0.91)
             )
     m = np.zeros(R * 40)
     v = m.copy()
