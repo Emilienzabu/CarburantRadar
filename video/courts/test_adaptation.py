@@ -38,3 +38,20 @@ class Adaptation(unittest.TestCase):
         self.assertEqual(decision(m, self.vendredi, "matin", "ville"), ("ville", 9))
         d = datetime(2026, 12, 25, 8, 30, tzinfo=PARIS)
         self.assertEqual([attente(d, h) for h in (None, 8, 9, 10)], [0, 0, 1800, 0])
+
+    def test_retention_relative(self):
+        villes = [dict(m, duree_s=7) for m in lot("ville_du_jour", 100, 8)]
+        astuces = lot("astuce", 180, 18, 4000)
+        for duree, attendu in [(15, "ville"), (8, "conseil"), (None, "ville"), (0, "ville")]:
+            lignes = villes + [dict(m, duree_s=duree) for m in astuces]
+            self.assertEqual(decision(lignes, self.vendredi, "matin", "ville")[0], attendu)
+
+    def test_vues_sans_visionnage(self):
+        villes = lot("ville_du_jour", 100, 8)
+        astuces = lot("astuce", 90, 18) + lot("astuce", 900, 19, None, n=10)
+        self.assertEqual(decision(villes + astuces, self.vendredi, "matin", "ville")[0], "ville")
+
+    def test_heure_sans_visionnage(self):
+        lignes = (lot("ville_du_jour", 100, 8) + lot("ville_du_jour", 150, 9)
+                  + lot("ville_du_jour", 900, 10, None))
+        self.assertEqual(decision(lignes, self.vendredi, "matin", "ville"), ("ville", 9))

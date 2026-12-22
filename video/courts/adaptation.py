@@ -2,23 +2,40 @@
 from collections import defaultdict
 from datetime import timedelta, datetime, time
 from statistics import median
+from math import isfinite
 from zoneinfo import ZoneInfo
-from performance import mesures_eligibles, instant
+from performance import mesures_eligibles, instant, visionnage_pct
 
 PARIS = ZoneInfo("Europe/Paris")
 FORMATS = {"astuce": "conseil", "ville_du_jour": "ville"}
 
 
+def lots_comparables(*groupes):
+    # Comparer les mêmes vidéos pour chaque indicateur. Les anciens lots
+    # sans durée de fichier conservent le critère en millisecondes.
+    relatif = any("duree_s" in m for groupe in groupes for m in groupe)
+
+    def comparable(m):
+        ms = m.get("visionnage_moyen_ms")
+        return (type(ms) in (int, float) and isfinite(ms) and ms >= 0
+                and (not relatif or visionnage_pct(m) is not None))
+
+    return relatif, [[m for m in groupe if comparable(m)] for groupe in groupes]
+
+
 def meilleur(a, b, minimum):
+    relatif, (a, b) = lots_comparables(a, b)
     if min(len(a), len(b)) < minimum:
         return False
-    va, vb = (median(m["vues"] for m in g) for g in (a, b))
-    if va < max(1, vb * 1.25):
+
+    def medians(champ):
+        return tuple(median(m[champ] for m in groupe) for groupe in (a, b))
+
+    va, vb = medians("vues")
+    da, db = medians("visionnage_moyen_ms")
+    if va < max(1, vb * 1.25) or da < db:
         return False
-    # Une durée manquante ne vaut jamais zéro.
-    da, db = ([m["visionnage_moyen_ms"] for m in g
-               if type(m.get("visionnage_moyen_ms")) is int] for g in (a, b))
-    return min(len(da), len(db)) >= minimum and median(da) >= median(db)
+    return not relatif or median(map(visionnage_pct, a)) >= median(map(visionnage_pct, b))
 
 
 def decision(mesures, jour, creneau, initial):
@@ -46,12 +63,13 @@ def decision(mesures, jour, creneau, initial):
         genre = "ville"
     debut = 7 if creneau == "matin" else 17
     candidats = range(debut, debut + 4)
-    valides = [h for h in candidats if len(heures[genre, h]) >= 4]
+    _, lots = lots_comparables(*(heures[genre, h] for h in candidats))
+    valides = {h: lot for h, lot in zip(candidats, lots) if len(lot) >= 4}
     cible = None
     if len(valides) >= 2:
         premier, second = sorted(valides, key=lambda h: median(
-            m["vues"] for m in heures[genre, h]), reverse=True)[:2]
-        if meilleur(heures[genre, premier], heures[genre, second], 4):
+            m["vues"] for m in valides[h]), reverse=True)[:2]
+        if meilleur(valides[premier], valides[second], 4):
             cible = premier
     return genre, cible
 

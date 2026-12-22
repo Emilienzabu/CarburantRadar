@@ -171,3 +171,5 @@ Cloudflare, retirer ce déclencheur dans les paramètres du Worker.
 Dans le bilan sur 14 jours, l’axe `montage` distingue les versions à plateforme, catégorie et échéance identiques. « non renseigné » indique une fiche sans version connue. Ce groupe peut contenir plusieurs montages.
 
 `visionnage_pct` donne la médiane des rapports individuels entre visionnage moyen et durée du fichier, en pourcentage. Les relectures peuvent porter ce rapport au-delà de 100 %. Il ne mesure pas le nombre de spectateurs arrivés à la fin. Vérifier `n` avant toute comparaison, les données manquantes sont exclues.
+
+Pour les choix hebdomadaires Instagram, les vues et le visionnage sont comparés sur les mêmes vidéos à J+2. Le candidat doit conserver au moins autant de temps médian de visionnage et de proportion médiane regardée, avec au moins 25 % de vues médianes supplémentaires. Si aucun fichier des groupes comparés ne possède le champ de durée, seul le critère relatif est omis. Minimum par groupe de 8 vidéos pour les formats et de 4 pour les horaires.

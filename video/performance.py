@@ -203,6 +203,14 @@ def rapport(lignes):
                             "carburants": decrire_carburants(lignes)}, "experiences": analyser(lignes)}
 
 
+def visionnage_pct(m):
+    duree, moyenne = m.get("duree_s"), m.get("visionnage_moyen_ms")
+    if (type(duree) in (float, int) and isfinite(duree) and duree > 0
+            and type(moyenne) in (float, int) and isfinite(moyenne) and moyenne >= 0):
+        return moyenne / (10 * duree)
+    return None
+
+
 def bilan_courts(lignes, maintenant):
     """Quatorze jours de publications par échéance, fenêtres terminées uniquement."""
     from zoneinfo import ZoneInfo
@@ -216,10 +224,9 @@ def bilan_courts(lignes, maintenant):
             continue
         base = (m["plateforme"], j, m.get("identite_visuelle"), m.get("categorie"))
         groupes[base + ("ensemble", None)].append(m)
-        duree, moyenne = m.get("duree_s"), m.get("visionnage_moyen_ms")
-        if (type(duree) in (float, int) and isfinite(duree) and duree > 0
-                and type(moyenne) in (float, int) and isfinite(moyenne) and moyenne >= 0):
-            m["visionnage_pct"] = moyenne / (10 * duree)
+        pct = visionnage_pct(m)
+        if pct is not None:
+            m["visionnage_pct"] = pct
         for axe, valeur in (("accroche", m.get("variante")),
                             ("heure_paris", date.astimezone(paris).hour),
                             ("montage", m.get("montage") or "non renseigné")):
