@@ -345,7 +345,10 @@ def selection(jour, creneau, historique, maintenant, mesures=(), *, format_chois
     kind = format_choisi or GRILLE[jour.weekday()][creneau == "soir"]
     used = recentes(jour, historique)
     scores = potentiels(mesures) if kind in ("ville", "duel", "evolution") else {}
-    titres = {s.sujet for d, s in historique if jour - d < timedelta(days=15)}
+    derniers = {}
+    for d, sujet in historique:
+        if jour - d < timedelta(days=15):
+            derniers[sujet.sujet] = max(d, derniers.get(sujet.sujet, d))
 
     def pack(cat, info, slugs=(), fuel=None, title=None):
         return dict(
@@ -420,9 +423,9 @@ def selection(jour, creneau, historique, maintenant, mesures=(), *, format_chois
             return pack(s.categorie, ville(f, s.carburant, jour.toordinal() % 2), s.villes, s.carburant)
     cat = "fonctionnement" if kind == "appli" else "astuce"
     bank = APPLI if kind == "appli" else CONSEILS
-    item = next(
-        (x for x in bank if x[0] not in titres), bank[jour.toordinal() % len(bank)]
-    )
+    # Garder l’ordre éditorial tant que des sujets inédits restent disponibles.
+    # Si la liste est épuisée, reprendre le sujet le moins récent.
+    item = min(bank, key=lambda x: derniers.get(x[0], date.min))
     variante = jour.toordinal() + (creneau == "soir")
     exemples = {"3 détails à vérifier": 10, "Tu fais un petit plein ?": 5}
     if kind != "appli" and item[0] in exemples:

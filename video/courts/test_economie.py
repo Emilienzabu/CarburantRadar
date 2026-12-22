@@ -59,3 +59,23 @@ class Economie(unittest.TestCase):
             self.assertGreaterEqual(len(jours), 2)
             for a, b in zip(jours, jours[1:]):
                 self.assertGreaterEqual(b - a, 15)
+
+    def test_repli_ville_sans_doublon(self):
+        from datetime import date, timedelta
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from courts.programme import CONSEILS, selection
+
+        jour = date(2026, 12, 22)
+        historique = [(jour - timedelta(days=1), SimpleNamespace(sujet=x[0], villes=[]))
+                      for x in CONSEILS]
+        ancien = CONSEILS[-1][0]
+        historique.append((jour - timedelta(days=10), historique[0][1]))
+        historique[-2] = (jour - timedelta(days=12), historique[-2][1])
+        with patch("courts.programme.data_fr.load", return_value=([], None)), \
+             patch("courts.programme.fiches_communes", return_value=[]):
+            matin = selection(jour, "matin", historique, None, format_choisi="ville")
+        self.assertEqual(matin["sujet"], ancien)
+        historique.append((jour, SimpleNamespace(**matin)))
+        soir = selection(jour, "soir", historique, None, format_choisi="conseil")
+        self.assertNotEqual(soir["sujet"], ancien)
