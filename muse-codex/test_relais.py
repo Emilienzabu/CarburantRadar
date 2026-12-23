@@ -1,0 +1,35 @@
+import unittest
+from relais import ajouter
+
+YT = dict(id_video="2026-12-23:matin", categorie="ville_du_jour", identite_visuelle="ambre-v1",
+          publication_source="confirmation_worker", publie_le="2026-12-23T06:41:45+00:00",
+          variante="ville", plateforme="youtube", video_id="abcdefghijk", accroche="PRIVE")
+IG = dict(YT, plateforme="instagram", video_id="123456789")
+
+
+class Releves(unittest.TestCase):
+    def test_partiel_et_complet(self):
+        p = ajouter("", [YT], "12")
+        self.assertIn("07 h 41", p)
+        self.assertNotIn("Instagram", p)
+        self.assertNotIn("PRIVE", p)
+        q = ajouter(p, [YT, IG], "13")
+        self.assertEqual(q.count("Short"), 1)
+        self.assertIn("123456789", q)
+        self.assertEqual(ajouter(q, [YT, IG], "14"), q)
+
+    def test_absence_et_exclusions(self):
+        for cas in ([], [dict(YT, publication_source="apercu")], [dict(YT, categorie="astuce")],
+                    [dict(YT, variante="autre")]):
+            self.assertEqual(ajouter("page", cas, "12"), "page")
+
+    def test_incoherences(self):
+        for cas in ([YT, YT], [dict(IG, video_id="123\n@tous")], [dict(YT, id_video="texte")],
+                    [YT, dict(IG, variante="montant")], [dict(YT, publie_le="2026-12-23")]):
+            with self.assertRaises(ValueError):
+                ajouter("", cas, "12")
+
+    def test_conflit(self):
+        p = ajouter("", [IG], "12")
+        with self.assertRaises(ValueError):
+            ajouter(p, [dict(IG, video_id="987654321")], "12")

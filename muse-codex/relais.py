@@ -1,0 +1,75 @@
+"""Synthèse publique déterministe. Aucun texte libre issu des reçus n'est publié."""
+import argparse
+import datetime as dt
+import json
+from pathlib import Path
+import re
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).resolve().parent
+PARIS = ZoneInfo("Europe/Paris")
+FORMATS = {"instagram": r"[0-9]{6,24}", "youtube": r"[a-zA-Z0-9_-]{11}"}
+
+
+def extraire(lignes):
+    if not isinstance(lignes, list) or len(lignes) > 2:
+        raise ValueError("Format des reçus inattendu")
+    resultat = {}
+    for ligne in lignes:
+        if ligne.get("publication_source") != "confirmation_worker":
+            continue
+        if ligne.get("categorie") != "ville_du_jour" or ligne.get("identite_visuelle") != "ambre-v1":
+            continue
+        variante = ligne.get("variante")
+        if variante not in ("ville", "montant"):
+            continue
+        slot = ligne["id_video"]
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}:(matin|soir)", slot):
+            raise ValueError("Créneau invalide")
+        dt.date.fromisoformat(slot[:10])
+        heure = dt.datetime.fromisoformat(ligne["publie_le"])
+        if heure.tzinfo is None:
+            raise ValueError("Fuseau manquant")
+        cle = (slot, variante, heure.astimezone(PARIS).strftime("%d/%m/%Y à %H h %M"))
+        plateforme, ref = ligne["plateforme"], ligne["video_id"]
+        if plateforme not in FORMATS or not re.fullmatch(FORMATS[plateforme], ref):
+            raise ValueError("Référence invalide")
+        if plateforme in resultat.setdefault(cle, {}) or len(resultat) != 1:
+            raise ValueError("Reçus contradictoires")
+        resultat[cle][plateforme] = ref
+    return resultat
+
+
+def ajouter(page, lignes, run):
+    if not re.fullmatch("[0-9]+", run):
+        raise ValueError("Exécution invalide")
+    for (slot, variante, heure), refs in extraire(lignes).items():
+        for plateforme, ref in sorted(refs.items()):
+            marque = f"<!-- {slot}/{plateforme}/{ref} -->"
+            if marque in page:
+                continue
+            if f"<!-- {slot}/{plateforme}/" in page or f"/{plateforme}/{ref} -->" in page:
+                raise ValueError("Doublon possible, contrôle humain nécessaire")
+            lien = (f"[Short](https://www.youtube.com/shorts/{ref})" if plateforme == "youtube"
+                    else f"Instagram · média {ref}")
+            source = f"https://github.com/Emilienzabu/CarburantRadar/actions/runs/{run}"
+            page += f"| {slot} | {heure} | {variante} | {lien} | [GitHub]({source}) {marque} |\n"
+    return page
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("fichier", type=Path)
+    parser.add_argument("run")
+    parser.add_argument("--appliquer", action="store_true")
+    args = parser.parse_args()
+    if args.fichier.is_symlink() or args.fichier.stat().st_size > 65536:
+        raise ValueError("Reçu refusé")
+    cible = ROOT / "references.md"
+    if cible.is_symlink():
+        raise ValueError("Destination invalide")
+    avant = cible.read_text()
+    apres = ajouter(avant, json.loads(args.fichier.read_bytes()), args.run)
+    print(apres[len(avant):] or "Aucune nouvelle référence admissible.")
+    if args.appliquer and apres != avant:
+        cible.write_text(apres)

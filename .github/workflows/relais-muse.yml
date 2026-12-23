@@ -1,0 +1,88 @@
+name: Références vidéo pour Muse
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Numéro du workflow Vidéo du jour à vérifier sans écrire
+        required: true
+        type: string
+  workflow_run:
+    workflows: ["Vidéo du jour"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: relais-muse
+  cancel-in-progress: false
+
+jobs:
+  verifier:
+    outputs:
+      actif: ${{ steps.mode.outputs.actif }}
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - run: python -m unittest discover -s muse-codex
+      - id: mode
+        run: |
+          if grep -qx actif muse-codex/mode.txt; then echo actif=oui >> "$GITHUB_OUTPUT"; fi
+      - name: Lire uniquement les reçus du workflow de production
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run_id || github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          base="repos/$GITHUB_REPOSITORY/actions/runs/$RUN"
+          gh api "$base" | jq -e --arg repo "$GITHUB_REPOSITORY" '.head_repository.full_name==$repo and .head_branch=="main" and .path==".github/workflows/video-du-jour.yml" and .status=="completed"' >/dev/null
+          id=$(gh api "$base/artifacts" --jq '.artifacts[] | select(.name=="references-publication" and .expired==false and .size_in_bytes<131072) | .id')
+          if [[ -z "$id" ]]; then
+            echo "Aucun reçu disponible. Aucun envoi." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          [[ "$id" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/recu.zip"
+          unzip -p "$RUNNER_TEMP/recu.zip" 'video-du-jour.publications.json' | head -c 65537 > "$RUNNER_TEMP/recu.json"
+          python muse-codex/relais.py "$RUNNER_TEMP/recu.json" "$RUN" --appliquer | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Conserver le relevé vérifié
+        uses: actions/upload-artifact@v4
+        with:
+          name: releve-muse
+          path: muse-codex/references.md
+          retention-days: 7
+  inscrire:
+    needs: verifier
+    if: github.event_name == 'workflow_run' && needs.verifier.outputs.actif == 'oui'
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: releve-muse
+          path: ${{ runner.temp }}/releve
+      - name: Ajouter seulement les nouvelles lignes
+        run: |
+          set -euo pipefail
+          cible=muse-codex/references.md
+          releve="$RUNNER_TEMP/releve/references.md"
+          cmp -n "$(wc -c < "$cible")" "$cible" "$releve"
+          if cmp -s "$cible" "$releve"; then exit 0; fi
+          cp "$releve" "$cible"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Ajouter les références vidéo confirmées pour Muse" -- "$cible"
+          git push origin HEAD:main
