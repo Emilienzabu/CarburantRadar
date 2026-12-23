@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 from pathlib import Path
+from controle_plateformes import controle
 from brouillon import en_attente
 
 ROOT = Path(__file__).resolve().parent
@@ -28,8 +29,13 @@ def main():
     for nom, event, limite in (("relais-muse", "workflow_run", 24),
                                ("statistiques-video", "schedule", 18)):
         raw = subprocess.check_output(["gh", "run", "list", "-w", nom + ".yml",
-            "-b", "main", "-e", event, "-L", "5", "--json", "createdAt,status,conclusion"])
-        etat = diagnostic(json.loads(raw), maintenant, limite)
+            "-b", "main", "-e", event, "-L", "50", "--json", "createdAt,status,conclusion,databaseId"])
+        runs = json.loads(raw)
+        etat = diagnostic(runs, maintenant, limite)
+        if nom == "relais-muse":
+            lignes, incidents = controle(runs, maintenant)
+            bilan.extend(lignes)
+            erreurs.extend(incidents)
         bilan.append(f"- {nom} — {etat}")
         if etat != "OK":
             erreurs.append(nom)
