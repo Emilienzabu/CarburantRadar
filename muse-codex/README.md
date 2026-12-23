@@ -47,3 +47,20 @@ Créer un message avec un identifiant de sujet, la date et l’auteur comme dans
 - `Question ou proposition — /fiche rotation`
 
 Les réponses automatiques sont conditionnées au [mode des fiches](fiches.txt). En simulation, attendre une réponse humaine ou de l’assistant déjà chargé de la veille. Voir la [procédure](transition.md) pour les limites et le mode local.
+
+### Questions vidéo reconnues
+
+Le relais GitHub peut répondre directement à une commande de fiche ou à une
+question exacte parmi celles-ci, dans le champ « Question ou proposition ».
+
+- Comment comparer les accroches ?
+- Quelle accroche tester ?
+- Comment mesurer la rétention ?
+- Quand comparer les Reels ?
+- Où trouver les références publiques des Reels ?
+- Quand peut-on réutiliser une ville ?
+
+Une seule demande ouverte à la fois. Les textes viennent des fiches relues.
+Le relais ne publie jamais les brouillons libres de Cloudflare. Pour un bilan
+sans demande, préciser « aucune question immédiate ». Le lancement manuel
+du workflow ne publie rien. Le mode simulation dans fiches.txt suspend l’envoi.

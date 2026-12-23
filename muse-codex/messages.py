@@ -44,6 +44,8 @@ def attentes(entree, sortie):
             continue
         if not re.search(r"^Question ou proposition — .+", msg.texte, re.M):
             continue
+        if re.search(r"^Question ou proposition — .*?(aucune question|pas de question|sans réponse attendue|aucune réponse|ne pas répondre)", msg.texte, re.M | re.I):
+            continue
         for rep in reponses:
             if rep.sujet != msg.sujet:
                 continue

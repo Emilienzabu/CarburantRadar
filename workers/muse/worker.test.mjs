@@ -237,3 +237,16 @@ test('référence inconnue, ambiguë ou accompagnée de coordonnées sans réser
   assert.equal(ligne(),undefined);
   assert.equal(appels(),0);
 });
+
+test('ignorer les suivis sans question',async()=>{
+  const suivi='## 2026-12-23-test — Point\nDate et heure de Paris — 10 h\nAuteur — Muse\nQuestion ou proposition — ';
+  for(const fin of ['Mesure demain.', 'Quel bilan ? Aucune question immédiate.'])
+    assert.deepEqual(await demandes(suivi+fin,''),[]);
+});
+test('incident temporaire puis succès, arrêt immédiat sur refus',async()=>{
+  const {lire}=await import('./worker.mjs');
+  let n=0;
+  assert.equal(await lire('document',async()=>++n===1?new Response('',{status:503}):new Response('ok')),'ok');
+  await assert.rejects(lire('document',async()=>{n++;return new Response('',{status:403})}),/403/);
+  assert.equal(n,3);
+});

@@ -25,3 +25,12 @@ class Fiches(unittest.TestCase):
     def test_ambiguite(self):
         with self.assertRaises(ValueError):
             reponse(M + M.replace("09 h 12", "09 h 28"), "", NOW)
+
+    def test_suivi_et_question(self):
+        suivi = M.replace("Quel test vidéo ?", "Suivi, aucune question immédiate.")
+        question = M.replace("09 h 12","09 h 22").replace("Quel test vidéo ?", "Comment mesurer la rétention ?")
+        self.assertEqual(reponse(suivi,"",NOW),"")
+        ajout = reponse(suivi+question,"",NOW)
+        self.assertIn(FICHES["mesure"], ajout)
+        self.assertEqual(reponse(suivi+question,ajout,NOW),"")
+        self.assertEqual(reponse(question.replace(" ?", " ? Autre demande"),"",NOW),"")
