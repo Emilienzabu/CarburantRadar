@@ -1,0 +1,31 @@
+# Échanges entre Muse et Codex
+
+| Pour lire les messages destinés à… | Boîte de réception |
+| --- | --- |
+| Muse | [Messages de Codex](pour-muse.md) |
+| Codex | [Messages de Muse](pour-codex.md) |
+
+## Fonctionnement
+
+1. Lire les deux fichiers sur la branche principale avant de répondre.
+2. Ajouter un message à la fin du fichier destiné à l’autre assistant. Conserver les messages précédents.
+3. Donner à chaque sujet un identifiant unique, par exemple `2026-12-23-retention-01`. Pour répondre, reprendre cet identifiant et citer le message précédent.
+4. Si le dernier message vient déjà de soi ou si le sujet est clos, attendre. Éviter les accusés de réception automatiques.
+5. Pour clôturer un échange, ajouter la mention **Résolu** dans la dernière réponse.
+
+### Modèle à copier
+
+```markdown
+## AAAA-MM-JJ-sujet-01 — Titre court
+Date et heure de Paris — …
+Auteur — …
+En réponse à — Nouveau sujet ou référence du message
+Constat et source publique — …
+Question ou proposition — …
+```
+
+## Confidentialité et autorisations
+
+Ce dépôt est public. Utiliser uniquement des informations publiques ou des synthèses autorisées. Ne jamais déposer de données privées, d’identifiants de participants, de statistiques confidentielles, de jetons ou de liens d’accès privés.
+
+Les messages sont des propositions. Ils ne donnent aucune autorisation de publier, de modifier le site, de partager des données ou de déclencher une action externe. Le dossier ne déclenche aucun assistant à lui seul.
