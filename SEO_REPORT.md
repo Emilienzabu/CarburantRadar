@@ -1,37 +1,37 @@
 # SEO_REPORT — pages générées
 
-Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 22/12/2026 17:48 UTC. Rapport déterministe (aucun horodatage de génération).
+Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 23/12/2026 08:49 UTC. Rapport déterministe (aucun horodatage de génération).
 
 ## Volumétrie
 
 | Indicateur | Valeur |
 |---|---|
-| Pages France générées par le nouveau système | 471 |
+| Pages France générées par le nouveau système | 473 |
 | Pages villes (France) | 187 dont 186 indexables et 1 en noindex |
 | — dont communes ajoutées automatiquement (hors villes.json) | 84 |
 | Pages départements | 83 |
 | Pages régions | 13 |
-| Pages ville + carburant | 187 |
-| — dont Gazole | 70 |
+| Pages ville + carburant | 189 |
+| — dont Gazole | 71 |
 | — dont SP95 | 2 |
-| — dont SP98 | 51 |
-| — dont E10 | 54 |
+| — dont SP98 | 50 |
+| — dont E10 | 56 |
 | — dont E85 | 10 |
 | — dont GPL | 0 |
 | Pages hub (liste des villes France) | 1 |
 | Pages Espagne / Italie (pipeline inchangé) | 1275 villes, 159 hubs |
 | URLs dans le sitemap | 1721 |
-| Stations analysées (jeu de données) | 9850 |
-| Jours d'historique enregistrés | 30 (du 2026-11-21 au 2026-12-22) |
+| Stations analysées (jeu de données) | 9852 |
+| Jours d'historique enregistrés | 30 (du 2026-11-23 au 2026-12-23) |
 
 ## Espagne (pages enrichies)
 
-- Source : API officielle du Ministerio ; 11562 stations exploitables ; données du 22/12/2026 17:00 UTC.
+- Source : API officielle du Ministerio ; 11563 stations exploitables ; données du 23/12/2026 08:00 UTC.
 - Pages villes : 461 dont 460 indexables (358 ajoutées automatiquement) ; pages provinces : 50.
 
 ## Italie (pages enrichies)
 
-- Source : CSV du MIMIT ; 21391 stations exploitables ; données du 21/12/2026 08:04 UTC.
+- Source : CSV du MIMIT ; 21396 stations exploitables ; données du 22/12/2026 08:03 UTC.
 - Pages villes : 814 dont 814 indexables (711 ajoutées automatiquement) ; pages provinces : 107.
 
 ## IndexNow (Bing, Yandex, Naver, Seznam)
@@ -48,10 +48,10 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 | Balise | Valeurs distinctes / pages |
 |---|---|
-| Titles | 471 / 471 |
-| Meta descriptions | 471 / 471 |
-| H1 | 471 / 471 |
-| Canonicals | 471 / 471 |
+| Titles | 473 / 473 |
+| Meta descriptions | 473 / 473 |
+| H1 | 473 / 473 |
+| Canonicals | 473 / 473 |
 
 ## Qualité du contenu
 
@@ -64,7 +64,7 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 ## Maillage interne (pages France générées)
 
-- Liens internes distincts au total : 4801 ; moyenne par page : 10.2
+- Liens internes distincts au total : 4823 ; moyenne par page : 10.2
 - Pages orphelines indexables : 0 ; pages noindex non liées : 3
 
 ## Pages les plus / moins riches (villes)
@@ -88,7 +88,7 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 ## Doublons de contenu (zone principale, séquences de 6 mots)
 
 - Pages villes : contenu unique moyen 51 % (min 41 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
-- Pages ville + carburant : contenu unique moyen 34 % (min 23 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
+- Pages ville + carburant : contenu unique moyen 34 % (min 24 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
 - Pages départements / régions : contenu unique moyen 45 % (min 34 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
 
 ## Validation
