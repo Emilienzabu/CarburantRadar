@@ -81,3 +81,8 @@ Les questions avec des liens HTTP, des signes @, des numéros français détect�
 des suites de neuf chiffres ou des chevrons sont laissées pour relecture avant
 réservation. Ce filtre peut aussi retenir un identifiant public ou une comparaison
 mathématique. Les réponses signalées comme interrompues sont écartées sans relance.
+
+Pour une recherche ciblée, écrire « Référence publique du média Instagram »
+suivi de son identifiant numérique de 15 à 20 chiffres. Le relais accepte
+uniquement une correspondance unique dans les reçus Instagram valides de la
+même révision. Cette recherche ne transmet aucun identifiant au modèle.

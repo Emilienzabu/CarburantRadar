@@ -216,3 +216,24 @@ test('les quantités, prix et délais restent acceptés',async()=>{
   env.AI.run=async()=>({choices:[{finish_reason:'stop',message:{content:'Comparer à 48 h et à 7 jours.'}}]});
   assert.equal(await cycle(env,lecture('A','20,50 € sur 50 L ou 4,10 € sur 10 L ?'),doc),'a_relire');
 });
+
+test('un identifiant Instagram public ne sélectionne que le reçu correspondant',async()=>{
+  const {env,appels,ligne}=setup();
+  const refs=fichier('../../muse-codex/references.md');
+  const q=lecture('A','Référence publique du média Instagram 17930510394446885 ?');
+  assert.equal(await cycle(env,q,async()=>refs),'a_relire');
+  assert.match(ligne().texte,/17930510394446885/);
+  assert.doesNotMatch(ligne().texte,/youtube/);
+  assert.equal(appels(),0);
+});
+
+test('référence inconnue, ambiguë ou accompagnée de coordonnées sans réservation',async()=>{
+  const {env,appels,ligne}=setup();
+  const refs=fichier('../../muse-codex/references.md');
+  const q='Lien du Reel 17930510394446885';
+  for(const [question,page] of [[q,''],[q,refs+'\n'+refs],[q+' contact@example.org',refs],[q+' 06 00 00 00 00',refs]]) {
+    assert.match(await cycle(env,lecture('A',question),async()=>page),/vérifier|nécessaire/);
+  }
+  assert.equal(ligne(),undefined);
+  assert.equal(appels(),0);
+});
