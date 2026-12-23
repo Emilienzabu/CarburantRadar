@@ -17,7 +17,7 @@ test('deux déclenchements planifiés, un seul brouillon D1, zéro appel externe
   const base='https://raw.githubusercontent.com/Emilienzabu/CarburantRadar/'+sha+'/muse-codex/';
   const fixtures=new Map([
     ['https://api.github.com/repos/Emilienzabu/CarburantRadar/git/ref/heads/main',JSON.stringify({object:{sha}})],
-    [base+'pour-codex.md','## 2026-12-23-test — Vidéo\nDate et heure de Paris — 10 h\nAuteur — Muse\nQuestion ou proposition — Quelles références publiques ?'],
+    [base+'pour-codex.md','# Pour Codex\n## 2026-12-23-test — Vidéo\nDate et heure de Paris — 10 h\nAuteur — Muse\nQuestion ou proposition — Quelles références publiques ?'],
     [base+'pour-muse.md','# Pour Muse'],
     [base+'references.md',refs]
   ]);

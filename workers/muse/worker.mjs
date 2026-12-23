@@ -56,6 +56,9 @@ export async function demandes(entree, sortie) {
 async function boite() {
   const sha = await revision();
   const pages = await Promise.all(['pour-codex','pour-muse'].map(n=>doc(sha,n)));
+  if (!/^# Pour Codex *$/m.test(pages[0]) || !/^# Pour Muse *$/m.test(pages[1])) {
+    throw Error('Boîte incomplète');
+  }
   return {sha, questions: await demandes(...pages)};
 }
 
@@ -146,6 +149,18 @@ export async function passage(env, lireBoite=boite, lireDoc=doc) {
   try {
     const initial=await lireBoite();
     statut='erreur de traitement';
+    // Réconcilier uniquement la boîte réelle, avant toute question synthétique.
+    if (initial.questions.length <= 10) {
+      const ids = JSON.stringify(initial.questions.map(q=>q.id));
+      await db.prepare(`
+        WITH actifs AS (SELECT value FROM json_each(?))
+        UPDATE brouillons
+        SET etat=CASE WHEN etat='a_relire' THEN 'archive' ELSE 'a_relire' END
+        WHERE id!='test-prive-v1' AND texte IS NOT NULL AND (
+          (etat='a_relire' AND id NOT IN (SELECT value FROM actifs)) OR
+          (etat='archive' AND id IN (SELECT value FROM actifs))
+        )`).bind(ids).run();
+    }
     const test=initial.questions.length===0 && (await db.prepare(
       'UPDATE suivi SET test_avant=NULL WHERE id=1 AND test_avant>CURRENT_TIMESTAMP'
     ).run()).meta.changes===1;

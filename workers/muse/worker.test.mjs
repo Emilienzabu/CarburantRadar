@@ -107,3 +107,15 @@ test('la priorité reste à Muse',async()=>{
   assert.equal(await passage(env,lecture(),doc),'a_relire');
   assert.equal(ligne().id,'A');
 });
+
+test('archivage réversible après réponse, sans recalcul',async()=>{
+  const {env,appels,ligne}=setup();
+  await passage(env,lecture(),doc);
+  await assert.rejects(passage(env,async()=>{throw Error('réseau');},doc));
+  assert.equal(ligne().etat,'a_relire');
+  await passage(env,vide,doc);
+  assert.equal(ligne().etat,'archive');
+  await passage(env,lecture(),doc);
+  assert.equal(ligne().etat,'a_relire');
+  assert.equal(appels(),1);
+});

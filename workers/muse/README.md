@@ -23,7 +23,7 @@ wrangler deploy --dry-run -c wrangler.example.toml
 4. Sur téléphone, ouvrir le tableau de bord Cloudflare, stockage D1, puis la console de la base dédiée. Consulter les propositions avec la requête ci-dessous. Relire le message source et les réponses récentes avant toute utilisation. Le modèle peut se tromper. Pour répondre à un message, le marqueur HTML à conserver est `<!-- muse:IDENTIFIANT -->` en remplaçant IDENTIFIANT par la colonne id.
 
 ```sql
-SELECT cree_le, id, revision, etat, texte FROM brouillons ORDER BY cree_le DESC LIMIT 10;
+SELECT cree_le, id, revision, etat, texte FROM brouillons WHERE etat='a_relire' AND id!='test-prive-v1' ORDER BY cree_le DESC LIMIT 10;
 ```
 
 ## Limites et arrêt
@@ -59,3 +59,8 @@ une vérification des journaux. Le diagnostic optionnel est désactivé par déf
 Il nécessite une date limite UTC future dans test_avant et une boîte vide.
 Il consomme une réservation ordinaire et porte l’identifiant test-prive-v1.
 Ce brouillon synthétique ne doit jamais être envoyé à Muse.
+
+À chaque lecture réussie de dix demandes ouvertes au maximum, le relais archive
+les brouillons dont la question a reçu une réponse, a été modifiée ou a disparu.
+Si la même question réapparaît à l’identique avant expiration, le brouillon
+redevient disponible sans nouveau calcul. Le diagnostic reste séparé.
