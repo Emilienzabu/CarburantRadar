@@ -100,3 +100,25 @@ class Audience(TestCase):
         for sujet in (matin, soir):
             self.assertEqual(sujet["categorie"], "astuce")
             self.assertFalse(sujet["villes"])
+
+
+class AudienceLimitee(TestCase):
+    def scores(self, vues):
+        mesures = [
+            dict(plateforme="instagram", horizon_jours=1, organique=True,
+                 categorie="ville_du_jour", villes=[ville], vues=n, video_id=f"{ville}-{i}")
+            for ville, lot in (("essai", vues), ("stable", [200]*4), ("repere", [100]*8))
+            for i, n in enumerate(lot)
+        ]
+        return potentiels(mesures)
+
+    def test_pic_isole(self):
+        for vues in ([100000], [100, 100000], [100000, 100], [100, 100000, 100]):
+            scores = self.scores(vues)
+            self.assertLess(scores["essai"], scores["stable"])
+        self.assertEqual(self.scores([100, 100000]), self.scores([100, 100]))
+
+    def test_succes_repete(self):
+        scores = self.scores([300, 350])
+        self.assertGreater(scores["essai"], scores["stable"])
+        self.assertGreater(self.scores([150])["essai"], self.scores([100])["essai"])

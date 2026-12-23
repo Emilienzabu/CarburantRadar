@@ -71,8 +71,16 @@ def potentiels(mesures):
             # Pondérer uniquement la fraction de l'historique documentée.
             correction[ville] += (facteur - 1) * len(valeurs)
     for ville, ns in groupes.items():
-        # Deux observations de poids initial pour amortir un succès isolé.
-        score = min(12, 3 * median(ns) / reference * (1 + correction[ville] / len(ns)))
+        # Une seule vidéo peut signaler un potentiel, sans atteindre le plafond.
+        # À deux vidéos, ajouter la référence évite que la moyenne des deux
+        # extrêmes soit interprétée comme une audience habituelle.
+        if len(ns) == 1:
+            audience = min(ns[0], 2 * reference)
+        elif len(ns) == 2:
+            audience = median([*ns, reference])
+        else:
+            audience = median(ns)
+        score = min(12, 3 * audience / reference * (1 + correction[ville] / len(ns)))
         base[ville] = (2 * base.get(ville, 1) + len(ns) * score) / (2 + len(ns))
     return base
 
