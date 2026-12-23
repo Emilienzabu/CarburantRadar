@@ -70,3 +70,9 @@ du message dans la version de GitHub utilisée pour le calcul. Ce lien est
 ajouté par le relais après filtrage. Il reste valable si le fichier change.
 Le texte à relire commence sous « Proposition à relire ». Vérifier la discussion
 actuelle avant toute réponse.
+
+Pour les questions vidéo, le relais peut joindre la ligne « Constat et source publique »
+du même message. Elle reste une observation à vérifier. Le relais omet ce complément
+si la ligne est ambiguë, dépasse 1 200 caractères, contient un lien ou une adresse
+électronique détectés, ou si le contexte dépasserait 8 000 octets. Ces contrôles
+ne garantissent pas l’anonymisation. Ne déposer que des informations publiques.

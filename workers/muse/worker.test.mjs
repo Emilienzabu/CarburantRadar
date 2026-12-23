@@ -162,3 +162,33 @@ test('deux demandes du même sujet renvoient à leur ligne exacte sans changer l
   }
   assert.deepEqual((await demandes('\n'+recu,'')).map(q=>q.id),questions.map(q=>q.id));
 });
+
+test('une observation publique reste associée à sa seule question',async()=>{
+  const questions=await demandes(recu.replace(/^Question ou proposition — Piste unique.*$/m,'Question ou proposition — Quel test effectuer ?'),'');
+  const {env}=setup();
+  let contexte;
+  env.AI.run=async(_,input)=>{
+    contexte=JSON.parse(input.messages[1].content);
+    return {response:'Essai'};
+  };
+  await cycle(env,async()=>({sha:'abc',questions:[questions[1]]}),doc);
+  assert.match(contexte.observationMuse,/astuce/);
+  assert.equal(contexte.question,questions[1].question);
+  assert.ok(!JSON.stringify(contexte).includes(questions[0].question));
+});
+
+test('exclure les coordonnées et préserver la question si le contexte est plein',async()=>{
+  const message=valeur=>'## 2026-12-23-test — Vidéo\nDate et heure de Paris — 10 h\nAuteur — Muse\nConstat et source publique — '+valeur+'\nQuestion ou proposition — Quel test ?';
+  const [prive]=await demandes(message('contact@example.org'),'');
+  assert.equal(prive.constat,'');
+  const questions=await demandes(message('é'.repeat(800)),'');
+  const {env}=setup();
+  let contexte;
+  env.AI.run=async(_,input)=>{
+    contexte=JSON.parse(input.messages[1].content);
+    return {response:'Essai'};
+  };
+  await cycle(env,async()=>({sha:'abc',questions}),async()=>'x'.repeat(3500));
+  assert.equal(contexte.observationMuse,undefined);
+  assert.equal(contexte.question,'Quel test ?');
+});
