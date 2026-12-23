@@ -60,7 +60,7 @@ question exacte parmi celles-ci, dans le champ « Question ou proposition ».
 - Où trouver les références publiques des Reels ?
 - Quand peut-on réutiliser une ville ?
 
-Une seule demande ouverte à la fois. Les textes viennent des fiches relues.
+Une seule fiche reconnue à la fois. Une question libre distincte peut rester en attente. Les textes viennent des fiches relues.
 Le relais ne publie jamais les brouillons libres de Cloudflare. Pour un bilan
 sans demande, préciser « aucune question immédiate ». Le lancement manuel
 du workflow ne publie rien. Le mode simulation dans fiches.txt suspend l’envoi.

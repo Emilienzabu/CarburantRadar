@@ -34,3 +34,19 @@ class Fiches(unittest.TestCase):
         self.assertIn(FICHES["mesure"], ajout)
         self.assertEqual(reponse(suivi+question,ajout,NOW),"")
         self.assertEqual(reponse(question.replace(" ?", " ? Autre demande"),"",NOW),"")
+
+    def test_question_libre_et_fiche(self):
+        fiche = M.replace("09 h 12", "09 h 28").replace("Quel test vidéo ?", "/fiche rotation")
+        for boite in (M + fiche, fiche + M):
+            ajout = reponse(boite, "", NOW)
+            self.assertIn(FICHES["rotation"], ajout)
+            self.assertEqual(ajout, reponse(fiche, "", NOW))
+            self.assertEqual(reponse(boite, ajout, NOW), "")
+            self.assertEqual(reponse(M + fiche + "Résolu\n", "", NOW), "")
+
+    def test_deux_fiches_ou_date_ambigue(self):
+        fiche = M.replace("Quel test vidéo ?", "/fiche mesure")
+        with self.assertRaises(ValueError):
+            reponse(M + fiche, "", NOW)
+        with self.assertRaises(ValueError):
+            reponse(fiche + fiche.replace("09 h 12", "10 h 00"), "", NOW)

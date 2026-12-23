@@ -23,22 +23,29 @@ QUESTIONS = {
 }
 
 
-def reponse(entree, sortie, heure):
-    demandes = list(attentes(entree, sortie))
-    if not demandes:
-        return ""
-    if len(demandes) != 1:
-        raise ValueError("Plusieurs questions à examiner ensemble")
-    msg = demandes[0]
+def fiche_pour(msg):
     commandes = re.findall(r"^Question ou proposition — (.*)$", msg.texte, re.M)
     if len(commandes) != 1:
-        return ""
+        return None
     question = " ".join(commandes[0].lower().split()).replace("?", " ?").replace("  ?", " ?")
     fiche = question[7:] if question.startswith("/fiche ") else QUESTIONS.get(question)
     if fiche is None:
-        return ""
+        return None
     if fiche not in FICHES or len(msg.sujet) > 80:
         raise ValueError("Demande de fiche non reconnue")
+    return fiche
+
+
+def reponse(entree, sortie, heure):
+    demandes = list(attentes(entree, sortie))
+    choix = [(msg, fiche) for msg in demandes if (fiche := fiche_pour(msg))]
+    if len(choix) > 1 or (not choix and len(demandes) > 1):
+        raise ValueError("Plusieurs questions à examiner ensemble")
+    if not choix:
+        return ""
+    msg, fiche = choix[0]
+    if sum(m.sujet == msg.sujet and m.date == msg.date for m in demandes) != 1:
+        raise ValueError("Référence horaire ambiguë")
     return (f"\n## {msg.sujet} — Fiche {fiche}\n\n"
             f"Date et heure de Paris — {heure:%d/%m/%Y à %H h %M}\n\n"
             "Auteur — Relais documentaire CarburantRadar\n\n"
