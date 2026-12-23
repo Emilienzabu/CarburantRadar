@@ -31,3 +31,28 @@ class Hebdo(unittest.TestCase):
                 m["visionnage_moyen_ms"] = 100
         self.assertIsNone(synthese(mesures, self.lundi.date())["accroche"])
         self.assertEqual(synthese([], self.lundi.date())["comparaisons"], [])
+
+    def test_groupes_disjoints(self):
+        mesures = list(self.exemples())
+        for m in mesures[1::2]:
+            m["video_id"] += "-autre"
+        bilan = synthese(mesures, self.lundi.date())
+        self.assertIsNone(bilan["accroche"])
+        self.assertEqual(bilan["videos_appariees"], {"ville": 0, "montant": 0})
+        self.assertTrue(bilan["comparaisons"])
+
+    def test_retention_incomplete_et_date_incoherente(self):
+        mesures = list(self.exemples())
+        mesures[1].pop("visionnage_moyen_ms")
+        for champ in ("publie_le", "mesure_le"):
+            mesures[-1][champ] += timedelta(hours=1)
+        bilan = synthese(mesures, self.lundi.date())
+        self.assertEqual(bilan["videos_appariees"], {"ville": 2, "montant": 2})
+        self.assertIsNone(bilan["accroche"])
+
+    def test_video_isolee_ne_change_pas_la_decision(self):
+        mesures = list(self.exemples())
+        mesures.extend(dict(mesures[-1], video_id=str(i), vues=10000) for i in range(5))
+        bilan = synthese(reversed(mesures), self.lundi.date())
+        self.assertEqual(bilan["videos_appariees"], {"ville": 3, "montant": 3})
+        self.assertEqual(bilan["accroche"], "ville")

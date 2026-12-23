@@ -24,3 +24,7 @@ Le [relevé](references.md) accepte les nouveaux reçus admissibles. La [surveil
 Le bilan privé compare les publications organiques de quatre semaines à 48 h et à 7 jours. La semaine est fixée le lundi à Paris après fermeture des deux fenêtres. Une préférence Instagram demande au moins trois observations exploitables par variante et par échéance, au moins 25 % de vues médianes supplémentaires et une rétention préservée aux deux échéances. Le résultat reste exploratoire. Les villes et les conclusions peuvent aussi influencer les vues. Les données simulées ont confirmé le retour à l’alternance en cas de résultats contradictoires. Aucune variante gagnante réelle établie à ce stade.
 
 Trois accompagnements et deux inclinaisons de transition sur les boucles ont été distingués en test local. Contrôler la première vidéo réelle avant d’attribuer un changement de performance à ces variations. Consigner ici seulement les enseignements partageables, jamais les statistiques privées.
+
+### Comparaison des mêmes vidéos à 48 h et à 7 jours
+
+Un essai simulé avec deux groupes entièrement distincts a révélé une préférence injustifiée. La décision exige désormais au moins trois vidéos par accroche avec les deux mesures exploitables, le même identifiant Instagram, la même date de publication et une durée cohérente. Les mesures isolées restent visibles dans les statistiques descriptives. Le champ privé `videos_appariees` donne les effectifs réellement utilisés pour le choix.

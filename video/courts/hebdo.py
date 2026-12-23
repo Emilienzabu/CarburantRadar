@@ -2,7 +2,7 @@
 from collections import defaultdict
 from datetime import datetime, time, timedelta
 from statistics import median
-from courts.adaptation import PARIS, meilleur
+from courts.adaptation import PARIS, meilleur, lots_comparables
 from performance import instant, mesures_eligibles
 
 
@@ -26,14 +26,28 @@ def synthese(mesures, jour):
     for (plateforme, j, cat, axe, valeur), lot in groupes.items():
         recap.append(dict(plateforme=plateforme, jours=j, categorie=cat, axe=axe,
                           valeur=valeur, n=len(lot), vues_medianes=median(m["vues"] for m in lot)))
+    # Le descriptif garde les mesures isolées. La décision exige les deux échéances.
+    cles = [(v, j) for v in ("ville", "montant") for j in (2, 7)]
+    _, lots = lots_comparables(*(groupes["instagram", j, "ville_du_jour", "accroche", v]
+                                 for v, j in cles))
+    index = {cle: {m["video_id"]: m for m in lot if m.get("video_id")}
+             for cle, lot in zip(cles, lots)}
+    retenus = {}
+    for variante in ("ville", "montant"):
+        debut, fin = index[variante, 2], index[variante, 7]
+        communs = [ref for ref in debut if ref in fin and
+                   instant(debut[ref]["publie_le"]) == instant(fin[ref]["publie_le"]) and
+                   debut[ref].get("duree_s") == fin[ref].get("duree_s")]
+        for j in (2, 7):
+            retenus[variante, j] = [index[variante, j][ref] for ref in communs]
+    effectifs = {v: len(retenus[v, 2]) for v in ("ville", "montant")}
     choix = None
     for a, b in (("ville", "montant"), ("montant", "ville")):
-        def lot(j, variante):
-            return groupes["instagram", j, "ville_du_jour", "accroche", variante]
-        if all(meilleur(lot(j, a), lot(j, b), 3) for j in (2, 7)):
+        if all(meilleur(retenus[a, j], retenus[b, j], 3) for j in (2, 7)):
             choix = a
             break
     return dict(semaine=lundi.date().isoformat(), comparaisons=recap, accroche=choix,
+                videos_appariees=effectifs,
                 proposition=f"Tester davantage les ouvertures par {choix}" if choix else "Continuer l’alternance")
 
 
