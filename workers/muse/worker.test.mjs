@@ -279,3 +279,16 @@ test('une correction du titre respecte la clé produite par Python',async()=>{
   assert.deepEqual(await demandes(msg,rep),[]);
   assert.equal((await demandes(msg.replace('vidéo','audio'),rep)).length,1);
 });
+
+test('historique limité aux 168 derniers résultats, sans phase intermédiaire ni données brutes',async()=>{
+  const {env}=setup();
+  const db=env.DB;
+  await passage(env,vide,doc);
+  await assert.rejects(passage(env,async()=>{throw Error('contenu privé');},doc));
+  const bilan=()=>db.prepare('SELECT count(*) AS n,group_concat(statut) AS etats FROM passages').bind().first();
+  assert.equal((await bilan()).etats,'aucune demande,erreur de lecture');
+  for(let i=0;i<167;i++) await db.prepare("UPDATE suivi SET statut='aucune demande' WHERE id=1").run();
+  const {n,etats}=await bilan();
+  assert.equal(n,168);
+  assert.ok(etats.startsWith('erreur de lecture,'));
+});

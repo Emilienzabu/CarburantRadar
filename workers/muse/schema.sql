@@ -13,3 +13,15 @@ CREATE TABLE IF NOT EXISTS suivi (
   statut TEXT,
   test_avant TEXT
 );
+CREATE TABLE IF NOT EXISTS passages (
+  id INTEGER PRIMARY KEY,
+  passage TEXT NOT NULL,
+  statut TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS conserver_passage
+AFTER UPDATE OF statut ON suivi
+WHEN NEW.statut <> 'lecture'
+BEGIN
+  INSERT INTO passages(passage,statut) VALUES(NEW.passage,NEW.statut);
+  DELETE FROM passages WHERE id <= (SELECT MAX(id) FROM passages)-168;
+END;

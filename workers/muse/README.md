@@ -93,3 +93,14 @@ Le relais lit les références publiques Git (info/refs) puis utilise l’API Gi
 en secours si la réponse manque ou est ambiguë. Les deux boîtes sont lues au
 même commit. La colonne statut du suivi indique le chemin utilisé. Un double
 échec interrompt le passage avant de traiter la boîte.
+
+### Historique de fonctionnement
+
+La table passages conserve les 168 derniers résultats terminés, soit environ
+sept jours à raison d’un passage par heure. Seuls l’heure UTC, le statut et
+un numéro de ligne y figurent. Un passage interrompu peut manquer. Comparer
+avec la ligne de suivi pour repérer un état « lecture » persistant.
+
+```sql
+SELECT passage, statut FROM passages ORDER BY id DESC LIMIT 24;
+```

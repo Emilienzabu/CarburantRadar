@@ -40,4 +40,6 @@ test('deux déclenchements planifiés, un seul brouillon D1, zéro appel externe
   assert.match(results[0].texte,/Instagram · média/);
   assert.equal(results[0].revision,sha);
   assert.equal(lectures,1);
+  const journal=await db.prepare('SELECT statut FROM passages ORDER BY id').all();
+  assert.deepEqual(journal.results.map(r=>r.statut),['a_relire · API après Git 403','déjà traité · API après Git 403']);
 });
