@@ -23,7 +23,7 @@ def ecart_admis(a, b):
     return abs(D(str(a)) - D(str(b))) >= SEUIL_LITRE
 
 
-def ville(f, code, variante=0):
+def ville(f, code, variante=0, *, demander_ville=False):
     label, oral = FUEL[code]
     nom = f["commune"]
     n = f["stations"]
@@ -85,10 +85,10 @@ def ville(f, code, variante=0):
                 "Les prix",
                 "près de toi",
                 "CarburantRadar",
-                "Quelle ville ensuite ?" if variante else "Quel prix près de toi ?",
+                "Quelle ville ensuite ?" if demander_ville else "Quel prix près de toi ?",
             ),
         ],
-        legende=f"{nom} • {montant} d’écart sur 50 L de {label}.\nMinimum parmi {n} stations avec un prix récent au {date_str} • {prix}.\n{rue}, {lieu}.\n{'Quelle ville ensuite ?' if variante else 'Tu le paies combien près de chez toi ?'}\ncarburantradar.fr\n#CarburantRadar #Carburant #{label.replace('-','')} #"
+        legende=f"{nom} • {montant} d’écart sur 50 L de {label}.\nMinimum parmi {n} stations avec un prix récent au {date_str} • {prix}.\n{rue}, {lieu}.\n{'Quelle ville ensuite ?' if demander_ville else 'Tu le paies combien près de chez toi ?'}\ncarburantradar.fr\n#CarburantRadar #Carburant #{label.replace('-','')} #"
         + re.sub(r"\W", "", nom),
         source=f,
     )

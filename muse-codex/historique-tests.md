@@ -28,3 +28,7 @@ Trois accompagnements et deux inclinaisons de transition sur les boucles ont ét
 ### Comparaison des mêmes vidéos à 48 h et à 7 jours
 
 Un essai simulé avec deux groupes entièrement distincts a révélé une préférence injustifiée. La décision exige désormais au moins trois vidéos par accroche avec les deux mesures exploitables, le même identifiant Instagram, la même date de publication et une durée cohérente. Les mesures isolées restent visibles dans les statistiques descriptives. Le champ privé `videos_appariees` donne les effectifs réellement utilisés pour le choix.
+
+### 24 décembre 2026 — dissocier l’ouverture et la question finale
+
+Les vidéos ville alternent désormais la question sur le prix local et celle sur la prochaine ville indépendamment de la première phrase. Sur huit semaines de grille standard avec une préférence stable, chaque accroche reçoit autant de fois les deux questions. Ce résultat porte sur le calendrier simulé. Les remplacements et les changements de préférence peuvent modifier cet équilibre. Les vidéos précédentes conservent leur ancienne association entre ouverture et conclusion.

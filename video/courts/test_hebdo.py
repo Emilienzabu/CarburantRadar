@@ -77,3 +77,32 @@ class Hebdo(unittest.TestCase):
                                      ouverture([], lundi, "matin"))
                 for colonne in zip(*semaines):
                     self.assertEqual(sum(colonne), attendu)
+
+    def test_fins_independantes_sur_huit_semaines(self):
+        from collections import Counter
+        from unittest.mock import patch
+        from courts.hebdo import demander_ville
+        from courts.programme import GRILLE
+        for gagnant in (None, "ville", "montant"):
+            with patch("courts.hebdo.synthese", return_value={"accroche": gagnant}):
+                cas = Counter()
+                for i in range(56):
+                    jour = self.lundi.date() + timedelta(days=i)
+                    if GRILLE[jour.weekday()][0] == "ville":
+                        cas[ouverture([], jour, "matin"), demander_ville(jour)] += 1
+                self.assertEqual(len(cas), 4)
+                for debut in (0, 1):
+                    self.assertEqual(cas[debut, True], cas[debut, False])
+
+    def test_seule_la_premiere_phrase_change(self):
+        from courts.scenarios import ville
+        source = dict(commune="Reims", prix_litre=1.75, prix_max=1.9, stations=5,
+                      adresse="1 rue de Paris, 51100 Reims", verifie_le="2026-12-21T12:00:00Z")
+        for fin in (True, False):
+            a, b = [ville(source, "e10", i, demander_ville=fin) for i in (0, 1)]
+            self.assertNotEqual(a["voix"][0], b["voix"][0])
+            self.assertEqual(a["voix"][1:], b["voix"][1:])
+            self.assertEqual(a["ecrans"], b["ecrans"])
+            self.assertEqual(a["legende"], b["legende"])
+            self.assertEqual("Quelle ville ensuite ?" in a["legende"], fin)
+            self.assertEqual("Quelle ville ensuite ?" in a["ecrans"][-1], fin)

@@ -463,12 +463,13 @@ def selection(jour, creneau, historique, maintenant, mesures=(), *, format_chois
                     p[1]["stations"],
                 ),
             )
-            from courts.hebdo import ouverture
+            from courts.hebdo import demander_ville, ouverture
             try:
                 debut = ouverture(mesures, jour, creneau)
             except (TypeError, ValueError, KeyError):
                 debut = ouverture([], jour, creneau)
-            return pack(s.categorie, ville(f, s.carburant, debut), s.villes, s.carburant)
+            info = ville(f, s.carburant, debut, demander_ville=demander_ville(jour))
+            return pack(s.categorie, info, s.villes, s.carburant)
     cat = "fonctionnement" if kind == "appli" else "astuce"
     bank = APPLI if kind == "appli" else CONSEILS
     # Garder l’ordre éditorial tant que des sujets inédits restent disponibles.

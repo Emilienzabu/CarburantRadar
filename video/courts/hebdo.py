@@ -51,6 +51,13 @@ def synthese(mesures, jour):
                 proposition=f"Tester davantage les ouvertures par {choix}" if choix else "Continuer l’alternance")
 
 
+def demander_ville(jour):
+    # Lundi et dimanche partagent une fin, mercredi et vendredi l’autre.
+    # Inverser après un tour complet des quatre positions de l’accroche témoin.
+    bloc = (jour.toordinal() - 1) // 28
+    return (jour.weekday() in (0, 6)) != bool(bloc % 2)
+
+
 def ouverture(mesures, jour, creneau):
     # Les quatre matinées ville (lu, me, ve, di) occupent les positions 0 à 3.
     # Décaler chaque semaine pour répartir les essais entre jours de diffusion.
