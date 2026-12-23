@@ -95,7 +95,10 @@ if __name__ == "__main__":
     apres = ajouter(avant, lignes, args.run)
     if args.bilan:
         with args.bilan.open("a") as sortie:
-            for plateforme in confirmations(lignes):
+            plateformes = confirmations(lignes)
+            etat = ("aucune", "partiel", "complet")[len(plateformes)]
+            print(f"etat={etat}", file=sortie)
+            for plateforme in plateformes:
                 print(f"{plateforme}=oui", file=sortie)
             if apres != avant:
                 print("nouveau=oui", file=sortie)

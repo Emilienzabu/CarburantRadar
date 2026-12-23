@@ -68,6 +68,13 @@ jobs:
       - name: Reçu expiré
         if: steps.recus.outputs.etat == 'expire'
         run: echo "Reçu expiré. Publication non vérifiable." >> "$GITHUB_STEP_SUMMARY"
+      - name: Reçu sans confirmation du Worker
+        if: steps.recus.outputs.etat == 'aucune'
+        run: echo "Ce reçu ne confirme aucune publication." >> "$GITHUB_STEP_SUMMARY"
+      - name: Confirmation partielle dans ce reçu
+        if: steps.recus.outputs.etat == 'partiel'
+        run: |
+          echo "Une seule plateforme confirmée dans ce reçu. L’autre reste à vérifier." >> "$GITHUB_STEP_SUMMARY"
       - name: Confirmation Instagram par le Worker
         if: steps.recus.outputs.instagram == 'oui'
         run: echo "Instagram confirmé" >> "$GITHUB_STEP_SUMMARY"

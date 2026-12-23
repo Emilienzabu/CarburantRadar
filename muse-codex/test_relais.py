@@ -56,3 +56,42 @@ class Releves(unittest.TestCase):
         for cas in ([YT, YT], [YT, dict(IG, id_video="autre")], [dict(YT, video_id="x")]):
             with self.assertRaises(ValueError):
                 confirmations(cas)
+
+    def test_bilan_cli_recu_et_cumul(self):
+        import json
+        from pathlib import Path
+        import shutil
+        import subprocess
+        import sys
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as dossier:
+            racine = Path(dossier)
+            script = racine / "relais.py"
+            shutil.copyfile(Path(__file__).with_name("relais.py"), script)
+            page = racine / "references.md"
+            page.write_text("")
+            recu = racine / "recu.json"
+            bilan = racine / "bilan"
+
+            def verifier(lignes):
+                recu.write_text(json.dumps(lignes))
+                bilan.write_text("")
+                subprocess.run([sys.executable, str(script), str(recu), "12",
+                                "--bilan", str(bilan), "--appliquer"],
+                               check=True, capture_output=True)
+                return set(bilan.read_text().splitlines())
+
+            self.assertEqual(verifier([dict(YT, publication_source="apercu")]), {"etat=aucune"})
+            self.assertEqual(page.read_text(), "")
+            for premier, second in [(IG, YT), (YT, IG)]:
+                page.write_text("")
+                for ligne in (premier, dict(second, publie_le="2026-12-23T06:55:00Z")):
+                    attendu = {"etat=partiel", ligne["plateforme"] + "=oui"}
+                    self.assertEqual(verifier([ligne]), attendu | {"nouveau=oui"})
+                    self.assertEqual(verifier([ligne]), attendu)
+                cumul = page.read_text()
+                self.assertEqual(cumul.count("<!--"), 2)
+                self.assertIn("07 h 55", cumul)
+                self.assertEqual(verifier([IG, YT]), {"etat=complet", "instagram=oui", "youtube=oui"})
+                self.assertEqual(page.read_text(), cumul)
