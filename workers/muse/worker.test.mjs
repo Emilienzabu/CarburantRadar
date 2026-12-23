@@ -146,3 +146,19 @@ test('contexte trop lourd puis demande courte avec une seule lecture par documen
   assert.equal(ligne().id,'B');
   assert.equal(lectures,2);
 });
+
+test('deux demandes du même sujet renvoient à leur ligne exacte sans changer leur identité',async()=>{
+  const questions=await demandes(recu,'');
+  const lignes=recu.split('\n');
+  assert.equal(questions[0].sujet,questions[1].sujet);
+  assert.notEqual(questions[0].debut,questions[1].debut);
+  for (const q of questions.slice(0,2)) {
+    assert.ok(lignes[q.debut-1].startsWith('## '+q.sujet+' — '));
+    const {env,ligne}=setup();
+    const sha='b'.repeat(40);
+    await cycle(env,async()=>({sha,questions:[q]}),doc);
+    assert.ok(ligne().texte.includes('/blob/'+sha+'/muse-codex/pour-codex.md?plain=1#L'+q.debut+'\n'));
+    assert.equal(ligne().id,q.id);
+  }
+  assert.deepEqual((await demandes('\n'+recu,'')).map(q=>q.id),questions.map(q=>q.id));
+});

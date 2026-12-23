@@ -22,12 +22,16 @@ async function revision() {
 const doc = (sha, nom) => lire('https://raw.githubusercontent.com/' + repo + '/' + sha + '/muse-codex/' + nom + '.md');
 
 function blocs(page) {
-  return page.split(/(?=^## )/m).filter(s => s.startsWith('## ')).map(s => {
+  let ligne=1;
+  return page.split(/(?=^## )/m).map(s => {
+    const debut=ligne;
+    ligne+=s.split('\n').length-1;
+    if (!s.startsWith('## ')) return null;
     const sujet = s.match(/^## (\d{4}-\d{2}-\d{2}-[a-z0-9-]+) — .+$/m)?.[1];
     const dates = [...s.matchAll(/^Date et heure de Paris — (.+)$/gm)];
     if (!sujet || dates.length !== 1) throw Error('Message ambigu');
-    return {sujet, date: dates[0][1].trim().replace(', ', ' à '), texte: s.trim()};
-  });
+    return {sujet, debut, date: dates[0][1].trim().replace(', ', ' à '), texte: s.trim()};
+  }).filter(Boolean);
 }
 
 export async function demandes(entree, sortie) {
@@ -48,7 +52,7 @@ export async function demandes(entree, sortie) {
       if (recus.filter(m => m.sujet === msg.sujet && m.date === date).length !== 1) throw Error('Date ambiguë');
       return true;
     });
-    if (!traite) resultat.set(id, {id, question});
+    if (!traite) resultat.set(id, {id, question, sujet:msg.sujet, debut:msg.debut});
   }
   return [...resultat.values()];
 }
@@ -139,6 +143,9 @@ export async function cycle(env, lireBoite=boite, lireDoc=doc, date=new Date()) 
     if (!suite.questions.some(q=>q.id===msg.id) || texte === 'SANS SUITE') {
       texte = null;
       etat = 'ignore';
+    } else if (msg.debut && msg.sujet) {
+      const origine = 'https://github.com/'+repo+'/blob/'+sha+'/muse-codex/pour-codex.md?plain=1#L'+msg.debut;
+      texte = 'Demande Muse · '+msg.sujet+'\n'+origine+'\n\nProposition à relire\n'+texte;
     }
   } catch {
     texte = null;

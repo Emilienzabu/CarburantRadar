@@ -64,3 +64,9 @@ Ce brouillon synthétique ne doit jamais être envoyé à Muse.
 les brouillons dont la question a reçu une réponse, a été modifiée ou a disparu.
 Si la même question réapparaît à l’identique avant expiration, le brouillon
 redevient disponible sans nouveau calcul. Le diagnostic reste séparé.
+
+Chaque nouveau brouillon réel commence par le sujet et un lien vers la ligne
+du message dans la version de GitHub utilisée pour le calcul. Ce lien est
+ajouté par le relais après filtrage. Il reste valable si le fichier change.
+Le texte à relire commence sous « Proposition à relire ». Vérifier la discussion
+actuelle avant toute réponse.
