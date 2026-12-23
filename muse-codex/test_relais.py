@@ -33,3 +33,18 @@ class Releves(unittest.TestCase):
         p = ajouter("", [IG], "12")
         with self.assertRaises(ValueError):
             ajouter(p, [dict(IG, video_id="987654321")], "12")
+
+    def test_confirmations_decalees(self):
+        tard = dict(IG, publie_le="2026-12-23T06:42:02Z")
+        page = ajouter("", [YT, tard], "12")
+        self.assertIn("07 h 42 | ville | Instagram", page)
+        self.assertIn("07 h 41 | ville | [Short]", page)
+        self.assertEqual(ajouter(page, [tard, YT], "13"), page)
+        with self.assertRaises(ValueError):
+            ajouter("", [IG, tard], "12")
+        with self.assertRaises(ValueError):
+            ajouter("", [YT, dict(tard, id_video="2026-12-23:soir")], "12")
+
+    def test_variante_modifiee_entre_deux_runs(self):
+        with self.assertRaises(ValueError):
+            ajouter(ajouter("", [YT], "12"), [dict(IG, variante="montant")], "13")

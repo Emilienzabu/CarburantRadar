@@ -30,21 +30,24 @@ def extraire(lignes):
         heure = dt.datetime.fromisoformat(ligne["publie_le"])
         if heure.tzinfo is None:
             raise ValueError("Fuseau manquant")
-        cle = (slot, variante, heure.astimezone(PARIS).strftime("%d/%m/%Y à %H h %M"))
+        cle = (slot, variante)
         plateforme, ref = ligne["plateforme"], ligne["video_id"]
         if plateforme not in FORMATS or not re.fullmatch(FORMATS[plateforme], ref):
             raise ValueError("Référence invalide")
         if plateforme in resultat.setdefault(cle, {}) or len(resultat) != 1:
             raise ValueError("Reçus contradictoires")
-        resultat[cle][plateforme] = ref
+        resultat[cle][plateforme] = (ref, heure.astimezone(PARIS).strftime("%d/%m/%Y à %H h %M"))
     return resultat
 
 
 def ajouter(page, lignes, run):
     if not re.fullmatch("[0-9]+", run):
         raise ValueError("Exécution invalide")
-    for (slot, variante, heure), refs in extraire(lignes).items():
-        for plateforme, ref in sorted(refs.items()):
+    for (slot, variante), refs in extraire(lignes).items():
+        for ligne in page.splitlines():
+            if ligne.startswith(f"| {slot} |") and ligne.split("|")[3].strip() != variante:
+                raise ValueError("Variante incompatible avec le relevé existant")
+        for plateforme, (ref, heure) in sorted(refs.items()):
             marque = f"<!-- {slot}/{plateforme}/{ref} -->"
             if marque in page:
                 continue
