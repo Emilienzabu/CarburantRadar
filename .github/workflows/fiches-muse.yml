@@ -18,7 +18,7 @@ jobs:
       empreinte: ${{ steps.mode.outputs.empreinte }}
       actif: ${{ steps.mode.outputs.actif }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
       - run: python -B -m unittest discover -s muse-codex
@@ -37,7 +37,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: main
       - name: Revérifier les deux boîtes avant de répondre
