@@ -119,3 +119,30 @@ test('archivage réversible après réponse, sans recalcul',async()=>{
   assert.equal(ligne().etat,'a_relire');
   assert.equal(appels(),1);
 });
+
+test('une question trop longue laisse passer une demande valide',async()=>{
+  const {env,appels,ligne}=setup();
+  const boite=async()=>({sha:'abc',questions:[{id:'A',question:'a'.repeat(2001)},{id:'B',question}]});
+  assert.equal(await cycle(env,boite,doc),'a_relire');
+  assert.equal(ligne().id,'B');
+  assert.equal(await cycle(env,boite,doc),'relecture nécessaire');
+  assert.equal(appels(),1);
+});
+
+test('les références restent accessibles sans IA malgré une question en attente',async()=>{
+  const {env,ligne}=setup();
+  delete env.AI;
+  const boite=async()=>({sha:'abc',questions:[{id:'A',question},{id:'B',question:'Lien du Reel ?'}]});
+  assert.equal(await cycle(env,boite,doc),'a_relire');
+  assert.equal(ligne().id,'B');
+  assert.equal(await cycle(env,boite,doc),'IA inactive');
+});
+
+test('contexte trop lourd puis demande courte avec une seule lecture par document',async()=>{
+  const {env,ligne}=setup();
+  let lectures=0;
+  const boite=async()=>({sha:'abc',questions:[{id:'A',question:'é'.repeat(1800)},{id:'B',question}]});
+  assert.equal(await cycle(env,boite,async()=>{lectures++;return 'a'.repeat(3000)}),'a_relire');
+  assert.equal(ligne().id,'B');
+  assert.equal(lectures,2);
+});

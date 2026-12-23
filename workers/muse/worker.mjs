@@ -95,20 +95,31 @@ export async function cycle(env, lireBoite=boite, lireDoc=doc, date=new Date()) 
   await db.prepare("UPDATE brouillons SET texte=NULL, etat='expire' WHERE texte IS NOT NULL AND jour < date(?, '-30 days')").bind(jour).run();
   if (!questions.length) return 'aucune demande';
   if (questions.length > 10) return 'relecture nécessaire';
-  let msg;
+  let msg, reference, corps, documents;
+  let attente='déjà traité';
   for (const candidate of questions) {
-    if (!await db.prepare("SELECT id FROM brouillons WHERE id=?").bind(candidate.id).first()) {
-      msg = candidate;
-      break;
+    if (await db.prepare("SELECT id FROM brouillons WHERE id=?").bind(candidate.id).first()) continue;
+    if (candidate.question.length > 2000) {
+      attente='relecture nécessaire';
+      continue;
     }
+    reference = /références? publiques?|lien du reel/i.test(candidate.question);
+    if (!reference) {
+      if (!env.AI) {
+        attente='IA inactive';
+        continue;
+      }
+      documents ??= await Promise.all(['ameliorations-videos','historique-tests'].map(n=>lireDoc(sha,n)));
+      corps = JSON.stringify({documents, question: candidate.question});
+      if (new TextEncoder().encode(corps).length > 8000) {
+        attente='contexte à vérifier';
+        continue;
+      }
+    }
+    msg=candidate;
+    break;
   }
-  if (!msg) return 'déjà traité';
-  if (msg.question.length > 2000) return 'relecture nécessaire';
-  const reference = /références? publiques?|lien du reel/i.test(msg.question);
-  if (!reference && !env.AI) return 'IA inactive';
-  const documents = reference ? [] : await Promise.all(['ameliorations-videos','historique-tests'].map(n=>lireDoc(sha,n)));
-  const corps = JSON.stringify({documents, question: msg.question});
-  if (new TextEncoder().encode(corps).length > 8000) return 'contexte à vérifier';
+  if (!msg) return attente;
   // Réservation atomique avant calcul. Un échec ne relance jamais une requête.
   const reservation = await db.prepare(
     "INSERT OR IGNORE INTO brouillons(id,jour,revision,etat) SELECT ?,?,?,'reserve' WHERE (SELECT COUNT(*) FROM brouillons WHERE jour=?) < 2"
