@@ -1,0 +1,92 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import service,{cycle,demandes} from './worker.mjs';
+
+const fichier = nom => readFileSync(new URL(nom,import.meta.url),'utf8');
+const recu = fichier('../../muse-codex/pour-codex.md');
+const reponse = fichier('../../muse-codex/pour-muse.md');
+const question = 'Quelle accroche vidéo tester ?';
+const lecture = (id='A', q=question)=> async()=>({sha:'abc',questions:[{id,question:q}]});
+const vide = async()=>({sha:'xyz',questions:[]});
+const doc = async()=> 'données publiques';
+
+function setup() {
+  const sql = new DatabaseSync(':memory:');
+  sql.exec(fichier('schema.sql'));
+  const DB = {prepare: q => ({bind: (...args)=>({
+    run: async()=>({meta:sql.prepare(q).run(...args)}),
+    first: async()=>sql.prepare(q).get(...args)
+  })})};
+  let appels=0;
+  const env = {DB, MODE:'brouillons',AI:{run:async()=>{appels++;return {response:'Suggestion de test'};}}};
+  return {env,appels:()=>appels,ligne:()=>sql.prepare('SELECT * FROM brouillons').get()};
+}
+
+test('aucune route HTTP, simulation sans DB ni IA',async()=>{
+  assert.equal(service.fetch,undefined);
+  assert.equal(await cycle({},lecture()),'simulation');
+  assert.equal(await cycle({},vide),'aucune demande');
+});
+
+test('historique réel et empreinte compatible avec Python',async()=>{
+  const anciens = recu.split(/^## /m).slice(1,3).map(s=>'## '+s).join('');
+  const retours = reponse.split(/^## /m).slice(1,3).map(s=>'## '+s).join('');
+  assert.deepEqual(await demandes(anciens,retours),[]);
+  assert.equal((await demandes(anciens,''))[1].id,'578dc24af54b9067b40f561b');
+});
+
+test('concurrence et quota par jour UTC',async()=>{
+  const {env,appels} = setup();
+  const jour = new Date('2026-12-23T09:00:00Z');
+  await Promise.all(['A','A','B','C'].map(i=>cycle(env,lecture(i),doc,jour)));
+  assert.equal(appels(),2);
+  assert.equal(await cycle(env,lecture('C'),doc,new Date('2026-12-24T00:00:00Z')),'a_relire');
+  assert.equal(appels(),3);
+});
+
+test('réponse pendant le calcul',async()=>{
+  const {env,ligne} = setup();
+  let n=0;
+  assert.equal(await cycle(env,()=>n++ ? vide() : lecture()(),doc),'ignore');
+  assert.equal(ligne().texte,null);
+});
+
+test('références sans IA et purge même sans nouveau message',async()=>{
+  const {env,ligne,appels} = setup();
+  delete env.AI;
+  await cycle(env,lecture('A','Quelles références publiques ?'),doc,new Date('2026-01-01'));
+  assert.match(ligne().texte,/references.md/);
+  assert.equal(appels(),0);
+  await cycle(env,vide,doc,new Date('2026-02-02'));
+  assert.equal(ligne().texte,null);
+  assert.equal(ligne().etat,'expire');
+});
+
+test('échec sans nouvel appel et sans texte stocké',async()=>{
+  for (const valeur of ['https://exemple.fr','@compte','<script>','']) {
+    const {env,ligne}=setup();
+    env.AI.run=async()=>({response:valeur});
+    await assert.rejects(cycle(env,lecture(),doc),/manuel/);
+    assert.equal(ligne().texte,null);
+    assert.equal(await cycle(env,lecture(),doc),'déjà traité');
+  }
+});
+
+test('IA désactivée et mémoire trop longue',async()=>{
+  const {env,appels}=setup();
+  assert.equal(await cycle(env,lecture(),async()=>'x'.repeat(8000)),'contexte à vérifier');
+  delete env.AI;
+  assert.equal(await cycle(env,lecture(),doc),'IA inactive');
+  assert.equal(appels(),0);
+});
+
+test('un brouillon existant ne masque pas une question suivante',async()=>{
+  const {env,appels}=setup();
+  await cycle(env,lecture('A'),doc);
+  const deux = async()=>({sha:'abc',questions:[{id:'A',question},{id:'B',question}]});
+  assert.equal(await cycle(env,deux,doc),'a_relire');
+  assert.equal(await cycle(env,deux,doc),'déjà traité');
+  assert.equal(appels(),2);
+});

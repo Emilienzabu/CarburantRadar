@@ -1,0 +1,20 @@
+name = "carburant-muse-prive"
+main = "worker.mjs"
+compatibility_date = "2026-01-01"
+workers_dev = false
+preview_urls = false
+
+[vars]
+MODE = "simulation"
+
+[triggers]
+crons = ["17 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "carburant-muse-prive"
+database_id = "REMPLACER_PAR_ID_BASE_DEDIEE"
+
+# Ajouter uniquement si l'offre gratuite est confirmée.
+# [ai]
+# binding = "AI"
