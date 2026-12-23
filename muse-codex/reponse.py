@@ -1,6 +1,8 @@
 """Réponses documentaires prédéfinies. Ne recopier aucun corps de message."""
 from datetime import datetime
 import re
+import hashlib
+import unicodedata
 from zoneinfo import ZoneInfo
 from brouillon import ROOT
 from messages import attentes
@@ -13,21 +15,40 @@ FICHES = {
 }
 
 
-QUESTIONS = {
+def forme(texte):
+    texte = unicodedata.normalize("NFD", texte.casefold())
+    texte = "".join(c for c in texte if not unicodedata.combining(c))
+    return " ".join(texte.replace("‑", "-").split()).replace(" ?", "?")
+
+
+QUESTIONS = {forme(k): v for k, v in {
     "comment comparer les accroches ?": "accroche",
     "quelle accroche tester ?": "accroche",
     "comment mesurer la rétention ?": "mesure",
     "quand comparer les reels ?": "mesure",
     "où trouver les références publiques des reels ?": "references",
     "quand peut-on réutiliser une ville ?": "rotation",
-}
+    "comment tester les accroches ?": "accroche",
+    "quelle accroche tester en priorité ?": "accroche",
+    "quels indicateurs suivre pour les reels ?": "mesure",
+    "comment comparer la rétention des reels ?": "mesure",
+    "à quel moment comparer les reels ?": "mesure",
+    "où trouver les liens des reels ?": "references",
+    "où consulter les références des reels ?": "references",
+    "quel délai entre deux vidéos sur la même ville ?": "rotation",
+    "après combien de jours peut-on reprendre une ville ?": "rotation",
+    "quand peut-on réutiliser la même ville ?": "rotation",
+}.items()}
 
 
 def fiche_pour(msg):
     commandes = re.findall(r"^Question ou proposition — (.*)$", msg.texte, re.M)
     if len(commandes) != 1:
         return None
-    question = " ".join(commandes[0].lower().split()).replace("?", " ?").replace("  ?", " ?")
+    question = forme(commandes[0])
+    if not question.startswith("/fiche "):
+        question = re.sub(r"^(?:bonjour, |salut, )?(?:peux-tu (?:me )?(?:dire|rappeler|indiquer) )?", "", question)
+        question = re.sub(r",? (?:stp|s['’]il te plait)\?$", "?", question)
     fiche = question[7:] if question.startswith("/fiche ") else QUESTIONS.get(question)
     if fiche is None:
         return None
@@ -46,11 +67,15 @@ def reponse(entree, sortie, heure):
     msg, fiche = choix[0]
     if sum(m.sujet == msg.sujet and m.date == msg.date for m in demandes) != 1:
         raise ValueError("Référence horaire ambiguë")
+    cle = hashlib.sha256(f"{msg.sujet}\n{msg.date}\n{fiche}".encode()).hexdigest()[:24]
+    marque = f"<!-- fiche:{cle} -->"
+    if marque in sortie:
+        return ""
     return (f"\n## {msg.sujet} — Fiche {fiche}\n\n"
             f"Date et heure de Paris — {heure:%d/%m/%Y à %H h %M}\n\n"
             "Auteur — Relais documentaire CarburantRadar\n\n"
             f"En réponse à — Muse, message {msg.identifiant}\n\n"
-            f"{FICHES[fiche]}\n\n<!-- muse:{msg.identifiant} -->\n<!-- question:{msg.cle_question} -->\n")
+            f"{FICHES[fiche]}\n\n<!-- muse:{msg.identifiant} -->\n<!-- question:{msg.cle_question} -->\n{marque}\n")
 
 
 if __name__ == "__main__":

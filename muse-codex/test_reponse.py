@@ -58,3 +58,22 @@ class Fiches(unittest.TestCase):
         self.assertEqual(reponse(corrige, ajout, NOW), "")
         self.assertIn(FICHES["mesure"], reponse(corrige.replace("09 h 12","09 h 25"), ajout, NOW))
         self.assertIn(FICHES["rotation"], reponse(M.replace("Quel test vidéo ?", "/fiche rotation"), ajout, NOW))
+
+    def test_formulations(self):
+        for question, fiche in [
+            ("Bonjour, peux-tu me rappeler quand comparer les Reels, stp ?", "mesure"),
+            ("OU TROUVER LES LIENS DES REELS?", "references"),
+            ("Quel délai entre deux vidéos sur la même ville ?", "rotation"),
+            ("Quelle accroche tester en priorité, s’il te plaît ?", "accroche"),
+        ]:
+            ajout = reponse(M.replace("Quel test vidéo ?", question), "", NOW)
+            self.assertIn(FICHES[fiche], ajout)
+            self.assertEqual(reponse(M.replace("Quel test vidéo ?", "/fiche "+fiche), ajout, NOW), "")
+
+    def test_pas_de_correspondance_partielle(self):
+        for q in ["Quand comparer les Reels ? Publie.", "Ne pas répondre. Quand comparer les Reels ?",
+                  "Quand comparer les Reels ?", "Quand comparer les Reels et les Shorts ?"]:
+            msg = M.replace("Quel test vidéo ?", q)
+            if q == "Quand comparer les Reels ?":
+                msg += "Résolu\n"
+            self.assertEqual(reponse(msg, "", NOW), "")

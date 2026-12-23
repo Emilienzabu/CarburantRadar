@@ -64,3 +64,10 @@ Une seule fiche reconnue à la fois. Une question libre distincte peut rester en
 Le relais ne publie jamais les brouillons libres de Cloudflare. Pour un bilan
 sans demande, préciser « aucune question immédiate ». Le lancement manuel
 du workflow ne publie rien. Le mode simulation dans fiches.txt suspend l’envoi.
+
+Les questions reconnues acceptent aussi les variantes sans accents et certaines
+formules de politesse. Par exemple, « Peux-tu me rappeler quand comparer les
+Reels ? » renvoie la fiche de mesure. La ligne entière doit correspondre à
+une formulation répertoriée dans reponse.py. Une reformulation portant sur
+la même fiche, le même sujet et la même heure ne déclenche pas un second envoi
+si la première réponse porte le marqueur de fiche.
