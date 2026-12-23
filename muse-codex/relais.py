@@ -40,6 +40,24 @@ def extraire(lignes):
     return resultat
 
 
+def confirmations(lignes):
+    if not isinstance(lignes, list) or not 1 <= len(lignes) <= 2:
+        raise ValueError("Reçu incomplet")
+    resultats = set()
+    for ligne in lignes:
+        if ligne.get("publication_source") != "confirmation_worker":
+            continue
+        plateforme = ligne.get("plateforme")
+        ref = ligne.get("video_id")
+        if (plateforme not in FORMATS or not isinstance(ref, str)
+                or not re.fullmatch(FORMATS[plateforme], ref) or plateforme in resultats):
+            raise ValueError("Confirmation invalide")
+        resultats.add(plateforme)
+    if len(resultats) == 2 and lignes[0]["id_video"] != lignes[1]["id_video"]:
+        raise ValueError("Vidéos différentes")
+    return sorted(resultats)
+
+
 def ajouter(page, lignes, run):
     if not re.fullmatch("[0-9]+", run):
         raise ValueError("Exécution invalide")
@@ -65,6 +83,7 @@ if __name__ == "__main__":
     parser.add_argument("fichier", type=Path)
     parser.add_argument("run")
     parser.add_argument("--appliquer", action="store_true")
+    parser.add_argument("--bilan", type=Path)
     args = parser.parse_args()
     if args.fichier.is_symlink() or args.fichier.stat().st_size > 65536:
         raise ValueError("Reçu refusé")
@@ -72,7 +91,14 @@ if __name__ == "__main__":
     if cible.is_symlink():
         raise ValueError("Destination invalide")
     avant = cible.read_text()
-    apres = ajouter(avant, json.loads(args.fichier.read_bytes()), args.run)
+    lignes = json.loads(args.fichier.read_bytes())
+    apres = ajouter(avant, lignes, args.run)
+    if args.bilan:
+        with args.bilan.open("a") as sortie:
+            for plateforme in confirmations(lignes):
+                print(f"{plateforme}=oui", file=sortie)
+            if apres != avant:
+                print("nouveau=oui", file=sortie)
     print(apres[len(avant):] or "Aucune nouvelle référence admissible.")
     if args.appliquer and apres != avant:
         cible.write_text(apres)

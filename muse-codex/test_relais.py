@@ -1,5 +1,5 @@
 import unittest
-from relais import ajouter
+from relais import ajouter, confirmations
 
 YT = dict(id_video="2026-12-23:matin", categorie="ville_du_jour", identite_visuelle="ambre-v1",
           publication_source="confirmation_worker", publie_le="2026-12-23T06:41:45+00:00",
@@ -48,3 +48,11 @@ class Releves(unittest.TestCase):
     def test_variante_modifiee_entre_deux_runs(self):
         with self.assertRaises(ValueError):
             ajouter(ajouter("", [YT], "12"), [dict(IG, variante="montant")], "13")
+
+    def test_bilan_toutes_categories(self):
+        self.assertEqual(confirmations([dict(IG, categorie="astuce")]), ["instagram"])
+        self.assertEqual(confirmations([YT, IG]), ["instagram", "youtube"])
+        self.assertEqual(confirmations([dict(YT, publication_source="apercu")]), [])
+        for cas in ([YT, YT], [YT, dict(IG, id_video="autre")], [dict(YT, video_id="x")]):
+            with self.assertRaises(ValueError):
+                confirmations(cas)

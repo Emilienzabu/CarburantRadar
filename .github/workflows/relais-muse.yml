@@ -21,6 +21,7 @@ concurrency:
 jobs:
   verifier:
     outputs:
+      nouveau: ${{ steps.recus.outputs.nouveau }}
       actif: ${{ steps.mode.outputs.actif }}
     if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
@@ -35,6 +36,7 @@ jobs:
         run: |
           if grep -qx actif muse-codex/mode.txt; then echo actif=oui >> "$GITHUB_OUTPUT"; fi
       - name: Lire uniquement les reçus du workflow de production
+        id: recus
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ inputs.run_id || github.event.workflow_run.id }}
@@ -51,8 +53,15 @@ jobs:
           [[ "$id" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/recu.zip"
           unzip -p "$RUNNER_TEMP/recu.zip" 'video-du-jour.publications.json' | head -c 65537 > "$RUNNER_TEMP/recu.json"
-          python muse-codex/relais.py "$RUNNER_TEMP/recu.json" "$RUN" --appliquer | tee -a "$GITHUB_STEP_SUMMARY"
+          python muse-codex/relais.py "$RUNNER_TEMP/recu.json" "$RUN" --appliquer --bilan "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Confirmation Instagram par le Worker
+        if: steps.recus.outputs.instagram == 'oui'
+        run: echo "Instagram confirmé" >> "$GITHUB_STEP_SUMMARY"
+      - name: Confirmation YouTube par le Worker
+        if: steps.recus.outputs.youtube == 'oui'
+        run: echo "YouTube confirmé" >> "$GITHUB_STEP_SUMMARY"
       - name: Conserver le relevé vérifié
+        if: steps.recus.outputs.nouveau == 'oui'
         uses: actions/upload-artifact@v4
         with:
           name: releve-muse
@@ -60,7 +69,7 @@ jobs:
           retention-days: 7
   inscrire:
     needs: verifier
-    if: github.event_name == 'workflow_run' && needs.verifier.outputs.actif == 'oui'
+    if: github.event_name == 'workflow_run' && needs.verifier.outputs.actif == 'oui' && needs.verifier.outputs.nouveau == 'oui'
     permissions:
       contents: write
       actions: read
