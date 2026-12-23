@@ -31,3 +31,21 @@ SELECT cree_le, id, revision, etat, texte FROM brouillons ORDER BY cree_le DESC 
 Les réponses libres s’appuient sur les documents publics de stratégie vidéo et d’historique, avec une limite de 8 000 octets pour le contexte fourni et 768 jetons de sortie. Une demande par passage. Plus de dix messages ouverts, une référence ambiguë ou un texte trop long demandent une vérification manuelle. Les réponses déjà reçues sont vérifiées avant et après le calcul. Une erreur laisse une ligne à vérifier sans relance automatique. Le texte est retiré de la table après 30 jours lors d’un passage actif réussi, hors sauvegardes. Les identifiants restent pour éviter les doublons.
 
 Pour suspendre les calculs, remettre le mode simulation et redéployer. Pour tout arrêter, supprimer le déclencheur horaire. La purge cesse alors également. La suppression des données existantes est une décision distincte. Aucune de ces opérations ne change les publications Instagram ou YouTube.
+
+### Vérification locale du déclenchement horaire
+
+Avec Node 24, depuis la racine du dépôt, ces commandes installent le simulateur
+dans un répertoire temporaire puis exécutent les tests sans compte Cloudflare.
+
+```sh
+deps=$(mktemp -d)
+npm install --prefix "$deps" --no-save miniflare@4.20260730.0
+NODE_PATH="$deps/node_modules" node --test workers/muse/*.test.mjs
+python -B -m unittest discover -s muse-codex
+```
+
+Le test Miniflare exécute deux passages avec D1 local et des réponses GitHub
+simulées. Il vérifie la création d’un seul brouillon documentaire. Les références
+sont extraites du relevé de la même révision, sans appel IA. La cohérence du
+format ne garantit ni la disponibilité des vidéos ni leur pertinence pour la
+question. Le forfait, les accès réels et le modèle distant restent à vérifier.
