@@ -192,3 +192,27 @@ test('exclure les coordonnées et préserver la question si le contexte est plei
   assert.equal(contexte.observationMuse,undefined);
   assert.equal(contexte.question,'Quel test ?');
 });
+
+test('coordonnées dans la question bloquées avant lecture des documents et réservation',async()=>{
+  for (const q of ['contact＠example.org','06 00 00 00 00','+33 (0)6.00.00.00.00','https://example.org']) {
+    const {env,appels,ligne}=setup();
+    assert.equal(await cycle(env,lecture('A',q),async()=>assert.fail()),'relecture nécessaire');
+    assert.equal(appels(),0);
+    assert.equal(ligne(),undefined);
+  }
+});
+
+test('refuser les réponses interrompues ou contenant un téléphone',async()=>{
+  for (const r of [{finish_reason:'length'},{status:'incomplete'},{choices:[{finish_reason:'content_filter'}]},{response:'06-00-00-00-00'}]) {
+    const {env,ligne}=setup();
+    env.AI.run=async()=>({response:'Proposition',...r});
+    await assert.rejects(cycle(env,lecture(),doc),/manuel/);
+    assert.equal(ligne().texte,null);
+  }
+});
+
+test('les quantités, prix et délais restent acceptés',async()=>{
+  const {env}=setup();
+  env.AI.run=async()=>({choices:[{finish_reason:'stop',message:{content:'Comparer à 48 h et à 7 jours.'}}]});
+  assert.equal(await cycle(env,lecture('A','20,50 € sur 50 L ou 4,10 € sur 10 L ?'),doc),'a_relire');
+});

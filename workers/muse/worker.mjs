@@ -21,6 +21,11 @@ async function revision() {
 
 const doc = (sha, nom) => lire('https://raw.githubusercontent.com/' + repo + '/' + sha + '/muse-codex/' + nom + '.md');
 
+function sensible(texte) {
+  const normal = texte.normalize('NFKC').replace(/[\u200B-\u200D\uFEFF]/g,'');
+  return /@|https?:|www\.|[<>]|\d{9}|(?:^|[^\d])(?:\+33[ .-]?(?:\(0\)[ .-]?)?|0)[1-9](?:[ .-]?\d{2}){4}(?!\d)/i.test(normal);
+}
+
 function blocs(page) {
   let ligne=1;
   return page.split(/(?=^## )/m).map(s => {
@@ -55,7 +60,7 @@ export async function demandes(entree, sortie) {
     if (!traite) {
       const constats = [...msg.texte.matchAll(/^Constat et source publique — (.+)$/gm)];
       const observation = constats.length === 1 ? constats[0][1].trim() : '';
-      const constat = observation.length <= 1200 && !/@|https?:|www\.|\d{9}|[<>]/i.test(observation)
+      const constat = observation.length <= 1200 && !sensible(observation)
         ? observation : '';
       resultat.set(id, {id, question, constat, sujet:msg.sujet, debut:msg.debut});
     }
@@ -91,8 +96,10 @@ export function releves(page, sha) {
 function filtrer(r) {
   const texte = (r?.response ?? r?.choices?.[0]?.message?.content)?.trim();
   if (typeof texte !== 'string' || !texte || texte.length > 1500 ||
-      /https?:|www\.|@|[<>]|[\x00-\x09\x0b-\x1f]|\d{9}/i.test(texte) ||
-      r?.choices?.[0]?.finish_reason === 'length') throw Error('Réponse à vérifier');
+      sensible(texte) || /[\x00-\x09\x0b-\x1f]/.test(texte) ||
+      r?.status === 'incomplete' || r?.incomplete_details ||
+      [r?.finish_reason, r?.choices?.[0]?.finish_reason].some(fin =>
+        fin != null && !['stop','end_turn'].includes(fin))) throw Error('Réponse à vérifier');
   return texte;
 }
 
@@ -109,7 +116,7 @@ export async function cycle(env, lireBoite=boite, lireDoc=doc, date=new Date()) 
   let attente='déjà traité';
   for (const candidate of questions) {
     if (await db.prepare("SELECT id FROM brouillons WHERE id=?").bind(candidate.id).first()) continue;
-    if (candidate.question.length > 2000) {
+    if (candidate.question.length > 2000 || sensible(candidate.question)) {
       attente='relecture nécessaire';
       continue;
     }

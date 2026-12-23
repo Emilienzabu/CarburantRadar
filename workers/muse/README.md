@@ -76,3 +76,8 @@ du même message. Elle reste une observation à vérifier. Le relais omet ce com
 si la ligne est ambiguë, dépasse 1 200 caractères, contient un lien ou une adresse
 électronique détectés, ou si le contexte dépasserait 8 000 octets. Ces contrôles
 ne garantissent pas l’anonymisation. Ne déposer que des informations publiques.
+
+Les questions avec des liens HTTP, des signes @, des numéros français détectés,
+des suites de neuf chiffres ou des chevrons sont laissées pour relecture avant
+réservation. Ce filtre peut aussi retenir un identifiant public ou une comparaison
+mathématique. Les réponses signalées comme interrompues sont écartées sans relance.
