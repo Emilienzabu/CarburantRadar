@@ -271,3 +271,11 @@ test('Git indisponible ou incomplet, passage sur API et échec fermé si double 
   }
   await assert.rejects(revision(async()=>new Response(null,{status:403})),/Git 403 .*API 403/);
 });
+
+test('une correction du titre respecte la clé produite par Python',async()=>{
+  const sujet='## 2026-12-23-test-01 — Titre corrigé\nDate et heure de Paris — 23 décembre 2026, 09 h 12\n';
+  const msg=sujet+'Auteur — Muse\nQuestion ou proposition — Quel   TEST vidéo?';
+  const rep=sujet+'Auteur — Relais documentaire CarburantRadar\n<!-- muse:ancien -->\n<!-- question:99de7a376ca3eda6b8f1442d -->';
+  assert.deepEqual(await demandes(msg,rep),[]);
+  assert.equal((await demandes(msg.replace('vidéo','audio'),rep)).length,1);
+});

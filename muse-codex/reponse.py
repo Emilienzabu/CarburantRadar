@@ -50,7 +50,7 @@ def reponse(entree, sortie, heure):
             f"Date et heure de Paris — {heure:%d/%m/%Y à %H h %M}\n\n"
             "Auteur — Relais documentaire CarburantRadar\n\n"
             f"En réponse à — Muse, message {msg.identifiant}\n\n"
-            f"{FICHES[fiche]}\n\n<!-- muse:{msg.identifiant} -->\n")
+            f"{FICHES[fiche]}\n\n<!-- muse:{msg.identifiant} -->\n<!-- question:{msg.cle_question} -->\n")
 
 
 if __name__ == "__main__":

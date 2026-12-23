@@ -50,3 +50,11 @@ class Fiches(unittest.TestCase):
             reponse(M + fiche, "", NOW)
         with self.assertRaises(ValueError):
             reponse(fiche + fiche.replace("09 h 12", "10 h 00"), "", NOW)
+
+    def test_correction_sans_double_envoi(self):
+        initial = M.replace("Quel test vidéo ?", "Comment mesurer la rétention ?")
+        ajout = reponse(initial, "", NOW)
+        corrige = initial.replace("— Test", "— Nouveau titre").replace("Comment", "COMMENT  ").replace(" ?", "?")
+        self.assertEqual(reponse(corrige, ajout, NOW), "")
+        self.assertIn(FICHES["mesure"], reponse(corrige.replace("09 h 12","09 h 25"), ajout, NOW))
+        self.assertIn(FICHES["rotation"], reponse(M.replace("Quel test vidéo ?", "/fiche rotation"), ajout, NOW))

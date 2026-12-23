@@ -78,8 +78,16 @@ export async function demandes(entree, sortie) {
     const octets = new TextEncoder().encode(msg.texte);
     const empreinte = await crypto.subtle.digest('SHA-256', octets);
     const id = Array.from(new Uint8Array(empreinte).slice(0,12), n=>n.toString(16).padStart(2,'0')).join('');
+    let cle;
+    if (sortie.includes('<!-- question:')) {
+      const normal=question.trim().toLowerCase().replace(/\s+/gu,' ').replaceAll(' ?', '?');
+      const source=[msg.sujet,msg.date,normal].join('\n');
+      const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(source));
+      cle=Array.from(new Uint8Array(hash).slice(0,12), n=>n.toString(16).padStart(2,'0')).join('');
+    }
     const traite = reponses.some(r => {
       if (r.sujet !== msg.sujet) return false;
+      if (cle && r.texte.includes('<!-- question:'+cle+' -->')) return true;
       if (r.texte.includes('<!-- muse:')) return r.texte.includes('<!-- muse:' + id + ' -->');
       const date = r.texte.match(/^En réponse à — Muse, (.+)$/m)?.[1]?.trim().replace(', ', ' à ');
       if (date !== msg.date) return false;

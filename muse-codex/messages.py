@@ -14,6 +14,15 @@ class Message:
     texte: str
 
     @property
+    def cle_question(self):
+        questions = re.findall(r"^Question ou proposition — (.+)$", self.texte, re.M)
+        if len(questions) != 1:
+            return None
+        question = " ".join(questions[0].lower().split()).replace(" ?", "?")
+        source = "\n".join((self.sujet, self.date, question))
+        return hashlib.sha256(source.encode()).hexdigest()[:24]
+
+    @property
     def identifiant(self):
         return hashlib.sha256(self.texte.encode()).hexdigest()[:24]
 
@@ -50,7 +59,7 @@ def attentes(entree, sortie):
             if rep.sujet != msg.sujet:
                 continue
             marque = f"<!-- muse:{msg.identifiant} -->"
-            if marque in rep.texte:
+            if marque in rep.texte or (msg.cle_question and f"<!-- question:{msg.cle_question} -->" in rep.texte):
                 break
             # Compatibilité avec les réponses antérieures aux marqueurs.
             refs = re.findall(r"^En réponse à — Muse, (.+)$", rep.texte, re.M)
