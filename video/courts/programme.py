@@ -528,6 +528,7 @@ def produire(sujet, identifiant, sortie):
         montage=montage(info),
         accroche=info["voix"][0],
         conclusion=info["voix"][-1],
+        question_finale=info.get("question_finale"),
         variante=info.get("variante"),
         creneau=sujet["creneau"],
         experience=None,

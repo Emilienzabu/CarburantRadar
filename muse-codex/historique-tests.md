@@ -32,3 +32,7 @@ Un essai simulé avec deux groupes entièrement distincts a révélé une préf�
 ### 24 décembre 2026 — dissocier l’ouverture et la question finale
 
 Les vidéos ville alternent désormais la question sur le prix local et celle sur la prochaine ville indépendamment de la première phrase. Sur huit semaines de grille standard avec une préférence stable, chaque accroche reçoit autant de fois les deux questions. Ce résultat porte sur le calendrier simulé. Les remplacements et les changements de préférence peuvent modifier cet équilibre. Les vidéos précédentes conservent leur ancienne association entre ouverture et conclusion.
+
+### Questions finales des vidéos ville
+
+Le bilan privé distingue la question sur le prix local et celle sur la prochaine ville. Pour chaque plateforme et chaque échéance, il calcule la médiane des commentaires pour 1 000 vues par vidéo et conserve le nombre de vidéos utilisables. Un compteur absent, une vidéo sans vue ou une question inconnue ne valent pas zéro commentaire. Ces résultats descriptifs ne changent pas la rotation.

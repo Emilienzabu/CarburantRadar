@@ -100,9 +100,28 @@ class Hebdo(unittest.TestCase):
                       adresse="1 rue de Paris, 51100 Reims", verifie_le="2026-12-21T12:00:00Z")
         for fin in (True, False):
             a, b = [ville(source, "e10", i, demander_ville=fin) for i in (0, 1)]
+            self.assertEqual(a["question_finale"], "prochaine_ville" if fin else "prix_local")
+            self.assertEqual(a["question_finale"], b["question_finale"])
             self.assertNotEqual(a["voix"][0], b["voix"][0])
             self.assertEqual(a["voix"][1:], b["voix"][1:])
             self.assertEqual(a["ecrans"], b["ecrans"])
             self.assertEqual(a["legende"], b["legende"])
             self.assertEqual("Quelle ville ensuite ?" in a["legende"], fin)
             self.assertEqual("Quelle ville ensuite ?" in a["ecrans"][-1], fin)
+
+    def test_questions_par_plateforme_et_echeance(self):
+        base = dict(next(self.exemples()), question_finale="prix_local")
+        lot = [dict(base, video_id=str(i), vues=vues, commentaires=n)
+               for i, (vues, n) in enumerate([(100, 0), (500, 3), (0, 0), (400, None)])]
+        lot += [dict(base, plateforme="youtube", commentaires=3),
+                dict(base, video_id="autre", question_finale="prochaine_ville"),
+                dict(base, mesure_le=base["publie_le"]+timedelta(days=7), commentaires=6),
+                dict(base, video_id="ancien", question_finale=None, commentaires=999)]
+        bilan = synthese(lot, self.lundi.date())
+        taux = {(r["plateforme"], r["jours"], r["valeur"]):
+                (r["n_taux"], r["commentaires_pour_1000_vues_mediane"])
+                for r in bilan["comparaisons"] if r["axe"] == "question_finale"}
+        self.assertEqual(taux, {("instagram", 2, "prix_local"): (2, 3),
+                                ("instagram", 7, "prix_local"): (1, 40),
+                                ("youtube", 2, "prix_local"): (1, 20),
+                                ("instagram", 2, "prochaine_ville"): (0, None)})

@@ -67,6 +67,7 @@ def ville(f, code, variante=0, *, demander_ville=False):
         phrase = f"{gain.strip()} d’écart pour cinquante litres de {oral}, {localisation[0].lower() + localisation[1:]} !"
     return dict(
         type="ville",
+        question_finale="prochaine_ville" if demander_ville else "prix_local",
         variante="montant" if variante else "ville",
         titre=nom.upper() + " / " + label.upper(),
         carburant=label,

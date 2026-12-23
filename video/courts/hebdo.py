@@ -17,6 +17,9 @@ def synthese(mesures, jour):
         if not 180 <= age < 180 + 28 * 24 or instant(m["mesure_le"]) >= lundi:
             continue
         cat = m.get("categorie")
+        question = m.get("question_finale")
+        if cat == "ville_du_jour" and question in ("prix_local", "prochaine_ville"):
+            groupes[m["plateforme"], j, cat, "question_finale", question].append(m)
         villes = m.get("villes") or []
         for axe, valeur in (("format", cat), ("accroche", m.get("variante")),
                             ("ville", villes[0] if len(villes) == 1 else None)):
@@ -26,6 +29,12 @@ def synthese(mesures, jour):
     for (plateforme, j, cat, axe, valeur), lot in groupes.items():
         recap.append(dict(plateforme=plateforme, jours=j, categorie=cat, axe=axe,
                           valeur=valeur, n=len(lot), vues_medianes=median(m["vues"] for m in lot)))
+        if axe == "question_finale":
+            taux = [1000 * m["commentaires"] / m["vues"] for m in lot
+                    if m["vues"] > 0 and type(m.get("commentaires")) is int
+                    and m["commentaires"] >= 0]
+            recap[-1].update(n_taux=len(taux), commentaires_pour_1000_vues_mediane=(
+                round(median(taux), 3) if taux else None))
     # Le descriptif garde les mesures isolées. La décision exige les deux échéances.
     cles = [(v, j) for v in ("ville", "montant") for j in (2, 7)]
     _, lots = lots_comparables(*(groupes["instagram", j, "ville_du_jour", "accroche", v]
