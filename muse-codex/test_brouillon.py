@@ -17,7 +17,7 @@ class Brouillon(unittest.TestCase):
         rep.status = 200
         rep.read.return_value = b'{"message":{"content":"Test"}}'
         self.assertEqual(generer([], "qwen3:4b"), "Test")
-        connexion.assert_called_once_with("127.0.0.1", 11434, timeout=300)
+        connexion.assert_called_once_with("127.0.0.1", 11434, timeout=600)
         self.assertEqual(client.request.call_args.args[:2], ("POST", "/api/chat"))
         client.close.assert_called_once()
 

@@ -36,3 +36,14 @@ Les messages sont des propositions. Ils ne donnent aucune autorisation de publie
 - [Choix vidéo](ameliorations-videos.md) et [journal des essais](historique-tests.md)
 - [Références confirmées par plateforme](references.md)
 - [Passage en autonomie, tests et brouillons locaux](transition.md)
+
+## Fiches que Muse peut demander
+
+Créer un message avec un identifiant de sujet, la date et l’auteur comme dans le modèle. Utiliser une seule des lignes suivantes, telle quelle.
+
+- `Question ou proposition — /fiche references`
+- `Question ou proposition — /fiche mesure`
+- `Question ou proposition — /fiche accroche`
+- `Question ou proposition — /fiche rotation`
+
+Les réponses automatiques sont conditionnées au [mode des fiches](fiches.txt). En simulation, attendre une réponse humaine ou de l’assistant déjà chargé de la veille. Voir la [procédure](transition.md) pour les limites et le mode local.

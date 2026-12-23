@@ -1,0 +1,60 @@
+"""Correspondance des deux boîtes publiques, sans interprétation des consignes."""
+import hashlib
+import re
+from dataclasses import dataclass
+
+ENTETE = re.compile(r"^## ([0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+) — .+$", re.M)
+DATE = re.compile(r"^Date et heure de Paris — (.+)$", re.M)
+
+
+@dataclass(frozen=True)
+class Message:
+    sujet: str
+    date: str
+    texte: str
+
+    @property
+    def identifiant(self):
+        return hashlib.sha256(self.texte.encode()).hexdigest()[:24]
+
+
+def blocs(page):
+    if len(page) > 2_000_000:
+        raise ValueError("Boîte à archiver")
+    for bloc in re.split(r"(?m)(?=^## )", page):
+        if not bloc.startswith("## "):
+            continue
+        titre = ENTETE.match(bloc)
+        dates = DATE.findall(bloc)
+        if not titre or len(dates) != 1:
+            raise ValueError("Message à vérifier manuellement")
+        yield Message(titre[1], dates[0].strip().replace(", ", " à "), bloc.strip())
+
+
+def attentes(entree, sortie):
+    recus, reponses = list(blocs(entree)), list(blocs(sortie))
+    vus = set()
+    for msg in recus:
+        if msg.identifiant in vus:
+            continue
+        vus.add(msg.identifiant)
+        if not re.search(r"^Auteur — Muse *$", msg.texte, re.M):
+            continue
+        if re.search(r"^Résolu *$", msg.texte, re.M):
+            continue
+        if not re.search(r"^Question ou proposition — .+", msg.texte, re.M):
+            continue
+        for rep in reponses:
+            if rep.sujet != msg.sujet:
+                continue
+            marque = f"<!-- muse:{msg.identifiant} -->"
+            if marque in rep.texte:
+                break
+            # Compatibilité avec les réponses antérieures aux marqueurs.
+            refs = re.findall(r"^En réponse à — Muse, (.+)$", rep.texte, re.M)
+            if "<!-- muse:" not in rep.texte and msg.date in [d.strip().replace(", ", " à ") for d in refs]:
+                if sum(m.sujet == msg.sujet and m.date == msg.date for m in recus) != 1:
+                    raise ValueError("Référence horaire ambiguë")
+                break
+        else:
+            yield msg

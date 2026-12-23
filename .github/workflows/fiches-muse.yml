@@ -1,0 +1,51 @@
+name: Fiches vidéo pour Muse
+on:
+  push:
+    branches: [main]
+    paths: [muse-codex/pour-codex.md]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fiches-muse
+  cancel-in-progress: false
+jobs:
+  verifier:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      actif: ${{ steps.mode.outputs.actif }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -B -m unittest discover -s muse-codex
+      - run: python -B muse-codex/reponse.py
+      - id: mode
+        run: |
+          if grep -qx actif muse-codex/fiches.txt && ! git diff --quiet -- muse-codex/pour-muse.md; then
+            echo actif=oui >> "$GITHUB_OUTPUT"
+          fi
+  repondre:
+    needs: verifier
+    if: github.event_name == 'push' && needs.verifier.outputs.actif == 'oui'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Revérifier les deux boîtes avant de répondre
+        run: |
+          set -euo pipefail
+          grep -qx actif muse-codex/fiches.txt || exit 0
+          test "$(git log -1 --format=%H -- muse-codex/pour-codex.md)" = "$GITHUB_SHA" || exit 0
+          python -B muse-codex/reponse.py
+          git diff --quiet -- muse-codex/pour-muse.md && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Répondre à la demande de fiche vidéo" -- muse-codex/pour-muse.md
+          git push origin HEAD:main

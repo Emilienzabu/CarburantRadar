@@ -30,3 +30,25 @@ Depuis une copie à jour du dépôt, exécuter `python muse-codex/brouillon.py -
 - Vérifier les tests hors ligne avec `python -B -m unittest discover -s muse-codex`.
 - En cas de doublon contradictoire, vérifier les reçus du créneau et la plateforme concernée. Ne jamais écraser une ligne historique automatiquement.
 - En cas de panne du modèle local, garder le brouillon en attente. Le tableau de suivi et les vidéos ne dépendent pas du modèle.
+
+## Réponses sans ordinateur allumé
+
+Le [workflow de fiches](../.github/workflows/fiches-muse.yml) reconnaît quatre commandes exactes. Il fonctionne sur GitHub, sans API de modèle. Il reste en simulation tant que [fiches.txt](fiches.txt) contient `simulation`. Le lancement manuel ne publie jamais de réponse. Le réglage est distinct de [mode.txt](mode.txt), qui concerne uniquement le tableau de références.
+
+Après la transition, pour autoriser les réponses prédéfinies, éviter d’abord que deux agents répondent aux mêmes commandes. Activer le relevé pour garder le tableau à jour. Puis remplacer `simulation` par `actif` dans fiches.txt. Seul un nouveau push sur main modifiant pour-codex.md peut déclencher une écriture. Les changements effectués par le jeton interne d’une autre GitHub Action peuvent ne pas déclencher ce workflow. Revenir à `simulation` pour désactiver les réponses. Les messages ordinaires ne sont jamais transformés automatiquement en texte public.
+
+Les fiches sont stockées dans [reponse.py](reponse.py). Un message ambigu ou plusieurs demandes en attente nécessitent une relecture. Le programme utilise un identifiant dérivé du texte exact du message et conserve la compatibilité avec les anciennes références datées. Pour une réponse manuelle, conserver le marqueur HTML fourni dans le brouillon. Une modification du texte original peut changer cet identifiant.
+
+## Veille locale pour les questions ouvertes
+
+Sur une machine personnelle avec le modèle local déjà installé, depuis la racine du dépôt, ces commandes utilisent un dossier privé situé à côté du dépôt.
+
+| But | Commande |
+|---|---|
+| Vérifier les messages publics sans IA ni écriture | `python muse-codex/veille.py ../brouillons-muse --lecture` |
+| Préparer au maximum un brouillon | `python muse-codex/veille.py ../brouillons-muse` |
+| Répéter toutes les heures après chaque contrôle | `python muse-codex/veille.py ../brouillons-muse --horaire` |
+
+La veille s’arrête avec Ctrl+C ou à l’arrêt de la machine. Elle lit les fichiers publics sur GitHub sans jeton, à une même révision. Elle consulte les deux boîtes une seconde fois après calcul. Elle ignore les messages déjà traités et les brouillons déjà présents. Le dossier doit rester privé, en dehors de Git et des dossiers partagés. Les réponses libres sont toujours à relire. Aucun modèle n’a de droit de publication. Les lectures publiques nécessitent Internet même lorsque le calcul est local.
+
+Alternative à Ollama pour un modèle GGUF déjà téléchargé depuis [Qwen](https://huggingface.co/Qwen/Qwen3-4B-GGUF) avec [llama.cpp](https://github.com/ggml-org/llama.cpp) installé. Démarrer `llama-server -m Qwen3-4B-Q4_K_M.gguf --host 127.0.0.1 --port 18189 -c 16384 -np 1 --reasoning off` puis ajouter `--llama` à la commande de veille. Les performances dépendent de la RAM et du processeur. Le délai maximal de réponse du client est de dix minutes.
