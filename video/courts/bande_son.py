@@ -20,7 +20,7 @@ def rythme_boucle(duree):
     return temps, duree / temps
 
 
-def mix(name, path, lines, model, *, boucle=False):
+def mix(name, path, lines, model, *, boucle=False, piste=None):
     from piper import PiperVoice, SynthesisConfig
     import wave
 
@@ -65,11 +65,11 @@ def mix(name, path, lines, model, *, boucle=False):
         temps, pas = rythme_boucle(T)
     else:
         temps, pas = int(T * 2.15), .465
+    grille = {1: [98, 123.47, 82.4, 110], 2: [110, 130.81, 98, 87.31],
+              3: [87.31, 110, 130.81, 98]}[piste or (1 if name == "ville" else 2)]
     for b in range(temps):
         t = b * pas
-        f = ([98, 123.47, 82.4, 110] if name == "ville" else [110, 130.81, 98, 87.31])[
-            b // 4 % 4
-        ]
+        f = grille[b // 4 % 4]
         hit(m, t, 0.31, 53, 0.16, 3)
         hit(m, t + pas / 2 if boucle else t + .23, 0.07, 0, 0.022)
         if b % 2:

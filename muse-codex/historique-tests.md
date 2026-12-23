@@ -16,3 +16,11 @@ Comparer une question à un montant annoncé immédiatement. Garder la même dur
 Deux essais avec Qwen3 4B Q4_K_M sur deux cœurs et un contexte réduit. Sur la question de Muse concernant les références de Paris, le modèle a reformulé le protocole en 165 secondes et omis les liens. Avec la réponse précédente fournie, il a reconnu que la demande était traitée mais a tout de même rédigé du texte en 55 secondes. Ces observations ne suffisent pas à comparer les modèles.
 
 La veille vérifie donc elle-même les réponses avant calcul. Pour les demandes explicites de références publiques, le brouillon reprend les six dernières lignes compatibles de l’extrait du relevé après validation du format des identifiants et des liens. Le rapprochement avec le Reel demandé reste à vérifier. Les autres réponses générées restent privées.
+
+## 24 décembre 2026 — suivi après activation
+
+Le [relevé](references.md) accepte les nouveaux reçus admissibles. La [surveillance](https://github.com/Emilienzabu/CarburantRadar/actions/workflows/surveillance-muse.yml) vérifie deux fois par jour les exécutions automatiques du relais et des statistiques. Une demande sans réponse appelle un contrôle humain. Le silence seul ne permet pas de confirmer la disponibilité de Muse.
+
+Le bilan privé compare les publications organiques de quatre semaines à 48 h et à 7 jours. La semaine est fixée le lundi à Paris après fermeture des deux fenêtres. Une préférence Instagram demande au moins trois observations exploitables par variante et par échéance, au moins 25 % de vues médianes supplémentaires et une rétention préservée aux deux échéances. Le résultat reste exploratoire. Les villes et les conclusions peuvent aussi influencer les vues. Les données simulées ont confirmé le retour à l’alternance en cas de résultats contradictoires. Aucune variante gagnante réelle établie à ce stade.
+
+Trois accompagnements et deux inclinaisons de transition sur les boucles ont été distingués en test local. Contrôler la première vidéo réelle avant d’attribuer un changement de performance à ces variations. Consigner ici seulement les enseignements partageables, jamais les statistiques privées.

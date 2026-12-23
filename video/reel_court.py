@@ -75,7 +75,7 @@ def rendre(info, model, dossier, slot=None):
     dessiner = {"concours": cadeau, "capsule": capsule}.get(mode, route)
     with TemporaryDirectory() as tmp:
         p = Path(tmp)
-        times = mix(mode, p, info["voix"], model, boucle=bool(info.get("animations")))
+        times = mix(mode, p, info["voix"], model, boucle=bool(info.get("animations")), piste=info.get("piste"))
         film = p / "reel.mp4"
         cmd = [
             "ffmpeg",

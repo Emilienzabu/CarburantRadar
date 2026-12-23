@@ -463,7 +463,12 @@ def selection(jour, creneau, historique, maintenant, mesures=(), *, format_chois
                     p[1]["stations"],
                 ),
             )
-            return pack(s.categorie, ville(f, s.carburant, jour.toordinal() % 2), s.villes, s.carburant)
+            from courts.hebdo import ouverture
+            try:
+                debut = ouverture(mesures, jour, creneau)
+            except (TypeError, ValueError, KeyError):
+                debut = jour.toordinal() % 2
+            return pack(s.categorie, ville(f, s.carburant, debut), s.villes, s.carburant)
     cat = "fonctionnement" if kind == "appli" else "astuce"
     bank = APPLI if kind == "appli" else CONSEILS
     # Garder l’ordre éditorial tant que des sujets inédits restent disponibles.
@@ -494,6 +499,8 @@ def produire(sujet, identifiant, sortie):
     import shutil
 
     info = sujet["donnees"]
+    rang_slot = date.fromisoformat(identifiant[:10]).toordinal() * 2 + int(sujet["creneau"] == "soir")
+    info = dict(info, piste=1 + rang_slot % 3, pente=170 if (rang_slot // 2) % 2 else -170)
     sortie.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as dossier:
         root = Path(dossier) / "court"
@@ -514,7 +521,7 @@ def produire(sujet, identifiant, sortie):
         villes=sujet["villes"],
         carburant=sujet["carburant"],
         sujet=sujet["sujet"],
-        musique=1 if info["type"] == "ville" else 2,
+        musique=info["piste"],
         voix="fr_FR-siwis-medium",
         identite_visuelle="ambre-v1",
         montage=montage(info),

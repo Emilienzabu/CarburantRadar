@@ -113,7 +113,13 @@ def main():
             mesures_j30 = [m for m in mesures if m.get("horizon_jours") == 30]
             resultat = rapport(mesures_j30)
             resultat["indicateurs"]["courts_14j"] = bilan_courts(mesures, datetime.now(timezone.utc))
+            from courts.hebdo import synthese, PARIS
+            resultat["indicateurs"]["bilan_hebdomadaire"] = synthese(mesures, datetime.now(PARIS).date())
             appel(session, "POST", "decisions", json=resultat)
+            relu = appel(session, "GET", "decisions")
+            if relu.get("indicateurs", {}).get("bilan_hebdomadaire") != resultat["indicateurs"]["bilan_hebdomadaire"]:
+                raise RuntimeError("Le bilan privé n’a pas pu être vérifié")
+            print("Bilan hebdomadaire privé enregistré et relu.")
 
 
 if __name__ == "__main__":
