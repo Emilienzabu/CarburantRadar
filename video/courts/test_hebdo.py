@@ -56,3 +56,24 @@ class Hebdo(unittest.TestCase):
         bilan = synthese(reversed(mesures), self.lundi.date())
         self.assertEqual(bilan["videos_appariees"], {"ville": 3, "montant": 3})
         self.assertEqual(bilan["accroche"], "ville")
+
+    def test_rotation_grille_sur_quatre_semaines(self):
+        from courts.programme import GRILLE
+        from unittest.mock import patch
+        jours = [i for i, (matin, _) in enumerate(GRILLE) if matin == "ville"]
+        for gagnant in (None, "ville", "montant"):
+            with patch("courts.hebdo.synthese", return_value={"accroche": gagnant}):
+                semaines = []
+                for semaine in range(4):
+                    lundi = self.lundi.date() + timedelta(weeks=semaine)
+                    matins = [ouverture([], lundi + timedelta(days=i), "matin") for i in jours]
+                    semaines.append(matins)
+                    attendu = {None: 2, "ville": 1, "montant": 3}[gagnant]
+                    self.assertEqual(sum(matins), attendu)
+                    if gagnant is None:
+                        self.assertTrue(all(a != b for a, b in zip(matins, matins[1:])))
+                    samedi = lundi + timedelta(days=5)
+                    self.assertEqual(ouverture([], samedi, "soir"),
+                                     ouverture([], lundi, "matin"))
+                for colonne in zip(*semaines):
+                    self.assertEqual(sum(colonne), attendu)

@@ -52,7 +52,11 @@ def synthese(mesures, jour):
 
 
 def ouverture(mesures, jour, creneau):
-    index = jour.toordinal() + int(creneau == "soir")
+    # Les quatre matinées ville (lu, me, ve, di) occupent les positions 0 à 3.
+    # Décaler chaque semaine pour répartir les essais entre jours de diffusion.
+    semaine = (jour.toordinal() - 1) // 7
+    position = (0, 2, 1, 3, 2, 3, 3)[jour.weekday()]
+    index = semaine + position + int(creneau == "soir")
     choix = synthese(mesures, jour)["accroche"]
     if choix is None:
         return index % 2

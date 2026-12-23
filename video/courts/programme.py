@@ -467,7 +467,7 @@ def selection(jour, creneau, historique, maintenant, mesures=(), *, format_chois
             try:
                 debut = ouverture(mesures, jour, creneau)
             except (TypeError, ValueError, KeyError):
-                debut = jour.toordinal() % 2
+                debut = ouverture([], jour, creneau)
             return pack(s.categorie, ville(f, s.carburant, debut), s.villes, s.carburant)
     cat = "fonctionnement" if kind == "appli" else "astuce"
     bank = APPLI if kind == "appli" else CONSEILS
