@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Empreinte des entrées relues, indépendante des autres commits du site.
+set -euo pipefail
+git ls-tree HEAD -- muse-codex/{pour-codex.md,pour-muse.md,fiches.txt,reponse.py,messages.py,brouillon.py,empreinte.sh} .github/workflows/fiches-muse.yml | git hash-object --stdin

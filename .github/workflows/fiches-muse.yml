@@ -15,6 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     outputs:
+      empreinte: ${{ steps.mode.outputs.empreinte }}
       actif: ${{ steps.mode.outputs.actif }}
     steps:
       - uses: actions/checkout@v4
@@ -24,6 +25,7 @@ jobs:
       - run: python -B muse-codex/reponse.py
       - id: mode
         run: |
+          echo "empreinte=$(bash muse-codex/empreinte.sh)" >> "$GITHUB_OUTPUT"
           if grep -qx actif muse-codex/fiches.txt && ! git diff --quiet -- muse-codex/pour-muse.md; then
             echo actif=oui >> "$GITHUB_OUTPUT"
           fi
@@ -39,10 +41,13 @@ jobs:
         with:
           ref: main
       - name: Revérifier les deux boîtes avant de répondre
+        env:
+          ATTENDU: ${{ needs.verifier.outputs.empreinte }}
         run: |
           set -euo pipefail
           grep -qx actif muse-codex/fiches.txt || exit 0
-          test "$(git log -1 --format=%H -- muse-codex/pour-codex.md)" = "$GITHUB_SHA" || exit 0
+          test -n "$ATTENDU"
+          test "$(bash muse-codex/empreinte.sh)" = "$ATTENDU" || exit 0
           python -B muse-codex/reponse.py
           git diff --quiet -- muse-codex/pour-muse.md && exit 0
           git config user.name "github-actions[bot]"
