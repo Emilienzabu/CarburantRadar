@@ -36,3 +36,7 @@ Les vidéos ville alternent désormais la question sur le prix local et celle su
 ### Questions finales des vidéos ville
 
 Le bilan privé distingue la question sur le prix local et celle sur la prochaine ville. Pour chaque plateforme et chaque échéance, il calcule la médiane des commentaires pour 1 000 vues par vidéo et conserve le nombre de vidéos utilisables. Un compteur absent, une vidéo sans vue ou une question inconnue ne valent pas zéro commentaire. Ces résultats descriptifs ne changent pas la rotation.
+
+### Effet d’une vidéo très vue sur les commentaires
+
+Le bilan privé présente aussi le taux global sur les mêmes vidéos que la médiane, le nombre de vidéos commentées et le volume de vues retenu. Il signale séparément si une vidéo concentre strictement plus de la moitié des vues ou des commentaires du groupe. Une concentration invite à vérifier les autres publications avant de généraliser. Aucun choix automatique de question ne dépend de ces indicateurs.

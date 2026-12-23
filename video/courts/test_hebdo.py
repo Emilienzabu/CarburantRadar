@@ -125,3 +125,23 @@ class Hebdo(unittest.TestCase):
                                 ("instagram", 7, "prix_local"): (1, 40),
                                 ("youtube", 2, "prix_local"): (1, 20),
                                 ("instagram", 2, "prochaine_ville"): (0, None)})
+
+    def test_video_virale(self):
+        from courts.hebdo import indicateurs_question
+        bilan = indicateurs_question([dict(vues=100, commentaires=0)] * 4 +
+                                     [dict(vues=9600, commentaires=40), dict(vues=90000)])
+        self.assertEqual(bilan["commentaires_pour_1000_vues_mediane"], 0)
+        self.assertEqual(bilan["commentaires_pour_1000_vues_global"], 4)
+        self.assertEqual(bilan["videos_commentees"], 1)
+        self.assertTrue(bilan["majorite_vues_sur_une_video"])
+        self.assertTrue(bilan["majorite_commentaires_sur_une_video"])
+
+    def test_zero_et_absence_de_compteurs(self):
+        from courts.hebdo import indicateurs_question
+        vide = indicateurs_question([dict(vues=0, commentaires=4), dict(vues=500)])
+        self.assertIsNone(vide["commentaires_total"])
+        self.assertIsNone(vide["commentaires_pour_1000_vues_global"])
+        zero = indicateurs_question([dict(vues=500, commentaires=0)] * 2)
+        self.assertEqual(zero["commentaires_pour_1000_vues_global"], 0)
+        self.assertFalse(zero["majorite_vues_sur_une_video"])
+        self.assertIsNone(zero["majorite_commentaires_sur_une_video"])

@@ -6,6 +6,27 @@ from courts.adaptation import PARIS, meilleur, lots_comparables
 from performance import instant, mesures_eligibles
 
 
+def indicateurs_question(lot):
+    """Comparer la vidéo médiane au total sur les mêmes compteurs renseignés."""
+    paires = [(m["vues"], m["commentaires"]) for m in lot
+              if m["vues"] > 0 and type(m.get("commentaires")) is int
+              and m["commentaires"] >= 0]
+    vues = sum(v for v, _ in paires)
+    commentaires = sum(c for _, c in paires)
+    taux = [1000 * c / v for v, c in paires]
+    return dict(
+        n_taux=len(paires),
+        vues_avec_compteur=vues if paires else None,
+        commentaires_total=commentaires if paires else None,
+        videos_commentees=sum(c > 0 for _, c in paires) if paires else None,
+        commentaires_pour_1000_vues_mediane=round(median(taux), 3) if taux else None,
+        commentaires_pour_1000_vues_global=round(1000 * commentaires / vues, 3) if vues else None,
+        majorite_vues_sur_une_video=any(2 * v > vues for v, _ in paires) if vues else None,
+        majorite_commentaires_sur_une_video=(
+            any(2 * c > commentaires for _, c in paires) if commentaires else None),
+    )
+
+
 def synthese(mesures, jour):
     lundi = datetime.combine(jour - timedelta(days=jour.weekday()), time(), PARIS)
     groupes = defaultdict(list)
@@ -30,11 +51,7 @@ def synthese(mesures, jour):
         recap.append(dict(plateforme=plateforme, jours=j, categorie=cat, axe=axe,
                           valeur=valeur, n=len(lot), vues_medianes=median(m["vues"] for m in lot)))
         if axe == "question_finale":
-            taux = [1000 * m["commentaires"] / m["vues"] for m in lot
-                    if m["vues"] > 0 and type(m.get("commentaires")) is int
-                    and m["commentaires"] >= 0]
-            recap[-1].update(n_taux=len(taux), commentaires_pour_1000_vues_mediane=(
-                round(median(taux), 3) if taux else None))
+            recap[-1].update(indicateurs_question(lot))
     # Le descriptif garde les mesures isolées. La décision exige les deux échéances.
     cles = [(v, j) for v in ("ville", "montant") for j in (2, 7)]
     _, lots = lots_comparables(*(groupes["instagram", j, "ville_du_jour", "accroche", v]
