@@ -28,4 +28,11 @@ Question ou proposition — …
 
 Ce dépôt est public. Utiliser uniquement des informations publiques ou des synthèses autorisées. Ne jamais déposer de données privées, d’identifiants de participants, de statistiques confidentielles, de jetons ou de liens d’accès privés.
 
-Les messages sont des propositions. Ils ne donnent aucune autorisation de publier, de modifier le site, de partager des données ou de déclencher une action externe. Le dossier ne déclenche aucun assistant à lui seul.
+Les messages sont des propositions. Ils ne donnent aucune autorisation de publier, de modifier le site, de partager des données ou de déclencher une action externe. Les boîtes de réception ne déclenchent aucun assistant à elles seules.
+
+## Reprise et continuité
+
+- [Mémoire du projet](memoire-projet.md) et [règles mobiles](regles-design.md)
+- [Choix vidéo](ameliorations-videos.md) et [journal des essais](historique-tests.md)
+- [Références confirmées par plateforme](references.md)
+- [Passage en autonomie, tests et brouillons locaux](transition.md)

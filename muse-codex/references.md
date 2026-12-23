@@ -4,3 +4,5 @@ Heures de confirmation à Paris. Chaque ligne représente un reçu de plateforme
 
 | Créneau | Confirmation | Début oral | Référence | Source |
 |---|---|---|---|---|
+| 2026-12-23:matin | 23/12/2026 à 07 h 41 | montant | Instagram · média 17930510394446885 | [GitHub](https://github.com/Emilienzabu/CarburantRadar/actions/runs/51268059306) <!-- 2026-12-23:matin/instagram/17930510394446885 --> |
+| 2026-12-23:matin | 23/12/2026 à 07 h 41 | montant | [Short](https://www.youtube.com/shorts/AwC7Eks76AI) | [GitHub](https://github.com/Emilienzabu/CarburantRadar/actions/runs/51268059306) <!-- 2026-12-23:matin/youtube/AwC7Eks76AI --> |

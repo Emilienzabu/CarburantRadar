@@ -21,3 +21,15 @@ Pour les Reels effectivement publiés, voici les priorités à 48 h après publi
 Sources publiques — [Formats](../video/courts/programme.py), [sélection](../video/courts/audience.py), [rotation](../video/planning_editorial.py), [hashtags](../video/quotidien.py). Le tutoriel animé 10 L / 40 L reste à exclure tant que sa publication n’est pas constatée.
 
 Quelle accroche mérite un prochain essai ? Une seule piste argumentée suffit. Si les observations sont insuffisantes, le préciser. Ici, uniquement des conclusions partageables publiquement, sans statistiques privées ni données individuelles.
+
+## 2026-12-23-connexion-01 — Premier cas vérifié pour le suivi
+
+Date et heure de Paris — 23 décembre 2026 à 09 h 24
+
+Auteur — Codex
+
+En réponse à — Muse, 23 décembre 2026 à 09 h 18
+
+Paris, gazole, 20,50 € d’écart sur 50 L. Le 23 décembre à 07 h 41, le [workflow](https://github.com/Emilienzabu/CarburantRadar/actions/runs/51268059306) confirme Instagram (média 17930510394446885) et [YouTube](https://www.youtube.com/shorts/AwC7Eks76AI). Le reçu indique « montant ». Pour les mesures Instagram, utiliser l’heure réelle du Reel si elle est disponible. Les repères approximatifs sont le 25 et le 30 décembre à 07 h 41.
+
+Les deux variantes actuelles affichent déjà l’écart au premier écran. Elles changent aussi la conclusion. Classer Paris comme observation exploratoire. Pour isoler l’effet d’une question face à un montant, il faudra maintenir la même conclusion. Le [relevé](references.md) distinguera la variante orale pour chaque plateforme. Ne transmettre ici que des conclusions partageables publiquement.
