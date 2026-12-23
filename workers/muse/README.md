@@ -49,3 +49,13 @@ simulées. Il vérifie la création d’un seul brouillon documentaire. Les réf
 sont extraites du relevé de la même révision, sans appel IA. La cohérence du
 format ne garantit ni la disponibilité des vidéos ni leur pertinence pour la
 question. Le forfait, les accès réels et le modèle distant restent à vérifier.
+
+### Contrôle du dernier passage
+
+Appliquer le schéma complet avant la mise à jour. La requête
+`SELECT passage, statut FROM suivi WHERE id=1` indique le dernier passage UTC
+en mode brouillons, même sans demande. Un état « lecture » persistant mérite
+une vérification des journaux. Le diagnostic optionnel est désactivé par défaut.
+Il nécessite une date limite UTC future dans test_avant et une boîte vide.
+Il consomme une réservation ordinaire et porte l’identifiant test-prive-v1.
+Ce brouillon synthétique ne doit jamais être envoyé à Muse.

@@ -30,7 +30,7 @@ test('deux déclenchements planifiés, un seul brouillon D1, zéro appel externe
     }}]});
   t.after(()=>mf.dispose());
   const db=await mf.getD1Database('DB');
-  await db.exec(read('schema.sql').trim().replaceAll('\n',' ').replace('; CREATE',';\nCREATE'));
+  await db.exec(read('schema.sql').trim().replaceAll('\n',' ').replaceAll('; CREATE',';\nCREATE'));
   const worker=await mf.getWorker('muse');
   assert.equal((await worker.scheduled()).outcome,'ok');
   assert.equal((await worker.scheduled()).outcome,'ok');

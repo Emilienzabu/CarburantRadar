@@ -135,7 +135,38 @@ export async function cycle(env, lireBoite=boite, lireDoc=doc, date=new Date()) 
   return etat;
 }
 
+export async function passage(env, lireBoite=boite, lireDoc=doc) {
+  if (env.MODE !== 'brouillons') return cycle(env,lireBoite,lireDoc);
+  const db=env.DB;
+  const noter = statut => db.prepare(
+    'INSERT INTO suivi(id,passage,statut) VALUES(1,CURRENT_TIMESTAMP,?) ON CONFLICT(id) DO UPDATE SET passage=CURRENT_TIMESTAMP,statut=excluded.statut'
+  ).bind(statut).run();
+  await noter('lecture');
+  let statut='erreur de lecture';
+  try {
+    const initial=await lireBoite();
+    statut='erreur de traitement';
+    const test=initial.questions.length===0 && (await db.prepare(
+      'UPDATE suivi SET test_avant=NULL WHERE id=1 AND test_avant>CURRENT_TIMESTAMP'
+    ).run()).meta.changes===1;
+    if (test) {
+      statut='erreur de test';
+      const exemple=async()=>({sha:initial.sha,questions:[{
+        id:'test-prive-v1',question:'Quel test simple proposer pour comparer les accroches ville et montant sur les vidéos CarburantRadar ?'
+      }]});
+      statut='test privé · '+await cycle(env,exemple,lireDoc);
+    } else {
+      let premier=true;
+      statut=await cycle(env,async()=>{
+        if (!premier) return lireBoite();
+        premier=false;
+        return initial;
+      },lireDoc);
+    }
+    return statut;
+  } finally { await noter(statut); }
+}
+
 export default {async scheduled(event,env) {
-  const statut = await cycle(env);
-  console.log(statut);
+  console.log(await passage(env));
 }};

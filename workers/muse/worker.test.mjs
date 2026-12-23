@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
-import service,{cycle,demandes} from './worker.mjs';
+import service,{cycle,demandes,passage} from './worker.mjs';
 
 const fichier = nom => readFileSync(new URL(nom,import.meta.url),'utf8');
 const recu = fichier('../../muse-codex/pour-codex.md');
@@ -15,7 +15,8 @@ const doc = async()=> 'données publiques';
 function setup() {
   const sql = new DatabaseSync(':memory:');
   sql.exec(fichier('schema.sql'));
-  const DB = {prepare: q => ({bind: (...args)=>({
+  const direct = q => async()=>({meta:sql.prepare(q).run()});
+  const DB = {prepare: q => ({run:direct(q),bind: (...args)=>({
     run: async()=>({meta:sql.prepare(q).run(...args)}),
     first: async()=>sql.prepare(q).get(...args)
   })})};
@@ -89,4 +90,20 @@ test('un brouillon existant ne masque pas une question suivante',async()=>{
   assert.equal(await cycle(env,deux,doc),'a_relire');
   assert.equal(await cycle(env,deux,doc),'déjà traité');
   assert.equal(appels(),2);
+});
+
+test('diagnostic privé à usage unique uniquement si la boîte est vide',async()=>{
+  const {env,appels,ligne}=setup();
+  await env.DB.prepare("INSERT INTO suivi(id,test_avant) VALUES(1,'2099-01-01')").run();
+  assert.equal(await passage(env,vide,doc),'test privé · a_relire');
+  assert.equal(ligne().id,'test-prive-v1');
+  assert.equal(await passage(env,vide,doc),'aucune demande');
+  assert.equal(appels(),1);
+});
+
+test('la priorité reste à Muse',async()=>{
+  const {env,ligne}=setup();
+  await env.DB.prepare("INSERT INTO suivi(id,test_avant) VALUES(1,'2099-01-01')").run();
+  assert.equal(await passage(env,lecture(),doc),'a_relire');
+  assert.equal(ligne().id,'A');
 });
