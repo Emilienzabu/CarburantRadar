@@ -21,6 +21,7 @@ concurrency:
 jobs:
   verifier:
     outputs:
+      empreinte: ${{ steps.recus.outputs.empreinte }}
       nouveau: ${{ steps.recus.outputs.nouveau }}
       actif: ${{ steps.mode.outputs.actif }}
     if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.head_repository.full_name == github.repository)
@@ -62,6 +63,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/recu.zip"
           unzip -p "$RUNNER_TEMP/recu.zip" 'video-du-jour.publications.json' | head -c 65537 > "$RUNNER_TEMP/recu.json"
           python muse-codex/relais.py "$RUNNER_TEMP/recu.json" "$RUN" --appliquer --bilan "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "empreinte=$(sha256sum muse-codex/references.md | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Aucun reçu trouvé
         if: steps.recus.outputs.etat == 'absent'
         run: echo "Reçu absent. Publication non vérifiable." >> "$GITHUB_STEP_SUMMARY"
@@ -105,13 +107,13 @@ jobs:
           name: releve-muse
           path: ${{ runner.temp }}/releve
       - name: Ajouter seulement les nouvelles lignes
+        env:
+          EMPREINTE: ${{ needs.verifier.outputs.empreinte }}
         run: |
           set -euo pipefail
           cible=muse-codex/references.md
-          releve="$RUNNER_TEMP/releve/references.md"
-          cmp -n "$(wc -c < "$cible")" "$cible" "$releve"
-          if cmp -s "$cible" "$releve"; then exit 0; fi
-          cp "$releve" "$cible"
+          bash muse-codex/garde-releve.sh "$RUNNER_TEMP/releve/references.md"
+          if git diff --quiet -- "$cible"; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Ajouter les références vidéo confirmées pour Muse" -- "$cible"
