@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 import time
 import urllib.request
 
-from brouillon import SOURCES, ROOT, preparer, en_attente, generer
+from brouillon import SOURCES, ROOT, proposer, en_attente
 
 REPO = "Emilienzabu/CarburantRadar"
 
@@ -54,8 +54,7 @@ def cycle(sortie, modele, llama, lecture=False):
         if len(msg.texte) > 3200:
             raise ValueError("Message long à relire manuellement")
         charger(dossier, sha, [n for n in SOURCES if n not in boites])
-        messages = preparer(msg, dossier)
-        texte = generer(messages, modele, llama)
+        texte = proposer(msg, dossier, modele, llama)
         charger(dossier, revision(), boites)
         if msg not in en_attente(dossier):
             return "Demande déjà traitée ou modifiée"

@@ -16,7 +16,7 @@ def lire(hote, chemin, limite):
 
 
 @patch("veille.lire", side_effect=lire)
-@patch("veille.generer", return_value="Essai privé")
+@patch("brouillon.generer", return_value="Essai privé")
 class Veille(unittest.TestCase):
     @patch("veille.revision", return_value="test")
     def test_simulation_et_dedoublonnage(self, revision, ia, reseau):

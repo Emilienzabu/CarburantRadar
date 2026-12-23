@@ -27,3 +27,29 @@ class Brouillon(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             generer([], "qwen3:4b")
         connexion.return_value.request.assert_called_once()
+
+    @patch("brouillon.generer")
+    def test_preuves_sans_ia(self, ia):
+        from brouillon import proposer
+        from messages import Message
+        from relais import ajouter
+        from test_relais import YT, IG
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp:
+            dossier = Path(tmp)
+            for fichier in SOURCES:
+                (dossier / fichier).write_text("")
+            refs = dossier / "references.md"
+            page = ajouter("", [YT, IG], "12")
+            demande = Message("test", "date", "Quelles références publiques ?")
+            refs.write_text(page)
+            texte = proposer(demande, dossier, "", False)
+            self.assertIn("abcdefghijk", texte)
+            self.assertIn("123456789", texte)
+            refs.write_text(page.replace("youtube.com", "example.org"))
+            texte = proposer(demande, dossier, "", False)
+            self.assertNotIn("example.org", texte)
+            self.assertNotIn("abcdefghijk", texte)
+            self.assertIn("123456789", texte)
+            ia.assert_not_called()

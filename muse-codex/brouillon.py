@@ -57,6 +57,30 @@ def preparer(msg, dossier=ROOT):
     return messages
 
 
+def proposer(msg, dossier, modele, llama):
+    messages = preparer(msg, dossier)
+    if re.search(r"références? publiques?|lien du reel", msg.texte, re.I):
+        from relais import FORMATS
+        lignes = json.loads(messages[1]["content"])["references.md"].splitlines()
+        preuves = []
+        for ligne in lignes:
+            m = re.fullmatch(
+                r"\| (\d{4}-\d{2}-\d{2}:(?:matin|soir)) \| (\d{2}/\d{2}/\d{4} à \d{2} h \d{2})"
+                r" \| (montant|ville) \| (.+) \| \[GitHub\]\(https://github.com/Emilienzabu/"
+                r"CarburantRadar/actions/runs/([0-9]+)\) <!-- \1/(instagram|youtube)/([a-zA-Z0-9_-]+) --> \|", ligne)
+            if not m or not re.fullmatch(FORMATS[m[6]], m[7]):
+                continue
+            media = (f"Instagram · média {m[7]}" if m[6] == "instagram"
+                     else f"[Short](https://www.youtube.com/shorts/{m[7]})")
+            if media == m[4]:
+                preuves.append(f"- {m[2]} · début oral {m[3]} · {media} "
+                               f"([source](https://github.com/Emilienzabu/CarburantRadar/actions/runs/{m[5]}))")
+        if not preuves:
+            return "Aucune référence vérifiable dans l’extrait. Consulter [le relevé](references.md)."
+        return "Dernières confirmations du [relevé ville](references.md), à rapprocher du Reel demandé.\n" + "\n".join(preuves[-6:])
+    return generer(messages, modele, llama)
+
+
 def generer(messages, modele, llama=False):
     client = http.client.HTTPConnection("127.0.0.1", 18189 if llama else 11434, timeout=600)
     try:
@@ -96,8 +120,7 @@ if __name__ == "__main__":
     else:
         try:
             demande = en_attente()[-1]
-            messages = preparer(demande)
-            texte = generer(messages, args.modele, args.llama)
+            texte = proposer(demande, ROOT, args.modele, args.llama)
             if demande in en_attente():
                 print("Brouillon privé à vérifier", demande.identifiant, "\n", texte)
             else:
