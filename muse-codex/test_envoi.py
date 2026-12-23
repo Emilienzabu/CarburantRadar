@@ -1,4 +1,5 @@
 """Exécute le script de livraison sur un dépôt temporaire, hors réseau."""
+import subprocess
 import os
 from pathlib import Path
 from shutil import copyfile
@@ -31,7 +32,7 @@ class Livraison(unittest.TestCase):
         self.env["ATTENDU"] = self.cmd("bash","muse-codex/empreinte.sh")
 
     def cmd(self, *args):
-        return check_output(args, cwd=self.base, env=self.env, text=True, timeout=15).strip()
+        return check_output(args, cwd=self.base, env=self.env, stderr=subprocess.PIPE, text=True, timeout=15).strip()
 
     def commit(self):
         self.cmd("git","add",".")
@@ -60,3 +61,26 @@ class Livraison(unittest.TestCase):
         avant = self.lire()
         self.cmd("bash","muse-codex/envoyer.sh")
         self.assertEqual(self.lire(), avant)
+
+    def concurrent(self, chemin):
+        self.cmd("git", "clone", "-q", "../local.git", "../autre")
+        (self.base.parent / "autre" / chemin).write_text("mise à jour concurrente")
+        self.cmd("git", "-C", "../autre", "add", chemin)
+        self.cmd("git", "-C", "../autre", "-c", "user.name=Test", "-c",
+                 "user.email=test@example.org", "commit", "-qm", "concurrence")
+        self.cmd("git", "-C", "../autre", "push", "-q", "origin", "HEAD:main")
+
+    def test_refus_avec_prix_concurrents(self):
+        origine = (self.base.parent / "local.git").as_uri()
+        self.cmd("git", "clone", "-q", "--depth=1", origine, "../superficiel")
+        self.base = self.base.parent / "superficiel"
+        self.assertEqual(self.cmd("git", "rev-parse", "--is-shallow-repository"), "true")
+        self.concurrent("prix")
+        self.cmd("bash","muse-codex/envoyer.sh")
+        self.assertEqual(self.lire().count("<!-- muse:"),1)
+        self.assertEqual(self.cmd("git","--git-dir=../local.git","show","main:prix"),"mise à jour concurrente")
+
+    def test_refus_avec_reponse_concurrente(self):
+        self.concurrent("muse-codex/pour-muse.md")
+        self.cmd("bash","muse-codex/envoyer.sh")
+        self.assertEqual(self.lire(),"mise à jour concurrente")
