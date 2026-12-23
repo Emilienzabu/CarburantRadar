@@ -3,7 +3,7 @@ const repo = 'Emilienzabu/CarburantRadar';
 const model = '@cf/openai/gpt-oss-20b';
 
 export async function lire(url, requete=fetch) {
-  const cible = url.includes('api.github.com') ? 'révision' : 'document';
+  const cible = url.includes('/info/refs?') ? 'Git' : url.includes('api.github.com') ? 'API' : 'document';
   for (let n=0;n<3;n++) {
     let code='réseau';
     try {
@@ -27,10 +27,24 @@ export async function lire(url, requete=fetch) {
 }
 class ErreurLecture extends Error {}
 
-async function revision() {
-  const r = JSON.parse(await lire('https://api.github.com/repos/' + repo + '/git/ref/heads/main'));
-  if (!/^[a-f0-9]{40}$/.test(r.object?.sha)) throw Error('Révision invalide');
-  return r.object.sha;
+export async function revision(requete=fetch) {
+  // Lire uniquement les références publiques, sans téléchargement du dépôt.
+  let cause='format Git';
+  try {
+    const refs=await lire('https://github.com/'+repo+'.git/info/refs?service=git-upload-pack',requete);
+    const main=[...refs.matchAll(/^[0-9a-f]{4}([0-9a-f]{40}) refs\/heads\/main$/gm)];
+    if (refs.startsWith('001e# service=git-upload-pack\n') && refs.endsWith('0000') && main.length===1)
+      return {sha:main[0][1],source:'Git'};
+  } catch(e) {
+    if (e instanceof ErreurLecture) cause=e.message;
+  }
+  try {
+    const r=JSON.parse(await lire('https://api.github.com/repos/'+repo+'/git/ref/heads/main',requete));
+    if (!/^[a-f0-9]{40}$/.test(r.object?.sha)) throw Error();
+    return {sha:r.object.sha,source:'API après '+cause};
+  } catch(e) {
+    throw new ErreurLecture(cause+' / '+(e instanceof ErreurLecture ? e.message : 'format API'));
+  }
 }
 
 const doc = (sha, nom) => lire('https://raw.githubusercontent.com/' + repo + '/' + sha + '/muse-codex/' + nom + '.md');
@@ -83,13 +97,13 @@ export async function demandes(entree, sortie) {
   return [...resultat.values()];
 }
 
-async function boite() {
-  const sha = await revision();
+export async function boite() {
+  const {sha,source} = await revision();
   const pages = await Promise.all(['pour-codex','pour-muse'].map(n=>doc(sha,n)));
   if (!/^# Pour Codex *$/m.test(pages[0]) || !/^# Pour Muse *$/m.test(pages[1])) {
     throw Error('Boîte incomplète');
   }
-  return {sha, questions: await demandes(...pages)};
+  return {sha, source, questions: await demandes(...pages)};
 }
 
 export function releves(page, sha, cible=null) {
@@ -245,6 +259,7 @@ export async function passage(env, lireBoite=boite, lireDoc=doc) {
         return initial;
       },lireDoc);
     }
+    if (initial.source) statut+=' · '+initial.source;
     return statut;
   } catch (e) {
     if (e instanceof ErreurLecture) statut='lecture GitHub · '+e.message;

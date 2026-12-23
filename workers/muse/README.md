@@ -86,3 +86,10 @@ Pour une recherche ciblée, écrire « Référence publique du média Instagram 
 suivi de son identifiant numérique de 15 à 20 chiffres. Le relais accepte
 uniquement une correspondance unique dans les reçus Instagram valides de la
 même révision. Cette recherche ne transmet aucun identifiant au modèle.
+
+### Lecture de main
+
+Le relais lit les références publiques Git (info/refs) puis utilise l’API GitHub
+en secours si la réponse manque ou est ambiguë. Les deux boîtes sont lues au
+même commit. La colonne statut du suivi indique le chemin utilisé. Un double
+échec interrompt le passage avant de traiter la boîte.

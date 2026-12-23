@@ -250,3 +250,24 @@ test('incident temporaire puis succès, arrêt immédiat sur refus',async()=>{
   await assert.rejects(lire('document',async()=>{n++;return new Response('',{status:403})}),/403/);
   assert.equal(n,3);
 });
+
+test('Git public distingue main des branches voisines sans appeler l’API',async()=>{
+  const {revision}=await import('./worker.mjs');
+  const sha='b'.repeat(40);
+  const refs='001e# service=git-upload-pack\n00000048'+'a'.repeat(40)+' HEAD\n003d'+sha+' refs/heads/main\n0041'+'c'.repeat(40)+' refs/heads/main-dev\n0000';
+  assert.deepEqual(await revision(async url=>{
+    assert.match(url,/info\/refs/);
+    return new Response(refs);
+  }),{sha,source:'Git'});
+});
+
+test('Git indisponible ou incomplet, passage sur API et échec fermé si double refus',async()=>{
+  const {revision}=await import('./worker.mjs');
+  const sha='a'.repeat(40);
+  for (const git of [new Response(null,{status:403}),new Response('réponse incomplète')]) {
+    const result=await revision(async url=>url.includes('api.github.com')?Response.json({object:{sha}}):git);
+    assert.equal(result.sha,sha);
+    assert.match(result.source,/^API après/);
+  }
+  await assert.rejects(revision(async()=>new Response(null,{status:403})),/Git 403 .*API 403/);
+});
