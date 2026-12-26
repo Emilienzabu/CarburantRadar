@@ -1,39 +1,38 @@
 # SEO_REPORT — pages générées
 
-Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 25/12/2026 13:07 UTC. Rapport déterministe (aucun horodatage de génération).
+Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 26/12/2026 12:19 UTC. Rapport déterministe (aucun horodatage de génération).
 
 ## Volumétrie
 
 | Indicateur | Valeur |
 |---|---|
-| Pages France générées par le nouveau système | 481 |
+| Pages France générées par le nouveau système | 479 |
 | Pages villes (France) | 188 dont 187 indexables et 1 en noindex |
 | — dont communes ajoutées automatiquement (hors villes.json) | 85 |
 | Pages départements | 83 |
 | Pages régions | 13 |
-| Pages ville + carburant | 196 |
+| Pages ville + carburant | 194 |
 | — dont Gazole | 72 |
 | — dont SP95 | 2 |
-| — dont SP98 | 53 |
+| — dont SP98 | 51 |
 | — dont E10 | 59 |
 | — dont E85 | 10 |
 | — dont GPL | 0 |
 | Pages hub (liste des villes France) | 1 |
-| Pages Espagne / Italie (pipeline inchangé) | 1276 villes, 159 hubs |
-| URLs dans le sitemap | 1723 |
+| Pages Espagne / Italie (pipeline inchangé) | 1277 villes, 159 hubs |
+| URLs dans le sitemap | 1724 |
 | Stations analysées (jeu de données) | 9851 |
-| Jours d'historique enregistrés | 30 (du 2026-11-25 au 2026-12-25) |
+| Jours d'historique enregistrés | 30 (du 2026-11-26 au 2026-12-26) |
 
 ## Espagne (pages enrichies)
 
-- Source : API officielle du Ministerio ; 11552 stations exploitables ; données du 25/12/2026 12:00 UTC.
+- Source : API officielle du Ministerio ; 11527 stations exploitables ; données du 26/12/2026 11:00 UTC.
 - Pages villes : 461 dont 460 indexables (358 ajoutées automatiquement) ; pages provinces : 50.
 
 ## Italie (pages enrichies)
 
-- Source : CSV du MIMIT ; 21415 stations exploitables ; données du 23/12/2026 08:01 UTC.
-- **Source indisponible : dernier jeu de données valide en cache utilisé (2.2 j)** : RuntimeError: Téléchargement impossible de prezzo_alle_8.csv (<urlopen error timed out>)
-- Pages villes : 815 dont 815 indexables (712 ajoutées automatiquement) ; pages provinces : 107.
+- Source : CSV du MIMIT ; 21423 stations exploitables ; données du 25/12/2026 08:00 UTC.
+- Pages villes : 816 dont 816 indexables (713 ajoutées automatiquement) ; pages provinces : 107.
 
 ## IndexNow (Bing, Yandex, Naver, Seznam)
 
@@ -49,10 +48,10 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 | Balise | Valeurs distinctes / pages |
 |---|---|
-| Titles | 481 / 481 |
-| Meta descriptions | 481 / 481 |
-| H1 | 481 / 481 |
-| Canonicals | 481 / 481 |
+| Titles | 479 / 479 |
+| Meta descriptions | 479 / 479 |
+| H1 | 479 / 479 |
+| Canonicals | 479 / 479 |
 
 ## Qualité du contenu
 
@@ -65,7 +64,7 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 ## Maillage interne (pages France générées)
 
-- Liens internes distincts au total : 4903 ; moyenne par page : 10.2
+- Liens internes distincts au total : 4882 ; moyenne par page : 10.2
 - Pages orphelines indexables : 0 ; pages noindex non liées : 3
 
 ## Pages les plus / moins riches (villes)
@@ -88,9 +87,9 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 ## Doublons de contenu (zone principale, séquences de 6 mots)
 
-- Pages villes : contenu unique moyen 51 % (min 39 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
-- Pages ville + carburant : contenu unique moyen 33 % (min 22 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
-- Pages départements / régions : contenu unique moyen 45 % (min 33 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
+- Pages villes : contenu unique moyen 51 % (min 40 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
+- Pages ville + carburant : contenu unique moyen 33 % (min 23 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
+- Pages départements / régions : contenu unique moyen 45 % (min 34 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
 
 ## Validation
 
