@@ -14,9 +14,16 @@ export async function choix(env,id,lecture=boite){
      || !/vidéo|video|reel|short|accroche|montage|rétention|carburantradar/i.test(q)) return null;
   const r=db.exec("INSERT OR IGNORE INTO conseils(id,jour) SELECT ?,date('now') WHERE (SELECT COUNT(*) FROM conseils WHERE jour=date('now'))<2",id);
   if(!r.rowsWritten) return null;
-  const rep=await env.AI.run('@cf/openai/gpt-oss-20b',{messages:[
-    {role:'system',content:consigne},{role:'user',content:JSON.stringify({question:q})}
-  ],max_tokens:768});
+  let rep;
+  try {
+    rep=await env.AI.run('@cf/openai/gpt-oss-20b',{messages:[
+      {role:'system',content:consigne},{role:'user',content:JSON.stringify({question:q})}
+    ],max_tokens:768});
+  } catch (error) {
+    // Conserver l'appel dans le quota, libérer uniquement la question.
+    db.exec("UPDATE conseils SET id='echec:' || hex(randomblob(16)) WHERE id=? AND choix IS NULL",id);
+    throw error;
+  }
   const code=(rep.response??rep.choices?.[0]?.message?.content)?.trim();
   if(!valide(code)) return null;
   db.exec('UPDATE conseils SET choix=? WHERE id=?',code,id);
@@ -25,7 +32,12 @@ export async function choix(env,id,lecture=boite){
 export class Quota {
   constructor(state,env){this.ctx={sql:state.storage.sql,AI:env.AI}}
   async fetch(req){
-    const code=await choix(this.ctx,new URL(req.url).pathname.slice(4));
+    let code;
+    try {
+      code=await choix(this.ctx,new URL(req.url).pathname.slice(4));
+    } catch {
+      return new Response(null,{status:503});
+    }
     return code ? new Response(code) : new Response(null,{status:204});
   }
 }
