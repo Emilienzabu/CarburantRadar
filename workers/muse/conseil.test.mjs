@@ -54,3 +54,16 @@ test('panne IA puis reprise sans dépasser deux appels par jour',async()=>{
   assert.equal(await appel('b'),null);
   assert.equal(essais,2);
 });
+
+test('diagnostic sans texte libre et sans appel supplémentaire',async()=>{
+  for(const [response,motifs] of [['STOP',['refus','refus']],['texte libre',['format','format']],['ville duree',['ia','cache']]]){
+    const env=contexte(response), traces=[];
+    const appel=id=>choix(env,id,lire(id),m=>traces.push(m));
+    await appel('a'); await appel('a');
+    assert.deepEqual(traces,motifs);
+    assert.equal(env.appels(),1);
+    await appel('b'); await appel('c');
+    assert.equal(traces.at(-1),'quota');
+    assert.equal(env.appels(),2);
+  }
+});

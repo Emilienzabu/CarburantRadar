@@ -80,3 +80,15 @@ class Reprise(unittest.TestCase):
                 with self.assertRaises(type(erreur)):
                     reponse(M, "", NOW, conseil)
                 self.assertEqual(appel.call_count, nombre)
+
+
+class Diagnostic(unittest.TestCase):
+    def test_motif_controle(self):
+        from unittest.mock import patch
+        for valeur, libelle in [("quota", "quota quotidien atteint"), ("texte libre", "motif non fourni")]:
+            r = BytesIO()
+            r.status = 204
+            r.headers = {"X-Muse-Result": valeur}
+            with patch("reponse.journal") as trace:
+                self.assertEqual(reponse(M, "", NOW, lambda m: conseil(m, lambda *a, **k: r)), "")
+                trace.assert_called_once_with("Cloudflare", 204, libelle)

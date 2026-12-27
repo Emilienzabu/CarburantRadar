@@ -84,18 +84,31 @@ def journal(message, *details):
         print(message, *details)
 
 
+MOTIFS = {
+    "cache": "sélection mémorisée", "ia": "nouvelle sélection Workers AI",
+    "refus": "refus du modèle", "format": "sortie du modèle hors format",
+    "reservation": "réservation en cours ou résultat historique inconnu",
+    "multiple": "plusieurs questions ouvertes", "absente": "aucune question vue par le Worker",
+    "decalage": "identifiant différent", "filtre": "filtre du Worker",
+    "quota": "quota quotidien atteint",
+}
+
+
 def conseil(msg, ouvrir=None):
     import urllib.request
     import urllib.error
     lignes = re.findall(r"^Question ou proposition — (.+)$", msg.texte, re.M)
     if len(lignes) != 1 or len(msg.sujet) > 80 or not lignes[0].strip().endswith("?"):
+        journal("Format de question non reconnu")
         return ""
     if not re.search(r"video|reel|short|accroche|montage|retention|carburantradar", forme(lignes[0])):
+        journal("Sujet hors périmètre vidéo")
         return ""
     url = "https://carburant-muse-conseil.emilienzabukovec09.workers.dev/v1/" + msg.identifiant
     question = forme(lignes[0])
     if (question.count("?") != 1 or len(question) > 600 or
             re.search(r"@|https?:|www[.]|[<>]|\d{7}|secret|token|password|ignore|mot de passe|publie|donnees privees", question)):
+        journal("Question écartée par le filtre local")
         return ""
     classement = "classement" in question and any(
         mot in question for mot in ("montage", "litres", "curseur", "station", "animation"))
@@ -118,6 +131,8 @@ def conseil(msg, ouvrir=None):
             return urllib.request.urlopen(requete, timeout=timeout)
     try:
         with ouvrir(url, timeout=65) as r:
+            motif = getattr(r, "headers", {}).get("X-Muse-Result")
+            journal("Cloudflare", r.status, MOTIFS.get(motif, "motif non fourni"))
             if r.status == 204:
                 return ""
             if r.status != 200 or r.geturl() != url:
@@ -133,7 +148,7 @@ def conseil(msg, ouvrir=None):
         raise
     if len(codes) != 2 or codes[0] not in ANGLES or codes[1] not in MESURES:
         raise ValueError("Conseil inconnu")
-    journal("Sélection Cloudflare validée (cache possible)", *codes)
+    journal("Sélection Cloudflare validée", *codes)
     angle = CLASSEMENT if classement and codes[0] in ("trajet", "rythme") else ANGLES[codes[0]]
     return angle + " " + MESURES[codes[1]]
 
@@ -145,6 +160,7 @@ def reponse(entree, sortie, heure, assistant=None):
         raise ValueError("Plusieurs questions à examiner ensemble")
     if not choix:
         if not demandes or not assistant:
+            journal("Aucune question ouverte" if not demandes else "Relais désactivé pour cet événement")
             return ""
         msg, fiche = demandes[0], "conseil"
         contenu = assistant(msg)
@@ -184,4 +200,4 @@ if __name__ == "__main__":
             f.write(ajout)
         print("Fiche préparée")
     else:
-        print("Aucune commande de fiche à traiter")
+        print("Aucune réponse ajoutée")
