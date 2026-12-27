@@ -58,3 +58,17 @@ td { font-size:.9rem; }
 .gifts small,.gifts p,#accountStatus,#dayStatus { color:var(--muted); }
 #dayStatus:empty { display:none; }
 #giftResult { overflow-wrap:anywhere; }
+
+.gift-row { display:grid; grid-template-columns:minmax(0,1fr) 44px; align-items:start; gap:.65rem; overflow-wrap:anywhere; }
+.gift-more,.gift-dialog button { min-height:44px; touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; }
+.gift-more { width:44px; padding:0; letter-spacing:2px; color:var(--accent); }
+.gift-dialog { width:min(92vw,410px); max-height:88dvh; overflow:auto; padding:1.25rem; color:var(--text); background:var(--surface); border:1px solid var(--line); border-radius:1.2rem; box-shadow:0 20px 70px #0007; }
+.gift-dialog::backdrop { background:#050811bc; }
+.gift-dialog h2 { margin:0 44px .6rem 0; font-size:1.22rem; }
+.gift-dialog strong { color:var(--accent); }
+.gift-dialog dl { display:grid; grid-template-columns:1fr 1fr; gap:.85rem .5rem; border-block:1px solid var(--line); padding-block:1rem; font-size:.92rem; }
+.gift-dialog dt,.gift-dialog p { color:var(--muted); }
+.gift-dialog dd { margin:0; text-align:right; font-weight:600; }
+.gift-dialog button { width:100%; margin-top:.5rem; }
+.gift-dialog .gift-close { position:absolute; top:.6rem; right:.65rem; margin:0; width:44px; padding:0; font-size:1.7rem; }
+.gift-dialog .gift-danger { color:var(--down); background:color-mix(in srgb,var(--down) 9%,var(--surface)); border-color:color-mix(in srgb,var(--down) 38%,var(--surface)); }

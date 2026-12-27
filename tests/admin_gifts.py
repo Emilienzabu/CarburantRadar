@@ -1,0 +1,48 @@
+"""Test local avec codes fictifs et API simulée."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+root=Path(__file__).resolve().parents[1]/'admin'
+deleted=[]
+codes=[dict(id=str(n)*64, label='AB0'+str(n), months=1,created=1700000000000,
+            deadline=None,maxUses=3,usesLeft=2,contest=n) for n in (0,1)]
+def route(r):
+    path=r.request.url.split('?')[0].split('/')[-1]
+    if path in ('index.html','dashboard.css','dashboard.js'):
+        return r.fulfill(path=root/path)
+    if path=='gifts':
+        return r.fulfill(json={'codes':codes,'next':None})
+    if path=='uses':
+        return r.fulfill(json={'uses':[],'next':None})
+    if path=='delete':
+        assert r.request.post_data_json==dict(id='0'*64,usesLeft=2,confirm=True)
+        deleted.append(codes.pop(0))
+        return r.fulfill(json={'removed':True})
+    r.abort()
+
+with sync_playwright() as pw:
+    browser=pw.chromium.launch()
+    page=browser.new_page(**pw.devices['Pixel 7'])
+    page.set_default_timeout(4000)
+    page.route('**/*',route)
+    page.goto('https://example.test/admin/index.html')
+    page.evaluate("document.getElementById('dashboard').hidden=false")
+    page.click('[data-panel=gifts]')
+    def menu():
+        page.locator('.gift-more').first.click()
+        assert page.locator('dialog').evaluate('d=>d.scrollWidth<=d.clientWidth')
+    menu()
+    page.get_by_text('Voir les activations').click()
+    page.get_by_text('Aucune activation enregistrée.').wait_for()
+    menu()
+    page.get_by_text('Supprimer le code').click()
+    page.get_by_text('Annuler').click()
+    assert not deleted
+    page.keyboard.press('Escape')
+    menu()
+    page.get_by_text('Supprimer le code').click()
+    page.get_by_text('Confirmer la suppression').click()
+    page.get_by_text('Code ••••-AB00 supprimé.').wait_for()
+    assert len(deleted)==1
+    menu()
+    assert not page.locator('.gift-danger').count()
+    browser.close()

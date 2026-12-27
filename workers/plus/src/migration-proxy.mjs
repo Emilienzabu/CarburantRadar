@@ -124,7 +124,7 @@ export async function migrationProxyFetch(request, env, ctx) {
         }
         return reply({token:await issueGuestToken(env.PLUS_ADMIN_TOKEN)});
       }
-      if (contestAdminRoutes.has(pathname.slice(5)) || ['/plus/issue', '/plus/gifts', '/plus/gifts/uses'].includes(pathname)) {
+      if (contestAdminRoutes.has(pathname.slice(5)) || ['/plus/issue', '/plus/gifts', '/plus/gifts/delete', '/plus/gifts/uses'].includes(pathname)) {
         if (!network) return reply({error: 'rate_limited'}, 429);
         if (!await isAdmin()) {
           if (!await registry(env).limit('admin-invalid-key', ip, 12)) return reply({error: 'rate_limited'}, 429);

@@ -1075,6 +1075,7 @@ test('direct contest entry needs only a contact address and a verified Instagram
     store, adminToken, contestStart, contestEnv);
   assert.equal(verified.status, 200);
   assert.equal((await store.drawContest(contestStart, end)).name, 'Camille');
+  assert.throws(() => store.deleteGift(store.adminGifts(0).codes[0].id,1,end), {message:"gift_protected"});
   const delivery = store.startContestDelivery(contestStart);
   assert.equal(delivery.email, entry.email);
   assert.equal((await store.preview('different-cr-account', delivery.code, end)).months, 1);
@@ -1101,6 +1102,7 @@ test('one verified winner gets a one-month code bound to their account', async (
   const first = await store.drawContest(contestStart, end);
   assert.equal(first.name, 'winner');
   assert.deepEqual({...await store.drawContest(contestStart, end)}, first);
+  assert.throws(() => store.deleteGift(store.adminGifts(0).codes[0].id,1,end), {message:"gift_protected"});
   const delivery = store.startContestDelivery(contestStart);
   assert.throws(() => store.startContestDelivery(contestStart), {message: 'contest_delivery_unavailable'});
   await assert.rejects(store.preview('other', delivery.code, end), {message: 'code_invalid'});
@@ -1178,4 +1180,23 @@ test('un trajet international utilise les prix officiels avant de débiter et se
     assert.equal(completed.result.choices[0].station.price,1.55);
     assert.equal((await (await run(comparison)).json()).credits,4);
   } finally { globalThis.fetch = original; }
+});
+
+test('suppression admin, historique et protection des droits acquis', async () => {
+  const store = ledger();
+  const now = Date.now();
+  const {code} = await store.issue({months:1,maxUses:2},now);
+  const {id} = store.adminGifts(0).codes[0];
+  const remove = (usesLeft, confirm=true, headers={authorization:'Bearer '+adminToken}) =>
+    handleRequest(request('/gifts/delete',{id,usesLeft,confirm},headers),store,adminToken,now);
+  assert.equal((await remove(2,true,{})).status,403);
+  assert.equal((await remove(2,false)).status,400);
+  await store.redeem('a',code,now);
+  assert.equal((await remove(2)).status,409);
+  assert.deepEqual(await (await remove(1)).json(),{removed:true});
+  assert.equal(store.adminGifts(0).codes.length,0);
+  assert.equal(store.adminGiftUses(id,0).uses.length,1);
+  assert.equal((await remove(1)).status,404);
+  await assert.rejects(store.redeem('b',code,now),{message:'code_used_up'});
+  assert.ok(store.row('SELECT gift_until FROM member WHERE account = ?', 'a').gift_until>now);
 });

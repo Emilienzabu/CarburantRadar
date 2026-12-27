@@ -60,6 +60,7 @@ export class PlusLedger {
         gift_lifetime INTEGER NOT NULL DEFAULT 0
       );
       CREATE TABLE IF NOT EXISTS erased_member (account TEXT PRIMARY KEY NOT NULL);
+      CREATE TABLE IF NOT EXISTS gift_removed (hash TEXT PRIMARY KEY NOT NULL, removed INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS gift_code (
         hash TEXT PRIMARY KEY NOT NULL,
         months INTEGER,
@@ -748,10 +749,24 @@ export class PlusLedger {
     return {code: code.match(/.{4}/g).join('-'), months, deadline, maxUses};
   }
 
+  deleteGift(id, usesLeft, now) {
+    return this.transaction(() => {
+      if (this.row('SELECT 1 FROM contest_winner WHERE hash = ?', id)) throw new LedgerError('gift_protected', 409);
+      const gift = this.row('SELECT uses_left FROM gift_code WHERE hash = ?', id);
+      if (!gift || this.row('SELECT 1 FROM gift_removed WHERE hash = ?', id)) throw new LedgerError('code_invalid', 404);
+      if (gift.uses_left !== usesLeft) throw new LedgerError('gift_changed', 409);
+      this.sql.exec('UPDATE gift_code SET uses_left = 0 WHERE hash = ?', id);
+      this.sql.exec('INSERT INTO gift_removed VALUES (?, ?)', id, now);
+      return {removed:true};
+    });
+  }
+
   adminGifts(offset) {
     const records = this.sql.exec(`SELECT code.hash AS id, code.months, code.deadline, code.uses_left AS usesLeft,
       metadata.created, metadata.label, metadata.max_uses AS maxUses
+      , EXISTS(SELECT 1 FROM contest_winner w WHERE w.hash = code.hash) AS contest
       FROM gift_code code LEFT JOIN gift_metadata metadata USING (hash)
+      WHERE NOT EXISTS (SELECT 1 FROM gift_removed r WHERE r.hash = code.hash)
       ORDER BY metadata.created DESC, code.hash LIMIT 21 OFFSET ?`, offset).toArray();
     return {codes: records.slice(0, 20), next: records.length > 20 ? offset + 20 : null};
   }

@@ -78,7 +78,7 @@ async function adminAuthorized(request, secret) {
 export async function handleRequest(request, ledger, adminToken, now = Date.now(), billingEnv = {}, clock = () => now, preview = false) {
   const {pathname} = new URL(request.url);
   if (request.method !== 'POST') return reply({error: 'method_not_allowed'}, 405);
-  if ((contestAdminRoutes.has(pathname) || ['/issue', '/gifts', '/gifts/uses', '/reward', '/erase', '/migration/alert', '/migration/alert/remove', '/scheduled/alerts', '/scheduled/reserve', '/scheduled/remove'].includes(pathname)) &&
+  if ((contestAdminRoutes.has(pathname) || ['/issue', '/gifts', '/gifts/delete', '/gifts/uses', '/reward', '/erase', '/migration/alert', '/migration/alert/remove', '/scheduled/alerts', '/scheduled/reserve', '/scheduled/remove'].includes(pathname)) &&
       !(await adminAuthorized(request, adminToken))) {
     return reply({error: 'admin_required'}, 403);
   }
@@ -90,6 +90,12 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
     if (pathname === '/contest/status') return reply(contestWindow(billingEnv, now));
     if (pathname === '/contest/enter') return reply(registerContest(ledger, billingEnv, data, now, true));
     if (pathname === '/issue') return reply(await ledger.issue(data, now), 201);
+    if (pathname === '/gifts/delete') {
+      if (typeof data.id !== 'string' || !/^[a-f0-9]{64}$/.test(data.id) ||
+          !Number.isSafeInteger(data.usesLeft) || data.usesLeft < 0 || data.confirm !== true)
+        throw new LedgerError('invalid_request');
+      return reply(ledger.deleteGift(data.id, data.usesLeft, now));
+    }
     if (pathname === '/gifts' || pathname === '/gifts/uses') {
       const offset = data.offset ?? 0;
       if (!Number.isSafeInteger(offset) || offset < 0 || pathname === '/gifts/uses' &&

@@ -2,7 +2,7 @@ import {guestAccount} from './guest-credits.mjs';
 import {contestAdminRoutes} from './contest.mjs';
 
 const operationRoutes = new Set(['/trip', '/trip/complete', '/alerts/add', '/alerts/edit', '/alerts/renew', '/alerts/toggle', '/alerts/remove']);
-const routes = new Set(['/contest/status', '/contest/register', '/contest/enter', '/status', '/claim', '/preview', '/redeem', '/issue', '/gifts', '/gifts/uses', '/checkout', '/portal',
+const routes = new Set(['/contest/status', '/contest/register', '/contest/enter', '/status', '/claim', '/preview', '/redeem', '/issue', '/gifts', '/gifts/delete', '/gifts/uses', '/checkout', '/portal',
   '/stripe/webhook', '/radar', '/analysis', '/trip/available', '/simulation/start', '/simulation/finish', ...operationRoutes, ...contestAdminRoutes]);
 
 export async function accountIdentity(email, created) {
@@ -39,7 +39,7 @@ export async function forwardPlus(request, env, headers, authenticate, isAdmin, 
     } catch {
       return fail('stripe_body_invalid', bytes > maxWebhookBytes ? 413 : 400);
     }
-  } else if (contestAdminRoutes.has(action) || ['/issue', '/gifts', '/gifts/uses'].includes(action)) {
+  } else if (contestAdminRoutes.has(action) || ['/issue', '/gifts', '/gifts/delete', '/gifts/uses'].includes(action)) {
     if (!await isAdmin(request, env)) return fail('admin_required', 403);
     if (!env.PLUS_ADMIN_TOKEN) return fail('plus_unavailable', 503);
     forwardedHeaders.authorization = 'Bearer ' + env.PLUS_ADMIN_TOKEN;

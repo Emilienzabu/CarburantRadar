@@ -20,6 +20,9 @@ async function api(path, body, signal) {
   const result = await response.json();
   if (!response.ok) {
     const message = {
+      gift_changed:'Ce code vient d’être utilisé. Actualise ses caractéristiques avant de continuer.',
+      gift_protected:'Ce code de concours est protégé.',
+      code_invalid:'Ce code est introuvable ou déjà supprimé.',
       contest_unconfigured:'Aucune édition programmée.',
       contest_still_open:'Le tirage est disponible après la clôture.',
       contest_no_eligible_entries:'Aucun participant éligible vérifié.',
@@ -221,6 +224,98 @@ async function loadAccounts() {
   }
 }
 
+function giftActions(code, duration, details, item) {
+  const trigger = document.createElement('button');
+  const label = code.label ? '••••-' + code.label : 'Code historique';
+  trigger.type = 'button';
+  trigger.className = 'gift-more';
+  trigger.textContent = '•••';
+  trigger.setAttribute('aria-label', 'Options du code ' + label);
+  trigger.setAttribute('aria-haspopup', 'dialog');
+  trigger.onclick = () => {
+    const modal = document.createElement('dialog');
+    modal.className = 'gift-dialog';
+    modal.setAttribute('aria-labelledby', 'giftTitle');
+    document.body.append(modal);
+    modal.onclose = () => modal.remove();
+    let busy = false;
+    modal.oncancel = e => { if (busy) e.preventDefault(); };
+    modal.onclick = e => {
+      const r = modal.getBoundingClientRect();
+      if (!busy && e.target === modal && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) modal.close();
+    };
+    function add(tag, text, parent = modal) {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      parent.append(node);
+      return node;
+    }
+    function action(text, click, style = '') {
+      const b = add('button', text);
+      b.type = 'button';
+      b.className = style;
+      b.onclick = click;
+      return b;
+    }
+    function header(text) {
+      modal.replaceChildren();
+      add('h2', text).id = 'giftTitle';
+      action('×', () => modal.close(), 'gift-close').setAttribute('aria-label', 'Fermer');
+    }
+    function view() {
+      header(label);
+      const state = !code.usesLeft ? 'Épuisé' : code.deadline && code.deadline <= Date.now() ? 'Expiré' : 'Actif';
+      add('strong', state + (code.contest ? ' · Concours' : ''));
+      const list = add('dl', '');
+      for (const [k,v] of [
+        ['Avantage', duration],
+        ['Création', code.created == null ? 'Inconnue' : day(code.created)],
+        ['Dernier jour d’activation', code.deadline == null ? 'Sans limite' : day(code.deadline - 1)],
+        ['Utilisations restantes', fmt(code.usesLeft) + (code.maxUses == null ? '' : ' sur ' + fmt(code.maxUses))],
+      ]) {
+        add('dt', k, list);
+        add('dd', v, list);
+      }
+      action('Voir les activations', () => {
+        modal.close();
+        details.open = true;
+        details.querySelector('summary').focus();
+      });
+      if (code.contest) add('p', 'Ce code est protégé car il a été attribué par concours.');
+      else action('Supprimer le code', confirmRemoval, 'gift-danger');
+    }
+    function confirmRemoval() {
+      header('Supprimer ce code ?');
+      add('strong', label + ' · ' + duration);
+      add('p', 'Le code disparaîtra de la liste et ne pourra plus être activé. Les avantages déjà accordés restent valables. Cette action est définitive.');
+      action('Annuler', () => { view(); modal.querySelector('button').focus(); }).focus();
+      const remove = action('Confirmer la suppression', async () => {
+        if (busy) return;
+        busy = true;
+        for (const b of modal.querySelectorAll('button')) b.disabled = true;
+        remove.textContent = 'Suppression…';
+        try {
+          const result = await api('/plus/gifts/delete', {id:code.id, usesLeft:code.usesLeft, confirm:true});
+          if (!result.removed) throw Error('Suppression non confirmée.');
+          modal.close();
+          byId('giftResult').textContent = 'Code ' + label + ' supprimé.';
+          item.remove();
+          await loadGifts();
+          byId('showGiftForm').focus();
+        } catch (error) {
+          busy = false;
+          header('Suppression non confirmée');
+          add('p', error.message).setAttribute('role','alert');
+          action('Actualiser les codes', () => { modal.close(); loadGifts(); }).focus();
+        }
+      }, 'gift-danger');
+    }
+    view();
+    modal.showModal();
+  };
+  return trigger;
+}
+
 async function loadGifts(offset = 0) {
   byId('nextGifts').hidden = true;
   const list = byId('giftList');
@@ -247,7 +342,7 @@ async function loadGifts(offset = 0) {
         ' · ' + fmt(code.usesLeft) + ' utilisation(s) restante(s)';
       summary.append(name, info);
       details.append(summary, people, nextUses);
-      item.className = 'card'; item.append(details); list.append(item);
+      item.className = 'card gift-row'; item.append(details, giftActions(code, duration, details, item)); list.append(item);
       const loadUses = async () => {
         nextUses.hidden = true;
         try {
