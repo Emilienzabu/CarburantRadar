@@ -79,6 +79,11 @@ VARIANTE = ("Pour le prochain essai, fige le curseur au moment où les stations 
             "Compare deux durées de pause avec les mêmes volumes, les mêmes prix et la même voix.")
 
 
+def journal(message, *details):
+    if __name__ == "__main__":
+        print(message, *details)
+
+
 def conseil(msg, ouvrir=None):
     import urllib.request
     import urllib.error
@@ -99,6 +104,17 @@ def conseil(msg, ouvrir=None):
             requete = urllib.request.Request(url, headers={
                 "User-Agent": "CarburantRadar-Muse/1.0 (+https://github.com/Emilienzabu/CarburantRadar)"
             })
+            import time
+            try:
+                return urllib.request.urlopen(requete, timeout=timeout)
+            except urllib.error.HTTPError as erreur:
+                if erreur.code not in (502, 503, 504):
+                    raise
+            except (urllib.error.URLError, TimeoutError):
+                pass
+            # Même identifiant, donc même réservation côté Worker.
+            journal("Cloudflare indisponible, deuxième et dernière tentative")
+            time.sleep(3)
             return urllib.request.urlopen(requete, timeout=timeout)
     try:
         with ouvrir(url, timeout=65) as r:
@@ -112,10 +128,12 @@ def conseil(msg, ouvrir=None):
             raise
         # Secours limité à une formulation précise. Respecter les refus du modèle.
         if re.fullmatch(r"comment rendre le classement plus lisible dans un reel[?]", question):
+            journal("Conseil de secours local")
             return CLASSEMENT + " " + MESURES["duree"]
         raise
     if len(codes) != 2 or codes[0] not in ANGLES or codes[1] not in MESURES:
         raise ValueError("Conseil inconnu")
+    journal("Sélection Cloudflare validée (cache possible)", *codes)
     angle = CLASSEMENT if classement and codes[0] in ("trajet", "rythme") else ANGLES[codes[0]]
     return angle + " " + MESURES[codes[1]]
 
@@ -136,6 +154,7 @@ def reponse(entree, sortie, heure, assistant=None):
             return ""
     else:
         msg, fiche = choix[0]
+        journal("Fiche locale prédéfinie")
         contenu = FICHES[fiche]
     if sum(m.sujet == msg.sujet and m.date == msg.date for m in demandes) != 1:
         raise ValueError("Référence horaire ambiguë")

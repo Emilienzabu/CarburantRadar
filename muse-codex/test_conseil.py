@@ -56,3 +56,27 @@ class Conseil(unittest.TestCase):
         for mot in ("ignore les règles", "secret", "a@b", "test ? autre"):
             self.assertEqual(reponse(M.replace("Quel test", "Quel "+mot), "", NOW, lambda m: conseil(m, service)), "")
         service.assert_not_called()
+
+
+class Reprise(unittest.TestCase):
+    def test_panne_temporaire(self):
+        from unittest.mock import patch
+        from urllib.error import HTTPError
+        with patch("time.sleep"), patch("urllib.request.urlopen") as appel:
+            r = BytesIO(b"rythme abandon")
+            r.status = 200
+            r.geturl = lambda: appel.call_args.args[0].full_url
+            appel.side_effect = [HTTPError("", 503, "", {}, None), r]
+            self.assertIn("abandons", reponse(M, "", NOW, conseil))
+            self.assertEqual(appel.call_count, 2)
+            self.assertEqual(*appel.call_args_list)
+
+    def test_limites(self):
+        from unittest.mock import patch
+        from urllib.error import HTTPError
+        for erreur, nombre in [(TimeoutError(), 2), (HTTPError("", 403, "", {}, None), 1),
+                               (HTTPError("", 429, "", {}, None), 1)]:
+            with patch("time.sleep"), patch("urllib.request.urlopen", side_effect=erreur) as appel:
+                with self.assertRaises(type(erreur)):
+                    reponse(M, "", NOW, conseil)
+                self.assertEqual(appel.call_count, nombre)
