@@ -1,3 +1,4 @@
+import {contestVideo} from './contest-video.mjs';
 import {issueGuestToken} from './guest-credits.mjs';
 import {contestAdminRoutes} from './contest.mjs';
 import {accountGateway, accountRequest} from './account-gateway.mjs';
@@ -73,6 +74,7 @@ function validPriceInput(url) {
 // historical account, administration or notification routes. Billing is
 // opt-in; fixture Workers always keep it disabled.
 export async function migrationProxyFetch(request, env, ctx) {
+  if (new URL(request.url).pathname === '/video/contest-result') return contestVideo(request, env);
   const url = new URL(request.url);
   const {pathname} = url;
   const origin = request.headers.get('Origin');

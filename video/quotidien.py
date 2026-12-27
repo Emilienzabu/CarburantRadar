@@ -168,7 +168,29 @@ def executer(session, cle, jour, creneau, sortie, maintenant, *, apercu=False, c
         print(f"Créneau {identifiant} déjà enregistré.")
         etat_creneau(identifiant, publications)
         return
-    if courts:
+    concours = None
+    if courts and os.getenv("GITHUB_REPOSITORY") == "Emilienzabu/CarburantRadar" and (
+            apercu or os.getenv("GITHUB_EVENT_NAME") == "schedule" or os.getenv("CR_HORLOGE")):
+        from suivi_concours import lire, choisir
+        try:
+            candidat = choisir(lire(session), jour, lignes, publications)
+            if creneau == "soir":
+                concours = candidat
+        except (ValueError, KeyError, TypeError, RuntimeError, requests.RequestException) as exc:
+            print(f"::warning::Résultat concours non vérifiable ({type(exc).__name__}), planning habituel.")
+            if apercu:
+                raise
+    if concours:
+        from resultat_concours import rendre_resultat
+        pseudo, debut, reference = concours
+        sujet = {"categorie": "avantage"}
+        experience = None
+        with etape_publication("Résultat du concours"):
+            textes = rendre_resultat(pseudo, debut, identifiant, sortie, reference)
+            if choisir(lire(session), jour, lignes, publications) != concours:
+                raise RuntimeError("Résultat modifié pendant le rendu, envoi suspendu.")
+            print("Résultat du concours validé pour le créneau du soir.")
+    elif courts:
         from courts.programme import selection, produire
         experience = None
         with etape_publication("Sélection du sujet court"):
