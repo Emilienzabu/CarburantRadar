@@ -1,0 +1,69 @@
+name: Relais Muse – tests et déploiement
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - workers/muse/conseil.mjs
+      - workers/muse/worker.mjs
+      - workers/muse/conseil.test.mjs
+      - .github/workflows/deployer-muse.yml
+permissions:
+  contents: read
+concurrency:
+  group: deployer-muse
+  cancel-in-progress: false
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test workers/muse/conseil.test.mjs workers/muse/worker.test.mjs
+      - run: python3 -B -m unittest discover -s muse-codex
+      - run: |
+          echo "Déploiement conditionné à MUSE_DEPLOY_ENABLED=true et aux secrets dédiés." >> "$GITHUB_STEP_SUMMARY"
+  deployer:
+    needs: tests
+    if: github.ref == 'refs/heads/main' && vars.MUSE_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --prefix "$RUNNER_TEMP/muse" --no-audit --no-fund wrangler@4.54.0
+      - name: Vérifier le Worker existant et conserver ses liaisons
+        working-directory: workers/muse
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.MUSE_CF_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.MUSE_CF_ACCOUNT_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          : "${CLOUDFLARE_API_TOKEN:?MUSE_CF_TOKEN absent}" "${CLOUDFLARE_ACCOUNT_ID:?MUSE_CF_ACCOUNT_ID absent}"
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]
+          name=carburant-muse-conseil
+          url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$name"
+          cf() { curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$url/$1"; }
+          cf settings | jq -e '
+            .success and (.result.bindings | length == 2 and
+            any(.[]; .name=="AI" and .type=="ai") and
+            any(.[]; .name=="QUOTA" and .type=="durable_object_namespace" and .class_name=="Quota" and (.script_name // "carburant-muse-conseil")=="carburant-muse-conseil"))' >/dev/null
+          cf settings | jq -e --arg name "$name" '
+            select(.success) | .result | select(.compatibility_date != null) |
+            {name:$name,main:"conseil.mjs",compatibility_date,compatibility_flags:(.compatibility_flags // []),
+             workers_dev:true,keep_vars:true,ai:{binding:"AI"},
+             durable_objects:{bindings:[{name:"QUOTA",class_name:"Quota"}]}}' > wrangler.muse.json
+          wrangler="$RUNNER_TEMP/muse/node_modules/.bin/wrangler"
+          "$wrangler" deploy --dry-run --config wrangler.muse.json
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          "$wrangler" deploy --config wrangler.muse.json --message "$GITHUB_SHA"
