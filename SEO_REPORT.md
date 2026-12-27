@@ -32,6 +32,7 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 ## Italie (pages enrichies)
 
 - Source : CSV du MIMIT ; 21413 stations exploitables ; données du 26/12/2026 07:59 UTC.
+- **Source indisponible : dernier jeu de données valide en cache utilisé (1.6 j)** : RuntimeError: Téléchargement impossible de prezzo_alle_8.csv (<urlopen error timed out>)
 - Pages villes : 816 dont 816 indexables (713 ajoutées automatiquement) ; pages provinces : 107.
 
 ## IndexNow (Bing, Yandex, Naver, Seznam)
