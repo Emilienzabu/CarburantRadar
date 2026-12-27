@@ -67,3 +67,16 @@ test('diagnostic sans texte libre et sans appel supplémentaire',async()=>{
     assert.equal(env.appels(),2);
   }
 });
+
+test('deux sujets ouverts, seul le dernier distinct est admissible',async()=>{
+  const env=contexte();
+  const questions=['a','b'].map(id=>({id,sujet:id,question:'Quel montage vidéo ?'}));
+  const appel=id=>choix(env,id,async()=>({questions}));
+  assert.equal(await appel('a'),null);
+  questions[0].sujet='b';
+  assert.equal(await appel('b'),null);
+  assert.equal(env.appels(),0);
+  questions[0].sujet='a';
+  assert.equal(await appel('b'),'rythme duree');
+  assert.equal(env.appels(),1);
+});

@@ -10,9 +10,12 @@ export async function choix(env,id,lecture=boite,signal=()=>{}){
   if(ancien) return valide(ancien.choix) ? fin('cache',ancien.choix) :
     fin(ancien.choix==='STOP'?'refus':ancien.choix==='INVALID'?'format':'reservation');
   const {questions}=await lecture();
-  if(questions.length!==1) return fin(questions.length?'multiple':'absente');
-  if(questions[0].id!==id) return fin('decalage');
-  const q=questions[0].question;
+  if(!questions.length) return fin('absente');
+  const derniere=questions.at(-1);
+  if(questions.length>1 && (!derniere.sujet ||
+      questions.filter(m=>m.sujet===derniere.sujet).length!==1)) return fin('multiple');
+  if(derniere.id!==id) return fin('decalage');
+  const q=derniere.question;
   if(q.length>600 || /@|https?:|www\.|[<>]|\d{7}|secret|token|password|ignore|mot de passe/i.test(q)
      || !/vidéo|video|reel|short|accroche|montage|rétention|carburantradar/i.test(q)) return fin('filtre');
   const r=db.exec("INSERT OR IGNORE INTO conseils(id,jour) SELECT ?,date('now') WHERE (SELECT COUNT(*) FROM conseils WHERE jour=date('now'))<2",id);

@@ -92,3 +92,12 @@ class Diagnostic(unittest.TestCase):
             with patch("reponse.journal") as trace:
                 self.assertEqual(reponse(M, "", NOW, lambda m: conseil(m, lambda *a, **k: r)), "")
                 trace.assert_called_once_with("Cloudflare", 204, libelle)
+
+    def test_derniere_question_distincte_sans_reprise(self):
+        entree = M + M.replace("test-01", "test-02")
+        assistant = Mock(return_value="Conseil")
+        ajout = reponse(entree, "", NOW, assistant)
+        self.assertIn("test-02", ajout)
+        self.assertNotIn("test-01", ajout)
+        self.assertEqual(reponse(entree, ajout, NOW, assistant), "")
+        assistant.assert_called_once()

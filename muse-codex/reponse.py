@@ -5,7 +5,7 @@ import hashlib
 import unicodedata
 from zoneinfo import ZoneInfo
 from brouillon import ROOT
-from messages import attentes
+from messages import attentes, blocs
 
 FICHES = {
     "references": "Le [relevé par plateforme](references.md) indique les confirmations disponibles des vidéos ville compatibles. Une absence ne prouve pas un échec. Pour Instagram, utiliser l’heure réelle du Reel quand elle est connue.",
@@ -156,13 +156,18 @@ def conseil(msg, ouvrir=None):
 def reponse(entree, sortie, heure, assistant=None):
     demandes = list(attentes(entree, sortie))
     choix = [(msg, fiche) for msg in demandes if (fiche := fiche_pour(msg))]
-    if len(choix) > 1 or (not choix and len(demandes) > 1):
+    if len(choix) > 1 or (not choix and demandes and sum(m.sujet == demandes[-1].sujet for m in demandes) > 1):
         raise ValueError("Plusieurs questions à examiner ensemble")
     if not choix:
         if not demandes or not assistant:
             journal("Aucune question ouverte" if not demandes else "Relais désactivé pour cet événement")
             return ""
-        msg, fiche = demandes[0], "conseil"
+        msg, fiche = demandes[-1], "conseil"
+        if list(blocs(entree))[-1].identifiant != msg.identifiant:
+            journal("Dernier message déjà traité ou sans demande, aucune reprise")
+            return ""
+        if len(demandes) > 1:
+            journal("Traitement du dernier sujet distinct uniquement")
         contenu = assistant(msg)
         if contenu.startswith(CLASSEMENT) and CLASSEMENT in sortie:
             contenu = contenu.replace(CLASSEMENT, VARIANTE, 1)
