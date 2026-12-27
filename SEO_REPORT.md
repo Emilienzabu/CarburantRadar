@@ -1,6 +1,6 @@
 # SEO_REPORT — pages générées
 
-Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 27/12/2026 13:15 UTC. Rapport déterministe (aucun horodatage de génération).
+Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 27/12/2026 13:43 UTC. Rapport déterministe (aucun horodatage de génération).
 
 ## Volumétrie
 
@@ -27,12 +27,12 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 ## Espagne (pages enrichies)
 
 - Source : API officielle du Ministerio ; 11516 stations exploitables ; données du 27/12/2026 12:00 UTC.
+- **API indisponible : dernier jeu de données valide en cache utilisé (0.1 j)** : HTTPError: HTTP Error 503: Service Unavailable
 - Pages villes : 461 dont 460 indexables (358 ajoutées automatiquement) ; pages provinces : 50.
 
 ## Italie (pages enrichies)
 
 - Source : CSV du MIMIT ; 21413 stations exploitables ; données du 26/12/2026 07:59 UTC.
-- **Source indisponible : dernier jeu de données valide en cache utilisé (1.2 j)** : RuntimeError: Téléchargement impossible de prezzo_alle_8.csv (<urlopen error timed out>)
 - Pages villes : 816 dont 816 indexables (713 ajoutées automatiquement) ; pages provinces : 107.
 
 ## IndexNow (Bing, Yandex, Naver, Seznam)
@@ -89,7 +89,7 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 ## Doublons de contenu (zone principale, séquences de 6 mots)
 
 - Pages villes : contenu unique moyen 51 % (min 41 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
-- Pages ville + carburant : contenu unique moyen 33 % (min 25 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
+- Pages ville + carburant : contenu unique moyen 34 % (min 25 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
 - Pages départements / régions : contenu unique moyen 45 % (min 34 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
 
 ## Validation
