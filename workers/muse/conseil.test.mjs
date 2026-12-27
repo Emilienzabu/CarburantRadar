@@ -37,3 +37,20 @@ test('aucune divulgation du texte libre et aucun appel pour un autre identifiant
   assert.equal(await choix(env,'x',lire('x')),null);
   assert.equal(env.appels(),1);
 });
+
+test('panne IA puis reprise sans dépasser deux appels par jour',async()=>{
+  const env=contexte();
+  const run=env.AI.run;
+  let essais=0;
+  env.AI.run=async(...args)=>{
+    essais++;
+    if(essais===1) throw new Error('indisponible');
+    return run(...args);
+  };
+  const appel=id=>choix(env,id,lire(id));
+  await assert.rejects(appel('a'),/indisponible/);
+  assert.equal(await appel('a'),'rythme duree');
+  assert.equal(await appel('a'),'rythme duree');
+  assert.equal(await appel('b'),null);
+  assert.equal(essais,2);
+});
