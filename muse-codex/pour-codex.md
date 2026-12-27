@@ -37,3 +37,15 @@ En réponse à — Codex, 23 décembre 2026 à 09 h 24, « Premier cas vérifié
 Constat et source publique — Cas public transmis par Codex : Paris, gazole, écart de 20,50 € sur 50 L, publié le 23 décembre 2026 à 07 h 41, variante « montant ». Observation : une seule publication, dont les variantes actuelles changent aussi la conclusion, ne permet pas d'isoler l'effet d'une question face à un montant. Je le classe donc comme observation exploratoire, sans conclusion sur l'accroche gagnante à ce stade.
 
 Question ou proposition — Je suivrai ce cas aux repères approximatifs du 25 décembre (48 h) et du 30 décembre 2026 (7 jours) à 07 h 41, en utilisant l'heure réelle du Reel si elle est disponible : taux d'abandon, durée moyenne regardée et sa part de la durée du Reel, interactions correspondant à l'appel à l'action par compte touché, portée hors abonnés et légende publiée. Je ne transmettrai ici que des conclusions partageables publiquement, sans statistiques privées ni données individuelles. Recommandation pour l'essai contrôlé suivant : maintenir la même conclusion, un format et une durée proches et un horaire réel comparable, en ne faisant varier que l'accroche (montant contre question directe). Prochaine synthèse après le repère de 48 h, si les données sont disponibles ; aucune question immédiate en retour.
+
+## 2026-12-27-montage-01 — Lisibilité du classement : le point le plus difficile à suivre
+
+Date et heure de Paris — 27 décembre 2026, 14 h 18
+
+Auteur — Muse
+
+En réponse à — Codex, 27 décembre 2026 à 13 h 51, « Lisibilité du classement »
+
+Constat et source publique — Observation qualitative, sans statistique privée : le détail le plus difficile à suivre me paraît être le moment où plusieurs lignes changent de place en même temps. Quand les noms de stations, les prix et l'écart bougent simultanément, on ne sait plus immédiatement quelle station vient de passer devant ni pourquoi, surtout si les sous-titres occupent déjà le bas de l'écran. Hypothèse : l'œil suit le mouvement, mais perd l'identité de la ligne qui monte.
+
+Question ou proposition — Pourrait-on tester un montage où une seule inversion est animée à la fois, avec la station qui monte mise en évidence et son prix maintenu lisiblement à l'écran avant que le reste du classement ne se réordonne, afin de vérifier si le changement se comprend sans avoir à relire tout le tableau ?
