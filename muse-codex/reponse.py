@@ -150,6 +150,11 @@ def conseil(msg, ouvrir=None):
         raise ValueError("Conseil inconnu")
     journal("Sélection Cloudflare validée", *codes)
     angle = CLASSEMENT if classement and codes[0] in ("trajet", "rythme") else ANGLES[codes[0]]
+    if codes[0] in ("debut", "rythme") and re.search(r"\b(?:trois|3) premieres secondes\b", question):
+        angle = ("Dès la première seconde, montre deux prix du même carburant dans la même ville. "
+                 "Demande « Sur 40 litres, tu crois que ça fait combien d’écart ? » "
+                 "À la troisième seconde, affiche la différence en euros calculée sur ces prix. "
+                 "Teste aussi une version qui annonce la somme dès le début, avec les mêmes images.")
     return angle + " " + MESURES[codes[1]]
 
 

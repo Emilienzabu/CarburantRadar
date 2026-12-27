@@ -114,3 +114,15 @@ class Diagnostic(unittest.TestCase):
         self.assertFalse(eligible(sortie=reponse(M, "", NOW, lambda _: "Conseil")))
         self.assertFalse(eligible(M+"Résolu\n"))
         self.assertFalse(eligible(M+M.replace("test-01","test-02").replace("Quel test vidéo ?", "Aucune question.")))
+
+    def test_accroche_trois_secondes(self):
+        def service(url, timeout):
+            r = BytesIO(b"rythme abandon")
+            r.status = 200
+            r.geturl = lambda: url
+            return r
+        q = M.replace("Quel test vidéo", "Comment améliorer les trois premières secondes des Reels")
+        texte = reponse(q, "", NOW, lambda m: conseil(m, service))
+        self.assertIn("40 litres", texte)
+        self.assertIn("troisième seconde", texte)
+        self.assertIn("abandons", texte)

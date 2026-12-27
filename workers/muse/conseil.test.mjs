@@ -80,3 +80,21 @@ test('deux sujets ouverts, seul le dernier distinct est admissible',async()=>{
   assert.equal(await appel('b'),'rythme duree');
   assert.equal(env.appels(),1);
 });
+
+test('lecture du texte final uniquement, rejet des sorties tronquées ou ambiguës',async()=>{
+  const message=text=>({type:'message',role:'assistant',content:[{type:'output_text',text}]});
+  const analyse={type:'reasoning',text:'prix duree'};
+  for(const [rep,attendu] of [
+    [{choices:[{finish_reason:'stop',message:{content:'debut abandon'}}]},'debut abandon'],
+    [{output:[analyse,message('ville duree')]},'ville duree'],
+    [{output_text:'debut duree'},'debut duree'],
+    [{output:[analyse]},null],
+    [{output:[message('ville duree'),message('prix abandon')]},null],
+    [{response:'ville duree',finish_reason:'length'},null],
+    [{status:'incomplete',output:[message('prix abandon')]},null]
+  ]){
+    const env=contexte();
+    env.AI.run=async()=>rep;
+    assert.equal(await choix(env,'a',lire('a')),attendu);
+  }
+});
