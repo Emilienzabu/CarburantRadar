@@ -1,0 +1,39 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {choix} from './conseil.mjs';
+
+function contexte(response='rythme duree'){
+  const db=new DatabaseSync(':memory:');
+  const sql={exec(query,...args){
+    const statement=db.prepare(query);
+    if(query.startsWith('SELECT')) return {toArray:()=>statement.all(...args)};
+    return {rowsWritten:statement.run(...args).changes};
+  }};
+  let appels=0;
+  return {sql, AI:{async run(){appels++; return {response}}}, appels:()=>appels};
+}
+const lire=id=>async()=>({questions:[{id,question:'Quel montage vidéo choisir ?'}]});
+
+test('réservation unique, réponse mémorisée et plafond journalier',async()=>{
+  const env=contexte();
+  const appel=id=>choix(env,id,lire(id));
+  await Promise.all([appel('a'),appel('a')]);
+  assert.equal(await appel('a'),'rythme duree');
+  assert.equal(env.appels(),1);
+  assert.equal(await appel('b'),'rythme duree');
+  assert.equal(await appel('c'),null);
+  assert.equal(env.appels(),2);
+  env.sql.exec("UPDATE conseils SET jour=date('now','-1 day')");
+  assert.equal(await appel('c'),'rythme duree');
+  assert.equal(env.appels(),3);
+});
+
+test('aucune divulgation du texte libre et aucun appel pour un autre identifiant',async()=>{
+  const env=contexte('rythme duree texte inattendu');
+  assert.equal(await choix(env,'x',lire('y')),null);
+  assert.equal(env.appels(),0);
+  assert.equal(await choix(env,'x',lire('x')),null);
+  assert.equal(await choix(env,'x',lire('x')),null);
+  assert.equal(env.appels(),1);
+});

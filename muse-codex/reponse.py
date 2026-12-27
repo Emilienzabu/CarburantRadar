@@ -72,6 +72,13 @@ MESURES = {
 }
 
 
+CLASSEMENT = ("Montre le volume en litres au-dessus du classement. À chaque changement de place, "
+              "garde la couleur de chaque station et laisse le total trajet compris visible. "
+              "Compare avec le même Reel sans animation.")
+VARIANTE = ("Pour le prochain essai, fige le curseur au moment où les stations échangent leur place. "
+            "Compare deux durées de pause avec les mêmes volumes, les mêmes prix et la même voix.")
+
+
 def conseil(msg, ouvrir=None):
     import urllib.request
     import urllib.error
@@ -81,15 +88,30 @@ def conseil(msg, ouvrir=None):
     if not re.search(r"video|reel|short|accroche|montage|retention|carburantradar", forme(lignes[0])):
         return ""
     url = "https://carburant-muse-conseil.emilienzabukovec09.workers.dev/v1/" + msg.identifiant
-    with (ouvrir or urllib.request.urlopen)(url, timeout=65) as r:
-        if r.status == 204:
-            return ""
-        if r.status != 200 or r.geturl() != url:
-            raise ValueError("Service inattendu")
-        codes = r.read(64).decode("ascii").split(" ")
+    question = forme(lignes[0])
+    if (question.count("?") != 1 or len(question) > 600 or
+            re.search(r"@|https?:|www[.]|[<>]|\d{7}|secret|token|password|ignore|mot de passe|publie|donnees privees", question)):
+        return ""
+    classement = "classement" in question and any(
+        mot in question for mot in ("montage", "litres", "curseur", "station", "animation"))
+    try:
+        with (ouvrir or urllib.request.urlopen)(url, timeout=65) as r:
+            if r.status == 204:
+                return ""
+            if r.status != 200 or r.geturl() != url:
+                raise ValueError("Service inattendu")
+            codes = r.read(64).decode("ascii").split(" ")
+    except (urllib.error.URLError, TimeoutError) as exc:
+        if isinstance(exc, urllib.error.HTTPError) and exc.code not in (502, 503, 504):
+            raise
+        # Secours limité à une formulation précise. Respecter les refus du modèle.
+        if re.fullmatch(r"comment rendre le classement plus lisible dans un reel[?]", question):
+            return CLASSEMENT + " " + MESURES["duree"]
+        raise
     if len(codes) != 2 or codes[0] not in ANGLES or codes[1] not in MESURES:
         raise ValueError("Conseil inconnu")
-    return ANGLES[codes[0]] + " " + MESURES[codes[1]]
+    angle = CLASSEMENT if classement and codes[0] in ("trajet", "rythme") else ANGLES[codes[0]]
+    return angle + " " + MESURES[codes[1]]
 
 
 def reponse(entree, sortie, heure, assistant=None):
@@ -102,6 +124,8 @@ def reponse(entree, sortie, heure, assistant=None):
             return ""
         msg, fiche = demandes[0], "conseil"
         contenu = assistant(msg)
+        if contenu.startswith(CLASSEMENT) and CLASSEMENT in sortie:
+            contenu = contenu.replace(CLASSEMENT, VARIANTE, 1)
         if not contenu:
             return ""
     else:

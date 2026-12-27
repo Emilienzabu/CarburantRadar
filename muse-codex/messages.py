@@ -42,9 +42,10 @@ def blocs(page):
 
 def attentes(entree, sortie):
     recus, reponses = list(blocs(entree)), list(blocs(sortie))
+    clos = {m.sujet for m in recus + reponses if re.search(r"^Résolu *$", m.texte, re.M)}
     vus = set()
     for msg in recus:
-        if msg.identifiant in vus:
+        if msg.sujet in clos or msg.identifiant in vus:
             continue
         vus.add(msg.identifiant)
         if not re.search(r"^Auteur — Muse *$", msg.texte, re.M):

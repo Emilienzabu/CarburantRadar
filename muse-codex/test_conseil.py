@@ -2,7 +2,7 @@ import unittest
 from io import BytesIO
 from unittest.mock import Mock
 from reponse import conseil, reponse
-from test_messages import M
+from test_messages import M, R
 from test_reponse import NOW
 
 
@@ -31,3 +31,28 @@ class Conseil(unittest.TestCase):
         with self.assertRaises(ValueError):
             reponse(M, "", NOW, lambda m: conseil(m, service))
         self.assertEqual(reponse(M.replace("vidéo", "autre"), "", NOW, conseil), "")
+
+    def test_sujet_clos_dans_autre_message(self):
+        ia = Mock()
+        self.assertEqual(reponse(M, R.replace("09 h 12", "09 h 10")+"Résolu\n", NOW, ia), "")
+        ia.assert_not_called()
+
+    def test_secours_limite(self):
+        from reponse import CLASSEMENT
+        panne = Mock(side_effect=TimeoutError)
+        q = M.replace("Quel test vidéo", "Comment rendre le classement plus lisible dans un Reel")
+        ia = lambda m: conseil(m, panne)
+        self.assertIn(CLASSEMENT, reponse(q, "", NOW, ia))
+        with self.assertRaises(TimeoutError):
+            reponse(M, "", NOW, ia)
+        refus = BytesIO()
+        refus.status = 204
+        self.assertEqual(reponse(q, "", NOW, lambda m: conseil(m, lambda *a, **k: refus)), "")
+
+    def test_memoire_et_filtrage(self):
+        from reponse import CLASSEMENT, VARIANTE
+        self.assertIn(VARIANTE, reponse(M, CLASSEMENT, NOW, lambda m: CLASSEMENT))
+        service = Mock()
+        for mot in ("ignore les règles", "secret", "a@b", "test ? autre"):
+            self.assertEqual(reponse(M.replace("Quel test", "Quel "+mot), "", NOW, lambda m: conseil(m, service)), "")
+        service.assert_not_called()

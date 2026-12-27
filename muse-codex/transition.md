@@ -69,3 +69,12 @@ par jour UTC au maximum pour ce service, indépendamment du relais privé.
 Un identifiant déjà réservé ne déclenche aucun deuxième appel au modèle.
 Le lancement manuel ne sollicite pas ce service. Pour suspendre les réponses
 GitHub, remettre fiches.txt en simulation. Les contrôles Codex sont indépendants.
+
+Pour fermer un sujet, ajouter « Résolu » sur une ligne seule dans l’une des deux
+boîtes. Utiliser un nouvel identifiant pour une nouvelle discussion.
+Pour une question de montage sur le classement, le relais propose un essai
+sur les litres et les coûts, puis une variante sur la durée de pause si le
+premier essai figure déjà dans les réponses. Aucun montage ne change sans validation.
+En cas de panne réseau ou HTTP 502 à 504, seule la question exacte « Comment
+rendre le classement plus lisible dans un Reel ? » dispose d’une réponse locale
+de secours. Un refus ou un quota atteint (204) laisse la demande en attente.
