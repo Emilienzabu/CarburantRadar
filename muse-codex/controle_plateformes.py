@@ -10,7 +10,8 @@ FENETRE = dt.timedelta(hours=26)
 
 
 def etapes(numero):
-    sortie = subprocess.check_output(["gh", "run", "view", str(numero), "--json", "jobs"])
+    url = f"repos/Emilienzabu/CarburantRadar/actions/runs/{int(numero)}/jobs?per_page=100"
+    sortie = subprocess.check_output(["gh", "api", url], timeout=15)
     return {step["name"] for job in json.loads(sortie)["jobs"] for step in job["steps"]
             if step["conclusion"] == "success"}
 
@@ -29,7 +30,12 @@ def controle(runs, maintenant, lire=etapes):
             lignes.append(f"- [Contrôle à vérifier]({lien})")
             erreurs.append("relais")
             continue
-        noms = lire(numero)
+        try:
+            noms = lire(numero)
+        except (subprocess.SubprocessError, json.JSONDecodeError):
+            lignes.append(f"- [Reçu inaccessible]({lien}) — confirmation indéterminée")
+            erreurs.append("lecture GitHub")
+            continue
         for plateforme in PLATEFORMES:
             if f"Confirmation {plateforme} par le Worker" in noms:
                 preuves.setdefault(plateforme, lien)
@@ -39,6 +45,8 @@ def controle(runs, maintenant, lire=etapes):
     for plateforme in PLATEFORMES:
         if plateforme in preuves:
             lignes.append(f"- [{plateforme} confirmé]({preuves[plateforme]})")
+        elif "lecture GitHub" in erreurs:
+            lignes.append(f"- {plateforme} — contrôle incomplet")
         elif maintenant < DEBUT + FENETRE:
             lignes.append(f"- {plateforme} — première fenêtre de surveillance en cours")
         else:

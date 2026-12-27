@@ -22,6 +22,27 @@ def diagnostic(runs, maintenant, limite):
     return "aucun passage récent confirmé"
 
 
+def reprise(runs, maintenant):
+    # Le premier passage prévu suit le déploiement du 27 décembre 2026.
+    utc = maintenant.astimezone(dt.timezone.utc)
+    cible = utc.replace(hour=0, minute=17, second=0, microsecond=0)
+    if utc < cible + dt.timedelta(hours=2):
+        cible -= dt.timedelta(days=1)
+    if cible.date() < dt.date(2026, 12, 28):
+        return "premier passage à venir", False
+    for run in runs:
+        debut = dt.datetime.fromisoformat(run["createdAt"].replace("Z", "+00:00"))
+        if debut < cible or debut >= cible + dt.timedelta(days=1):
+            continue
+        if run["status"] != "completed":
+            bloque = utc - debut > dt.timedelta(hours=1)
+            return ("bloquée" if bloque else "en cours"), bloque
+        if run["conclusion"] != "success":
+            return "échec de la vérification", True
+        return "vérification exécutée", False
+    return "passage quotidien manquant", True
+
+
 def main():
     maintenant = dt.datetime.now(dt.timezone.utc)
     erreurs = []
@@ -39,9 +60,17 @@ def main():
         bilan.append(f"- {nom} — {etat}")
         if etat != "OK":
             erreurs.append(nom)
-    if en_attente():
-        bilan.append("- Une demande reste à examiner. Aucune réponse automatique envoyée par ce contrôle.")
-        print("::warning::Demande Muse en attente")
+    passages = json.loads(subprocess.check_output([
+        "gh", "run", "list", "-w", "fiches-muse.yml", "-b", "main",
+        "-e", "schedule", "-L", "5", "--json", "createdAt,status,conclusion"]))
+    etat, incident = reprise(passages, maintenant)
+    bilan.append(f"- Reprise quotidienne Muse — {etat}")
+    if incident:
+        erreurs.append("reprise Muse")
+    nombre = len(en_attente())
+    bilan.append(f"- Demandes ouvertes sans réponse dans les fichiers Muse — {nombre}")
+    if nombre:
+        print(f"::warning::Demandes Muse en attente — {nombre}")
     bilan.append("- Le silence de Muse seul ne permet pas de déduire une panne.")
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
         print("\n".join(bilan), file=f)

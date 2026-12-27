@@ -29,3 +29,31 @@ class Surveillance(unittest.TestCase):
         self.assertFalse(controle([], DEBUT, lire)[1])
         echec = dict(run(4), conclusion="failure")
         self.assertEqual(controle([run(1), run(2), echec], now, lire)[1], ["relais"])
+
+    def test_reprise_quotidienne(self):
+        from surveillance import reprise
+        now = dt.datetime(2026, 12, 29, 5, 43, tzinfo=dt.timezone.utc)
+        def run(age, conclusion="success"):
+            return dict(createdAt=(now-dt.timedelta(hours=age)).isoformat(),
+                        status="completed" if conclusion else "queued", conclusion=conclusion)
+        for lot in ([], [run(24)], [run(4,"failure"), run(24)], [run(2,None)]):
+            self.assertTrue(reprise(lot, now)[1])
+        self.assertFalse(reprise([run(4)], now)[1])
+        self.assertFalse(reprise([run(0,None)], now)[1])
+        self.assertFalse(reprise([run(24)], now.replace(hour=1))[1])
+        self.assertFalse(reprise([], now.replace(day=27))[1])
+
+    def test_recu_inaccessible_ne_masque_pas_les_autres(self):
+        import subprocess
+        from controle_plateformes import controle, DEBUT, FENETRE
+        now = DEBUT + FENETRE
+        runs = [dict(databaseId=i, createdAt=now.isoformat(), status="completed",
+                     conclusion="success") for i in [1, 2]]
+        def lire(i):
+            if i == 1:
+                raise subprocess.TimeoutExpired("gh", 15)
+            return {"Confirmation Instagram par le Worker"}
+        lignes, erreurs = controle(runs, now, lire)
+        self.assertEqual(erreurs, ["lecture GitHub"])
+        self.assertIn("Instagram confirmé", str(lignes))
+        self.assertIn("YouTube — contrôle incomplet", str(lignes))
