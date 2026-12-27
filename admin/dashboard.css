@@ -72,3 +72,11 @@ td { font-size:.9rem; }
 .gift-dialog button { width:100%; margin-top:.5rem; }
 .gift-dialog .gift-close { position:absolute; top:.6rem; right:.65rem; margin:0; width:44px; padding:0; font-size:1.7rem; }
 .gift-dialog .gift-danger { color:var(--down); background:color-mix(in srgb,var(--down) 9%,var(--surface)); border-color:color-mix(in srgb,var(--down) 38%,var(--surface)); }
+#giftSearch { width:100%; min-height:46px; background:var(--surface); }
+#giftFilters { margin:.6rem 0; gap:.2rem; }
+#giftFilters button { flex:1; min-height:44px; padding:.35rem .2rem; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; }
+#giftFilters [aria-pressed=true] { color:var(--accent); background:var(--accent-soft); }
+#giftCount { color:var(--muted); }
+.gift-state { color:var(--muted); font-size:.8rem; font-weight:700; }
+.gift-row[data-state="Actif"] .gift-state { color:var(--up); }
+.gift-row[data-state="Expiré"] .gift-state { color:var(--down); }

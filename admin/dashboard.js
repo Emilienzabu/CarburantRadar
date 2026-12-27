@@ -4,7 +4,7 @@ const number = new Intl.NumberFormat('fr-FR');
 const date = new Intl.DateTimeFormat('fr-FR', {dateStyle:'medium', timeZone:'UTC'});
 const fmt = value => value == null ? '–' : number.format(value);
 const day = value => date.format(new Date(value));
-let key, overview, overviewRequest, giftOffset;
+let key, overview, overviewRequest;
 let chartPoints = [], selectedDay, dayRequest;
 let rankingRequest;
 const directory = new Map();
@@ -264,7 +264,7 @@ function giftActions(code, duration, details, item) {
     }
     function view() {
       header(label);
-      const state = !code.usesLeft ? 'Épuisé' : code.deadline && code.deadline <= Date.now() ? 'Expiré' : 'Actif';
+      const state = giftState(code);
       add('strong', state + (code.contest ? ' · Concours' : ''));
       const list = add('dl', '');
       for (const [k,v] of [
@@ -316,14 +316,48 @@ function giftActions(code, duration, details, item) {
   return trigger;
 }
 
+const giftState = code => !code.usesLeft ? 'Épuisé' : code.deadline && code.deadline <= Date.now() ? 'Expiré' : 'Actif';
+let giftFilter = '', giftOffset = null, giftBusy = false, giftVersion = 0;
+const giftSearch = byId('giftSearch');
+const giftFilters = byId('giftFilters');
+function filterGifts() {
+  const query = giftSearch.value.trim().toUpperCase();
+  let total = 0;
+  for (const item of byId('giftList').children) {
+    item.hidden = Boolean((query && !item.dataset.label.endsWith(query)) ||
+      (giftFilter && item.dataset.state !== giftFilter));
+    if (!item.hidden) total++;
+  }
+  if (!giftBusy && giftOffset !== null && (giftFilter || query)) return loadGifts(giftOffset);
+  byId('giftCount').textContent = giftBusy ? 'Recherche en cours…' :
+    total ? total + (total === 1 ? ' code' : ' codes') + (giftOffset === null ? '' : ' affichés') :
+    (giftFilter || query ? 'Aucun code correspondant.' : 'Aucun code créé.');
+}
+function setGiftFilter(state) {
+  giftFilter = state;
+  for (const b of giftFilters.children) b.setAttribute('aria-pressed', String(b.dataset.state === state));
+}
+giftSearch.addEventListener('input', filterGifts);
+for (const b of giftFilters.children) b.onclick = () => {
+  setGiftFilter(b.dataset.state);
+  filterGifts();
+};
+
 async function loadGifts(offset = 0) {
+  const version = ++giftVersion;
+  giftBusy = true;
   byId('nextGifts').hidden = true;
   const list = byId('giftList');
   if (offset === 0) list.replaceChildren();
+  byId('giftCount').textContent = 'Chargement…';
   try {
     const {codes, next} = await api('/plus/gifts', {offset});
+    if (version !== giftVersion) return;
+    if (next !== null && (!Number.isSafeInteger(next) || next <= offset)) throw Error();
     for (const code of codes) {
       const item = document.createElement('li');
+      item.dataset.label = (code.label || '').toUpperCase();
+      item.dataset.state = giftState(code);
       const details = document.createElement('details');
       const summary = document.createElement('summary');
       const name = document.createElement('strong');
@@ -340,7 +374,10 @@ async function loadGifts(offset = 0) {
       info.textContent = (code.created == null ? 'Date de création inconnue' : 'Créé le ' + day(code.created)) +
         ' · ' + (code.deadline == null ? 'Sans date limite' : 'Activation jusqu’au ' + day(code.deadline - 1)) +
         ' · ' + fmt(code.usesLeft) + ' utilisation(s) restante(s)';
-      summary.append(name, info);
+      const badge = document.createElement('span');
+      badge.className = 'gift-state';
+      badge.textContent = item.dataset.state + (code.contest ? ' · Concours' : '');
+      summary.append(badge, name, info);
       details.append(summary, people, nextUses);
       item.className = 'card gift-row'; item.append(details, giftActions(code, duration, details, item)); list.append(item);
       const loadUses = async () => {
@@ -368,14 +405,17 @@ async function loadGifts(offset = 0) {
       nextUses.addEventListener('click', loadUses);
     }
     giftOffset = next;
-    byId('nextGifts').hidden = giftOffset === null;
-    if (!list.children.length) {
-      const item = document.createElement('li');
-      item.textContent = 'Aucun code créé.';
-      list.append(item);
-    }
+    giftBusy = false;
+    byId('nextGifts').textContent = 'Codes suivants';
+    byId('nextGifts').hidden = next === null;
+    await filterGifts();
   } catch (error) {
-    byId('giftResult').textContent = error.message;
+    if (version !== giftVersion) return;
+    giftOffset = offset;
+    giftBusy = false;
+    byId('giftCount').textContent = 'Chargement incomplet. Réessaie pour voir tous les codes.';
+    byId('nextGifts').textContent = 'Réessayer';
+    byId('nextGifts').hidden = false;
   }
 }
 
@@ -489,6 +529,8 @@ byId('giftForm').addEventListener('submit', async event => {
     status.textContent = 'Code créé. Copie-le maintenant ' + gift.code;
     byId('giftForm').hidden = true;
     byId('showGiftForm').setAttribute('aria-expanded', 'false');
+    giftSearch.value = '';
+    setGiftFilter('');
     await loadGifts();
   } catch (error) {
     status.textContent = error.message;

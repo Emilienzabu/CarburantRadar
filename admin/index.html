@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <title>Administration · CarburantRadar</title>
-  <link rel="stylesheet" href="dashboard.css?v=gifts1">
-  <script src="dashboard.js?v=gifts1" defer></script>
+  <link rel="stylesheet" href="dashboard.css?v=gifts2">
+  <script src="dashboard.js?v=gifts2" defer></script>
 </head>
 <body>
 <main class="wrap">
@@ -98,6 +98,14 @@
         <button class="primary" id="issue" type="submit">Créer le code</button>
       </form>
       <p id="giftResult" role="status"></p>
+      <input id="giftSearch" type="search" aria-label="Rechercher par fin de code" placeholder="4 derniers caractères du code" maxlength="4" autocomplete="off" spellcheck="false">
+      <div id="giftFilters" class="ranges" role="group" aria-label="Statut du code">
+        <button type="button" aria-pressed="true" data-state="">Tous</button>
+        <button type="button" aria-pressed="false" data-state="Actif">Actifs</button>
+        <button type="button" aria-pressed="false" data-state="Expiré">Expirés</button>
+        <button type="button" aria-pressed="false" data-state="Épuisé">Épuisés</button>
+      </div>
+      <small id="giftCount" role="status"></small>
       <ul class="gifts" id="giftList"></ul>
       <button type="button" id="nextGifts" hidden>Codes suivants</button>
     </section>

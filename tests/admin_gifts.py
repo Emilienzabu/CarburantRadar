@@ -5,12 +5,16 @@ root=Path(__file__).resolve().parents[1]/'admin'
 deleted=[]
 codes=[dict(id=str(n)*64, label='AB0'+str(n), months=1,created=1700000000000,
             deadline=None,maxUses=3,usesLeft=2,contest=n) for n in (0,1)]
+codes.extend([dict(codes[0],label='DEAD',deadline=1,id='a'*64),
+              dict(codes[0],label='BEEF',usesLeft=0,id='b'*64)])
 def route(r):
     path=r.request.url.split('?')[0].split('/')[-1]
     if path in ('index.html','dashboard.css','dashboard.js'):
         return r.fulfill(path=root/path)
     if path=='gifts':
-        return r.fulfill(json={'codes':codes,'next':None})
+        offset = r.request.post_data_json['offset']
+        assert set(r.request.post_data_json)=={'offset'}
+        return r.fulfill(json={'codes':codes[offset:offset+1],'next':offset+1 if offset+1<len(codes) else None})
     if path=='uses':
         return r.fulfill(json={'uses':[],'next':None})
     if path=='delete':
@@ -27,6 +31,20 @@ with sync_playwright() as pw:
     page.goto('https://example.test/admin/index.html')
     page.evaluate("document.getElementById('dashboard').hidden=false")
     page.click('[data-panel=gifts]')
+    page.fill('#giftSearch','ab01')
+    page.locator('.gift-row:visible strong').filter(has_text='AB01').wait_for()
+    assert page.locator('.gift-row:visible').count()==1
+    page.click('[data-state="Épuisé"]')
+    assert page.locator('.gift-row:visible').count()==0
+    page.fill('#giftSearch','')
+    page.get_by_text('••••-BEEF',exact=False).wait_for()
+    page.click('[data-state="Expiré"]')
+    page.get_by_text('••••-DEAD',exact=False).wait_for()
+    assert page.locator('.gift-row:visible').count()==1
+    page.click('[data-state="Actif"]')
+    assert page.locator('.gift-row:visible').count()==2
+    page.click('[data-state=""]')
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     def menu():
         page.locator('.gift-more').first.click()
         assert page.locator('dialog').evaluate('d=>d.scrollWidth<=d.clientWidth')
