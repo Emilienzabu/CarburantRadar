@@ -5,6 +5,10 @@
   const calendar = document.getElementById('calendrier');
   const feedback = document.getElementById('retour');
   const button = form.querySelector('button');
+  const label = button.textContent;
+  const retry = document.getElementById('retry-status');
+  const calendarText = calendar.textContent;
+  retry.addEventListener('click', load);
   const format = new Intl.DateTimeFormat('fr-FR', {
     dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Paris',
   });
@@ -54,17 +58,28 @@
     feedback.hidden = false;
   }
 
-  function post(action, data = {}) {
+  async function post(action, data = {}) {
     const headers = {'Content-Type': 'application/json'};
-    return fetch(api + action, {method: 'POST', headers, body: JSON.stringify(data)});
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch(api + action, {method: 'POST', headers, body: JSON.stringify(data), signal: controller.signal});
+      return {ok: response.ok, status: response.status, data: response.status === 429 ? {} : await response.json()};
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async function load() {
+    retry.hidden = true;
+    calendar.textContent = calendarText;
+    heading.textContent = 'Vérification des inscriptions…';
     try {
       const response = await post('status');
-      if (!response.ok) return;
-      const edition = await response.json();
-      if (edition.open !== true || !Number.isFinite(edition.closesAt)) {
+      const edition = response.data;
+      if (!response.ok || typeof edition?.open !== 'boolean' || (edition.open && !Number.isFinite(edition.closesAt))) throw Error();
+      heading.textContent = 'Inscriptions fermées';
+      if (!edition.open) {
         if (Number.isFinite(edition.opensAt) && edition.opensAt > Date.now()) {
           calendar.textContent = 'Prochaine ouverture le ' + format.format(edition.opensAt) + ' (heure de Paris).';
         }
@@ -75,13 +90,18 @@
       restore();
       form.hidden = false;
     } catch {
-      // The public page keeps its default closed state if the service is unreachable.
+      heading.textContent = 'Vérification impossible';
+      calendar.textContent = 'Impossible de vérifier si le concours est ouvert. Réessaie dans un instant.';
+      retry.hidden = false;
     }
   }
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
+    if (form.hidden || button.disabled) return;
+    feedback.hidden = true;
     button.disabled = true;
+    button.textContent = 'Inscription en cours…';
     try {
       const {email, name, instagram, follows} = form.elements;
       const pseudo = instagram.value.trim();
@@ -89,7 +109,7 @@
       const response = await post('enter', {
         email: email.value, name: name.value, instagram: pseudo, follows: follows.checked,
       });
-      const result = await response.json();
+      const result = response.data;
       if (response.ok && result.registered === true) {
         if (save && remember.checked && handle.test(pseudo)) {
           try { localStorage.setItem(key, pseudo); } catch {}
@@ -111,6 +131,7 @@
     } catch {
       show('L’inscription est indisponible pour le moment. Réessaie dans un instant.');
     } finally {
+      button.textContent = label;
       button.disabled = false;
     }
   });

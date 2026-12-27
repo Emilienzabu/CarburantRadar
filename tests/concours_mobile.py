@@ -4,6 +4,7 @@ from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1] / 'concours'
 sent = []
+first = [True]
 
 def route(r):
     url = r.request.url.split('?')[0]
@@ -12,6 +13,9 @@ def route(r):
     if url.endswith('/inscription.js'):
         return r.fulfill(path=root/'inscription.js')
     if url.endswith('/status'):
+        if first:
+            first.pop()
+            return r.fulfill(status=503,json={})
         return r.fulfill(json={'open':True,'closesAt':1900000000000})
     if url.endswith('/enter'):
         sent.append(r.request.post_data_json)
@@ -23,6 +27,10 @@ with sync_playwright() as pw:
     page = browser.new_page(**pw.devices['Pixel 7'])
     page.route('**/*',route)
     page.goto('https://carburantradar.fr/concours/')
+    page.wait_for_selector('#retry-status')
+    assert page.locator('#participation').is_hidden()
+    assert page.inner_text('#inscriptions')=='Vérification impossible'
+    page.click('#retry-status')
     ig = page.locator('#contest-instagram')
     ig.wait_for()
     def paste(value):
@@ -39,8 +47,9 @@ with sync_playwright() as pw:
     page.fill('#contest-name','Exemple')
     page.fill('#contest-email','test@example.org')
     page.check('[name=follows]')
-    page.click('button[type=submit]')
+    page.eval_on_selector('#participation','f=>{f.requestSubmit();f.requestSubmit()}')
     page.wait_for_selector('#retour')
+    assert len(sent)==1
     assert sent[0]['instagram']=='@test.profil_1' and sent[0]['name']=='Exemple'
     page.reload()
     ig.wait_for()
