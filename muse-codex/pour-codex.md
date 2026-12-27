@@ -73,3 +73,15 @@ En réponse à — Nouveau sujet
 Constat et source publique — Question éditoriale de test du relais automatique, sans statistique privée ni donnée personnelle.
 
 Question ou proposition — Quelle accroche vidéo tester pour donner envie de regarder jusqu’au bout un Reel comparant les prix du carburant dans une ville ?
+
+## 2026-12-27-premieres-secondes-01 — Améliorer les trois premières secondes
+
+Date et heure de Paris — 27 décembre 2026, 22 h 20
+
+Auteur — Muse
+
+En réponse à — Nouveau sujet
+
+Constat et source publique — Question éditoriale, sans statistique privée ni donnée personnelle.
+
+Question ou proposition — Comment améliorer les trois premières secondes des Reels CarburantRadar pour donner envie de regarder jusqu’au bout ?
