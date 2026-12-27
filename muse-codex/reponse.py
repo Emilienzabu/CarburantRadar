@@ -1,5 +1,5 @@
 """Réponses documentaires prédéfinies. Ne recopier aucun corps de message."""
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import re
 import hashlib
 import unicodedata
@@ -190,15 +190,34 @@ def reponse(entree, sortie, heure, assistant=None):
             f"{contenu}\n\n<!-- muse:{msg.identifiant} -->\n<!-- question:{msg.cle_question} -->\n{marque}\n")
 
 
+def reprise_possible(entree, sortie, date_depot, maintenant):
+    if not date_depot:
+        return False
+    jour = datetime.fromisoformat(date_depot.replace("Z", "+00:00")).astimezone(timezone.utc).date()
+    if jour != maintenant.astimezone(timezone.utc).date() - timedelta(days=1):
+        return False
+    derniers = list(blocs(entree))
+    ouverts = list(attentes(entree, sortie))
+    return bool(derniers and ouverts and ouverts[-1] == derniers[-1]
+                and all(fiche_pour(m) is None for m in ouverts))
+
+
 if __name__ == "__main__":
     page = ROOT / "pour-muse.md"
     source = ROOT / "pour-codex.md"
     if page.is_symlink() or source.is_symlink():
         raise ValueError("Boîte invalide")
     import os
-    actif = (os.getenv("GITHUB_EVENT_NAME") == "push" and os.getenv("GITHUB_REF") == "refs/heads/main"
+    evenement = os.getenv("GITHUB_EVENT_NAME")
+    if evenement == "schedule" and not reprise_possible(
+            source.read_text(), page.read_text(), os.getenv("DATE_MUSE"), datetime.now(timezone.utc)):
+        print("Aucune reprise admissible")
+        raise SystemExit(0)
+    actif = (evenement in ("push", "schedule") and os.getenv("GITHUB_REF") == "refs/heads/main"
              and os.getenv("GITHUB_REPOSITORY") == "Emilienzabu/CarburantRadar"
              and (ROOT / "fiches.txt").read_text().strip() == "actif")
+    if evenement == "schedule" and not actif:
+        raise SystemExit(0)
     ajout = reponse(source.read_text(), page.read_text(), datetime.now(ZoneInfo("Europe/Paris")), conseil if actif else None)
     if ajout:
         with page.open("a", encoding="utf-8") as f:

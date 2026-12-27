@@ -101,3 +101,16 @@ class Diagnostic(unittest.TestCase):
         self.assertNotIn("test-01", ajout)
         self.assertEqual(reponse(entree, ajout, NOW, assistant), "")
         assistant.assert_called_once()
+
+    def test_reprise_unique_apres_minuit_utc(self):
+        from datetime import datetime, timezone
+        from reponse import reprise_possible
+        maintenant = datetime(2026, 12, 28, 0, 17, tzinfo=timezone.utc)
+        def eligible(entree=M, sortie="", date="2026-12-27T21:22:39Z"):
+            return reprise_possible(entree, sortie, date, maintenant)
+        self.assertTrue(eligible())
+        self.assertFalse(eligible(date="2026-12-28T00:01:00Z"))
+        self.assertFalse(eligible(date="2026-12-26T23:59:00Z"))
+        self.assertFalse(eligible(sortie=reponse(M, "", NOW, lambda _: "Conseil")))
+        self.assertFalse(eligible(M+"Résolu\n"))
+        self.assertFalse(eligible(M+M.replace("test-01","test-02").replace("Quel test vidéo ?", "Aucune question.")))
