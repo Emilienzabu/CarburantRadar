@@ -31,6 +31,7 @@ def attendus(maintenant):
 def controle(runs, maintenant, lire=etapes):
     preuves = {}
     details = {}
+    partiels = {}
     lignes = []
     erreurs = []
     for run in runs:
@@ -55,8 +56,15 @@ def controle(runs, maintenant, lire=etapes):
                 for periode in ("matin", "soir"):
                     if f"Créneau confirmé du {periode}" in noms:
                         jour = heure.astimezone(ZoneInfo("Europe/Paris")).date()
-                        details.setdefault((jour, periode, plateforme), lien)
+                        details.setdefault((jour, periode, plateforme), set()).add(lien)
         if "Confirmation partielle dans ce reçu" in noms:
+            periodes = [p for p in ("matin", "soir") if f"Créneau confirmé du {p}" in noms]
+            cle = (heure.astimezone(ZoneInfo("Europe/Paris")).date(), periodes[0]) if len(periodes) == 1 else None
+            partiels[lien] = cle
+    for lien, cle in partiels.items():
+        if cle and all((*cle, plateforme) in details for plateforme in PLATEFORMES):
+            lignes.append(f"- [Reçu partiel]({lien}) — les deux plateformes sont désormais confirmées pour ce créneau.")
+        else:
             lignes.append(f"- [Reçu partiel]({lien}) — vérifier avant toute intervention.")
             print("::warning::Reçu partiel à examiner")
     for plateforme in PLATEFORMES:
@@ -72,9 +80,13 @@ def controle(runs, maintenant, lire=etapes):
     for jour, periode in attendus(maintenant):
         for plateforme in PLATEFORMES:
             nom = f"{jour:%d/%m} {periode} · {plateforme}"
-            lien = details.get((jour, periode, plateforme))
-            if lien:
-                lignes.append(f"- [{nom} confirmé]({lien})")
+            liens = sorted(details.get((jour, periode, plateforme), ()))
+            if len(liens) > 1:
+                references = ", ".join(f"[contrôle {i}]({url})" for i, url in enumerate(liens, 1))
+                lignes.append(f"- {nom} confirmé par plusieurs contrôles — {references}. "
+                              "Comparer les identifiants des vidéos avant de conclure à un doublon.")
+            elif liens:
+                lignes.append(f"- [{nom} confirmé]({liens[0]})")
             elif "lecture GitHub" in erreurs:
                 lignes.append(f"- {nom} — contrôle incomplet")
             else:

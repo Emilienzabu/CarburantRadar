@@ -79,3 +79,24 @@ class Surveillance(unittest.TestCase):
         self.assertEqual(creneau_confirme([dict(YT,categorie="astuce")],jour),"matin")
         self.assertIsNone(creneau_confirme([YT],"2026-12-24"))
         self.assertIsNone(creneau_confirme([dict(YT,publication_source="apercu")],jour))
+
+    def test_partiel_complete_sur_le_meme_creneau_seulement(self):
+        from controle_plateformes import controle
+        from unittest.mock import patch
+        now = dt.datetime(2026, 12, 29, 17, 43, tzinfo=dt.timezone.utc)
+        runs = [dict(databaseId=i, createdAt=now.replace(hour=h).isoformat(),
+                     status="completed", conclusion="success") for i,h in [(1,7),(2,8),(3,17)]]
+        ig = "Confirmation Instagram par le Worker"
+        yt = "Confirmation YouTube par le Worker"
+        matin, soir = "Créneau confirmé du matin", "Créneau confirmé du soir"
+        lire = {1:{ig, matin, "Confirmation partielle dans ce reçu"},
+                2:{ig,yt,matin}, 3:{ig,yt,soir}}
+        with patch("builtins.print") as alerte:
+            lignes, erreurs = controle(runs[::-1], now, lire.get)
+            alerte.assert_not_called()
+            self.assertFalse(erreurs)
+            self.assertIn("plusieurs contrôles", str(lignes))
+            self.assertIn("désormais confirmées", str(lignes))
+            _, erreurs = controle(runs[::2], now, lire.get)
+            alerte.assert_called_once()
+            self.assertEqual(erreurs, ["29/12 matin · YouTube"])
