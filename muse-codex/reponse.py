@@ -94,8 +94,14 @@ def conseil(msg, ouvrir=None):
         return ""
     classement = "classement" in question and any(
         mot in question for mot in ("montage", "litres", "curseur", "station", "animation"))
+    if ouvrir is None:
+        def ouvrir(url, timeout):
+            requete = urllib.request.Request(url, headers={
+                "User-Agent": "CarburantRadar-Muse/1.0 (+https://github.com/Emilienzabu/CarburantRadar)"
+            })
+            return urllib.request.urlopen(requete, timeout=timeout)
     try:
-        with (ouvrir or urllib.request.urlopen)(url, timeout=65) as r:
+        with ouvrir(url, timeout=65) as r:
             if r.status == 204:
                 return ""
             if r.status != 200 or r.geturl() != url:
