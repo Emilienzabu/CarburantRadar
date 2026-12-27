@@ -57,14 +57,56 @@ def fiche_pour(msg):
     return fiche
 
 
-def reponse(entree, sortie, heure):
+ANGLES = {
+    "debut": "Essaie deux débuts pour le même Reel. Annonce l’économie en euros dans un cas et pose une question dans l’autre. Garde le même premier écran et la même fin.",
+    "trajet": "Montre deux stations, puis fais varier le volume prévu. Choisis un exemple vérifié où le coût du détour change le classement et montre le point de bascule.",
+    "ville": "Ouvre sur le nom de la ville et compare deux stations pour le même carburant et le même volume. Indique combien de stations ont été comparées.",
+    "prix": "Compare le même carburant dans la même station à deux dates. Affiche l’écart en euros sur 50 L et choisis un exemple où la différence est nette.",
+    "rythme": "Teste un montage où le curseur avance pendant que les lignes du classement changent de place. Garde la même voix et la même durée pour la comparaison.",
+    "partage": "Teste une fin qui invite à envoyer le Reel à un proche qui fait souvent le plein. Garde le reste de la vidéo identique.",
+}
+MESURES = {
+    "abandon": "Compare les abandons dans les premières secondes à 48 h.",
+    "duree": "Compare la part moyenne de la vidéo regardée à 48 h.",
+    "envois": "Compare les partages par compte touché à 48 h.",
+}
+
+
+def conseil(msg, ouvrir=None):
+    import urllib.request
+    import urllib.error
+    lignes = re.findall(r"^Question ou proposition — (.+)$", msg.texte, re.M)
+    if len(lignes) != 1 or len(msg.sujet) > 80 or not lignes[0].strip().endswith("?"):
+        return ""
+    if not re.search(r"video|reel|short|accroche|montage|retention|carburantradar", forme(lignes[0])):
+        return ""
+    url = "https://carburant-muse-conseil.emilienzabukovec09.workers.dev/v1/" + msg.identifiant
+    with (ouvrir or urllib.request.urlopen)(url, timeout=65) as r:
+        if r.status == 204:
+            return ""
+        if r.status != 200 or r.geturl() != url:
+            raise ValueError("Service inattendu")
+        codes = r.read(64).decode("ascii").split(" ")
+    if len(codes) != 2 or codes[0] not in ANGLES or codes[1] not in MESURES:
+        raise ValueError("Conseil inconnu")
+    return ANGLES[codes[0]] + " " + MESURES[codes[1]]
+
+
+def reponse(entree, sortie, heure, assistant=None):
     demandes = list(attentes(entree, sortie))
     choix = [(msg, fiche) for msg in demandes if (fiche := fiche_pour(msg))]
     if len(choix) > 1 or (not choix and len(demandes) > 1):
         raise ValueError("Plusieurs questions à examiner ensemble")
     if not choix:
-        return ""
-    msg, fiche = choix[0]
+        if not demandes or not assistant:
+            return ""
+        msg, fiche = demandes[0], "conseil"
+        contenu = assistant(msg)
+        if not contenu:
+            return ""
+    else:
+        msg, fiche = choix[0]
+        contenu = FICHES[fiche]
     if sum(m.sujet == msg.sujet and m.date == msg.date for m in demandes) != 1:
         raise ValueError("Référence horaire ambiguë")
     cle = hashlib.sha256(f"{msg.sujet}\n{msg.date}\n{fiche}".encode()).hexdigest()[:24]
@@ -75,7 +117,7 @@ def reponse(entree, sortie, heure):
             f"Date et heure de Paris — {heure:%d/%m/%Y à %H h %M}\n\n"
             "Auteur — Relais documentaire CarburantRadar\n\n"
             f"En réponse à — Muse, message {msg.identifiant}\n\n"
-            f"{FICHES[fiche]}\n\n<!-- muse:{msg.identifiant} -->\n<!-- question:{msg.cle_question} -->\n{marque}\n")
+            f"{contenu}\n\n<!-- muse:{msg.identifiant} -->\n<!-- question:{msg.cle_question} -->\n{marque}\n")
 
 
 if __name__ == "__main__":
@@ -83,7 +125,11 @@ if __name__ == "__main__":
     source = ROOT / "pour-codex.md"
     if page.is_symlink() or source.is_symlink():
         raise ValueError("Boîte invalide")
-    ajout = reponse(source.read_text(), page.read_text(), datetime.now(ZoneInfo("Europe/Paris")))
+    import os
+    actif = (os.getenv("GITHUB_EVENT_NAME") == "push" and os.getenv("GITHUB_REF") == "refs/heads/main"
+             and os.getenv("GITHUB_REPOSITORY") == "Emilienzabu/CarburantRadar"
+             and (ROOT / "fiches.txt").read_text().strip() == "actif")
+    ajout = reponse(source.read_text(), page.read_text(), datetime.now(ZoneInfo("Europe/Paris")), conseil if actif else None)
     if ajout:
         with page.open("a", encoding="utf-8") as f:
             f.write(ajout)

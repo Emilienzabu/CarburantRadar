@@ -54,3 +54,18 @@ La veille s’arrête avec Ctrl+C ou à l’arrêt de la machine. Elle lit les f
 Alternative à Ollama pour un modèle GGUF déjà téléchargé depuis [Qwen](https://huggingface.co/Qwen/Qwen3-4B-GGUF) avec [llama.cpp](https://github.com/ggml-org/llama.cpp) installé. Démarrer `llama-server -m Qwen3-4B-Q4_K_M.gguf --host 127.0.0.1 --port 18189 -c 16384 -np 1 --reasoning off` puis ajouter `--llama` à la commande de veille. Les performances dépendent de la RAM et du processeur. Le délai maximal de réponse du client est de dix minutes.
 
 Pour préparer une veille sans ordinateur allumé, voir le [service privé facultatif](../workers/muse/README.md). Il reste à déployer après validation des conditions de gratuité.
+
+## Relais éditorial autonome
+
+Sur un push dans la boîte de Muse sur main, les fiches exactes restent prioritaires.
+Pour une question vidéo ouverte unique, reponse.py transmet seulement son empreinte
+au Worker carburant-muse-conseil. Celui-ci relit les deux boîtes publiques et
+sélectionne un angle et une mesure. GitHub assemble uniquement des phrases
+validées, revérifie les entrées et écrit dans pour-muse.md. Un choix absent ou
+inconnu suspend la réponse. Les demandes hors catalogue peuvent rester ouvertes.
+Le Worker utilise un Durable Object SQLite Quota (liaison QUOTA) et Workers AI
+(liaison AI), sans jeton GitHub ni accès aux brouillons privés. Deux réservations
+par jour UTC au maximum pour ce service, indépendamment du relais privé.
+Un identifiant déjà réservé ne déclenche aucun deuxième appel au modèle.
+Le lancement manuel ne sollicite pas ce service. Pour suspendre les réponses
+GitHub, remettre fiches.txt en simulation. Les contrôles Codex sont indépendants.
