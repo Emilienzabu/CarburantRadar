@@ -19,3 +19,15 @@ class Resultat(unittest.TestCase):
         row=dict(sujet=ref,id_video="2026-12-27:soir")
         self.assertIsNone(choisir(d,jour,[row],[]))
         self.assertIsNone(choisir(d,jour,[row],[dict(row,plateforme='instagram',video_id='123')]))
+
+    def test_controle(self):
+        from datetime import datetime, timezone, timedelta
+        from suivi_concours import auditer
+        t=datetime(2026,12,27,17,tzinfo=timezone.utc)
+        r=dict(id_video="2026-12-27:soir",sujet="concours-2026-12-20",sha256="test")
+        pubs=[dict(r,plateforme=p,video_id=p,publie_le=t.isoformat()) for p in ['instagram','youtube']]
+        self.assertEqual(auditer([r],pubs,[],t),[])
+        for cas in (pubs[:1],pubs+pubs,pubs[:1]+[dict(pubs[1],sha256="autre")]):
+            self.assertTrue(auditer([r],cas,[],t))
+        self.assertEqual(len(auditer([r],pubs,[],t+timedelta(days=2))),2)
+        self.assertFalse(auditer([r],pubs,[dict(p,vues=0) for p in pubs],t+timedelta(days=2)))

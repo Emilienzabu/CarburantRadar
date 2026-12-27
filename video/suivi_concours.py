@@ -43,3 +43,35 @@ def choisir(d, jour, lignes, publications):
             or any(c not in '_. -' and unicodedata.category(c)[0] not in 'LMN' for c in nom)):
         raise ValueError("Pseudo public invalide")
     return nom, debut, sujet
+
+
+def auditer(reservations, publications, mesures, maintenant):
+    """Contrôle après archivage, sans aucun chemin vers l'envoi."""
+    incidents = []
+    vus = set()
+    for r in reservations:
+        ref = r.get("sujet") or ""
+        if not ref.startswith("concours-"):
+            continue
+        slot = r["id_video"]
+        age = (maintenant.astimezone(PARIS).date()-datetime.fromisoformat(slot[:10]).date()).days
+        if not 0 <= age <= 30:
+            continue
+        if ref in vus:
+            incidents.append(f"{slot} : édition réservée plusieurs fois")
+        vus.add(ref)
+        for plateforme in ("youtube", "instagram"):
+            recus = [p for p in publications if p.get("id_video")==slot and p.get("plateforme")==plateforme]
+            if len(recus)!=1 or not recus[0].get("video_id") or recus[0].get("sha256")!=r["sha256"]:
+                incidents.append(f"{slot} {plateforme} : reçu manquant, divergent ou multiple")
+                continue
+            p = recus[0]
+            delai = maintenant - datetime.fromisoformat(p["publie_le"].replace("Z","+00:00"))
+            if delai >= timedelta(hours=36) and not any(
+                m.get("plateforme")==plateforme and m.get("video_id")==p["video_id"]
+                and isinstance(m.get("vues"),int) for m in mesures
+            ):
+                incidents.append(f"{slot} {plateforme} : aucune mesure disponible après 36 h")
+            else:
+                print(f"{slot} concours {plateforme} : référence et empreinte confirmées.")
+    return incidents

@@ -120,6 +120,11 @@ def main():
             if relu.get("indicateurs", {}).get("bilan_hebdomadaire") != resultat["indicateurs"]["bilan_hebdomadaire"]:
                 raise RuntimeError("Le bilan privé n’a pas pu être vérifié")
             print("Bilan hebdomadaire privé enregistré et relu.")
+            from suivi_concours import auditer
+            incidents = auditer(list(pages(session, "editorial")), list(pages(session, "publications")),
+                                mesures, datetime.now(timezone.utc))
+            if incidents:
+                raise SystemExit("Contrôle concours, aucun renvoi automatique : " + " / ".join(incidents))
 
 
 if __name__ == "__main__":
