@@ -1,6 +1,6 @@
 # SEO_REPORT — pages générées
 
-Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 27/12/2026 22:09 UTC. Rapport déterministe (aucun horodatage de génération).
+Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 27/12/2026 22:37 UTC. Rapport déterministe (aucun horodatage de génération).
 
 ## Volumétrie
 
@@ -27,12 +27,12 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 ## Espagne (pages enrichies)
 
 - Source : API officielle du Ministerio ; 11514 stations exploitables ; données du 27/12/2026 21:00 UTC.
+- **API indisponible : dernier jeu de données valide en cache utilisé (0.0 j)** : HTTPError: HTTP Error 503: Service Unavailable
 - Pages villes : 461 dont 460 indexables (358 ajoutées automatiquement) ; pages provinces : 50.
 
 ## Italie (pages enrichies)
 
 - Source : CSV du MIMIT ; 21413 stations exploitables ; données du 26/12/2026 07:59 UTC.
-- **Source indisponible : dernier jeu de données valide en cache utilisé (1.6 j)** : RuntimeError: Téléchargement impossible de prezzo_alle_8.csv (<urlopen error timed out>)
 - Pages villes : 816 dont 816 indexables (713 ajoutées automatiquement) ; pages provinces : 107.
 
 ## IndexNow (Bing, Yandex, Naver, Seznam)
