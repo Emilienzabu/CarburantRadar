@@ -131,8 +131,8 @@ def check_layout(browser, profile, options):
 
 def check_localized_apps(browser):
     for path, fuel, title in [
-        ("/espagne/", "SP98", "Análisis"),
-        ("/italie/", "Gasolio", "Analisi"),
+        ("/espagne/", "SP98", "Análisis de precios"),
+        ("/italie/", "Gasolio", "Analisi dei prezzi"),
     ]:
         with browser.new_context(viewport={"width": 390, "height": 844}, service_workers="block") as context:
             page, dialogs = setup(context, path)
@@ -140,9 +140,10 @@ def check_localized_apps(browser):
             page.locator("#page-trajet").get_by_role("radio", name=fuel, exact=True).check()
             expect(page.locator("#trajetCarb")).to_be_hidden()
             page.locator("#nav-analyse").click()
-            expect(page.locator(".cr-ui-notice").get_by_text(title, exact=True)).to_be_visible()
+            expect(page.locator("#nav-analyse")).to_have_attribute("aria-current", "page")
+            expect(page.locator("#page-analyse").get_by_text(title, exact=True)).to_be_visible()
             assert not dialogs
-            print(f"{path} : sélection du carburant et notification localisée")
+            print(f"{path} : sélection du carburant et analyse localisée")
 
 
 def check_localized_swipes(browser, path, profile, options):
@@ -191,6 +192,12 @@ def check_localized_swipes(browser, path, profile, options):
         fuel = page.locator("#trajetCarb").input_value()
         drag(x, y, -110)
         expect(page.locator("html")).not_to_have_class(pattern("cr-swipe-active"))
+        active("analyse")
+        expect(page.locator("#page-analyse")).to_be_visible()
+        drag(x, y, -110)
+        expect(page.locator("html")).not_to_have_class(pattern("cr-swipe-active"))
+        active("analyse")
+        drag(x, y, 130)
         active("trajet")
         expect(page.locator("#page-analyse")).to_be_hidden()
         expect(page.locator(".cr-ui-notice")).to_have_count(0)
