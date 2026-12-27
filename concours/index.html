@@ -58,8 +58,9 @@
           <span class="step-icon" aria-hidden="true">✓</span>
           <div>
             <label for="contest-instagram">Ton pseudo Instagram</label>
-            <input id="contest-instagram" name="instagram" placeholder="@tonpseudo" maxlength="31" autocapitalize="none" spellcheck="false" aria-describedby="instagram-help" required>
+            <input id="contest-instagram" name="instagram" placeholder="@tonpseudo ou lien du profil" autocomplete="off" autocorrect="off" maxlength="31" autocapitalize="none" spellcheck="false" aria-describedby="instagram-help" required>
             <small id="instagram-help">On vérifiera que ce compte est abonné à CarburantRadar avant le tirage.</small>
+            <label class="follow-check" style="font-size:.9rem;font-weight:400"><input type="checkbox" id="remember-ig">Mémoriser ce pseudo sur cet appareil</label>
           </div>
         </div>
         <div class="entry-step">
@@ -84,6 +85,6 @@
       <p id="retour" role="status" hidden></p>
     </section>
   </main>
-  <script src="inscription.js?v=direct" defer></script>
+  <script src="inscription.js?v=profil1" defer></script>
 </body>
 </html>

@@ -9,6 +9,46 @@
     dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Paris',
   });
 
+  const ig = document.getElementById('contest-instagram');
+  const remember = document.getElementById('remember-ig');
+  const key = 'cr_concours_instagram_v1';
+  const handle = /^@?[a-z0-9._]{1,30}$/i;
+
+  ig.addEventListener('paste', event => {
+    const value = event.clipboardData?.getData('text/plain')?.trim();
+    if (!value) return;
+    if (handle.test(value)) {
+      event.preventDefault();
+      ig.value = value;
+      ig.setCustomValidity('');
+      return;
+    }
+    const match = value.match(/^(?:https?:\/\/)?(?:www\.|m\.)?instagram\.com\/([a-z0-9._]{1,30})\/?(?:[?#].*)?$/i);
+    event.preventDefault();
+    if (!match || /^(?:p|reels?|stories|explore|accounts|direct|share|tv|about|developer|help|\.+)$/i.test(match[1])) {
+      ig.setCustomValidity('Colle ton pseudo ou le lien de ton profil Instagram.');
+      ig.reportValidity();
+      return;
+    }
+    ig.value = '@' + match[1];
+    ig.setCustomValidity('');
+  });
+  ig.addEventListener('input', () => ig.setCustomValidity(''));
+  remember.addEventListener('change', () => {
+    if (!remember.checked) {
+      try { localStorage.removeItem(key); } catch {}
+    }
+  });
+  function restore() {
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved && handle.test(saved) && !ig.value) {
+        ig.value = saved;
+        remember.checked = true;
+      }
+    } catch { remember.parentElement.hidden = true; }
+  }
+
   function show(message) {
     feedback.textContent = message;
     feedback.hidden = false;
@@ -32,6 +72,7 @@
       }
       heading.textContent = 'Inscriptions ouvertes';
       calendar.textContent = 'Clôture le ' + format.format(edition.closesAt) + ' (heure de Paris).';
+      restore();
       form.hidden = false;
     } catch {
       // The public page keeps its default closed state if the service is unreachable.
@@ -43,11 +84,16 @@
     button.disabled = true;
     try {
       const {email, name, instagram, follows} = form.elements;
+      const pseudo = instagram.value.trim();
+      const save = remember.checked;
       const response = await post('enter', {
-        email: email.value, name: name.value, instagram: instagram.value, follows: follows.checked,
+        email: email.value, name: name.value, instagram: pseudo, follows: follows.checked,
       });
       const result = await response.json();
       if (response.ok && result.registered === true) {
+        if (save && remember.checked && handle.test(pseudo)) {
+          try { localStorage.setItem(key, pseudo); } catch {}
+        }
         form.hidden = true;
         show('Ta demande de participation est prise en compte. Ton abonnement Instagram sera vérifié avant le tirage.');
       } else if (result.error === 'contest_closed') {
