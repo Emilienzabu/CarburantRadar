@@ -57,3 +57,25 @@ class Surveillance(unittest.TestCase):
         self.assertEqual(erreurs, ["lecture GitHub"])
         self.assertIn("Instagram confirmé", str(lignes))
         self.assertIn("YouTube — contrôle incomplet", str(lignes))
+
+    def test_preuves_separees_par_creneau(self):
+        from controle_plateformes import controle, attendus
+        now = dt.datetime(2026, 12, 29, 17, 43, tzinfo=dt.timezone.utc)
+        self.assertEqual(list(attendus(now-dt.timedelta(minutes=4)))[1][0], dt.date(2026,12,28))
+        runs = [dict(databaseId=i, createdAt=now.replace(hour=h).isoformat(),
+                     status="completed", conclusion="success") for i,h in [(1,7),(2,17)]]
+        ig = "Confirmation Instagram par le Worker"
+        yt = "Confirmation YouTube par le Worker"
+        lire = {1:{ig,yt,"Créneau confirmé du matin"},2:{ig,"Créneau confirmé du soir"}}
+        self.assertEqual(controle(runs,now,lire.get)[1],["29/12 soir · YouTube"])
+        lire[2].add(yt)
+        self.assertFalse(controle(runs,now,lire.get)[1])
+        self.assertEqual(len(controle(runs[:1],now,lire.get)[1]),2)
+
+    def test_recu_du_jour_uniquement(self):
+        from relais import creneau_confirme
+        from test_relais import YT
+        jour = "2026-12-23"
+        self.assertEqual(creneau_confirme([dict(YT,categorie="astuce")],jour),"matin")
+        self.assertIsNone(creneau_confirme([YT],"2026-12-24"))
+        self.assertIsNone(creneau_confirme([dict(YT,publication_source="apercu")],jour))

@@ -78,11 +78,22 @@ def ajouter(page, lignes, run):
     return page
 
 
+def creneau_confirme(lignes, date_controle):
+    if not confirmations(lignes):
+        return None
+    slot = next(l.get("id_video") for l in lignes if l.get("publication_source") == "confirmation_worker")
+    for periode in ("matin", "soir"):
+        if slot == f"{date_controle}:{periode}":
+            return periode
+    return None
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("fichier", type=Path)
     parser.add_argument("run")
     parser.add_argument("--appliquer", action="store_true")
+    parser.add_argument("--jour")
     parser.add_argument("--bilan", type=Path)
     args = parser.parse_args()
     if args.fichier.is_symlink() or args.fichier.stat().st_size > 65536:
@@ -96,6 +107,9 @@ if __name__ == "__main__":
     if args.bilan:
         with args.bilan.open("a") as sortie:
             plateformes = confirmations(lignes)
+            periode = creneau_confirme(lignes, args.jour) if args.jour else None
+            if periode:
+                print(f"periode={periode}", file=sortie)
             etat = ("aucune", "partiel", "complet")[len(plateformes)]
             print(f"etat={etat}", file=sortie)
             for plateforme in plateformes:

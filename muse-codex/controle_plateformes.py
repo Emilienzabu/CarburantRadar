@@ -2,6 +2,7 @@
 import datetime as dt
 import json
 import subprocess
+from zoneinfo import ZoneInfo
 
 PLATEFORMES = ("Instagram", "YouTube")
 # Les anciens contrôles ne distinguaient pas les confirmations par plateforme.
@@ -16,8 +17,20 @@ def etapes(numero):
             if step["conclusion"] == "success"}
 
 
+def attendus(maintenant):
+    # Horaires UTC de video-du-jour.yml, avec une heure de marge.
+    utc = maintenant.astimezone(dt.timezone.utc)
+    for periode, heure in (("matin", 6), ("soir", 16)):
+        cible = utc.replace(hour=heure, minute=40, second=0, microsecond=0)
+        if utc < cible + dt.timedelta(hours=1):
+            cible -= dt.timedelta(days=1)
+        if cible.date() >= dt.date(2026, 12, 28):
+            yield cible.date(), periode
+
+
 def controle(runs, maintenant, lire=etapes):
     preuves = {}
+    details = {}
     lignes = []
     erreurs = []
     for run in runs:
@@ -39,6 +52,10 @@ def controle(runs, maintenant, lire=etapes):
         for plateforme in PLATEFORMES:
             if f"Confirmation {plateforme} par le Worker" in noms:
                 preuves.setdefault(plateforme, lien)
+                for periode in ("matin", "soir"):
+                    if f"Créneau confirmé du {periode}" in noms:
+                        jour = heure.astimezone(ZoneInfo("Europe/Paris")).date()
+                        details.setdefault((jour, periode, plateforme), lien)
         if "Confirmation partielle dans ce reçu" in noms:
             lignes.append(f"- [Reçu partiel]({lien}) — vérifier avant toute intervention.")
             print("::warning::Reçu partiel à examiner")
@@ -52,4 +69,15 @@ def controle(runs, maintenant, lire=etapes):
         else:
             lignes.append(f"- {plateforme} — aucune confirmation automatique depuis 26 h")
             erreurs.append(plateforme)
+    for jour, periode in attendus(maintenant):
+        for plateforme in PLATEFORMES:
+            nom = f"{jour:%d/%m} {periode} · {plateforme}"
+            lien = details.get((jour, periode, plateforme))
+            if lien:
+                lignes.append(f"- [{nom} confirmé]({lien})")
+            elif "lecture GitHub" in erreurs:
+                lignes.append(f"- {nom} — contrôle incomplet")
+            else:
+                lignes.append(f"- {nom} — confirmation manquante")
+                erreurs.append(nom)
     return lignes, erreurs
