@@ -31,4 +31,14 @@ class Reprise(unittest.TestCase):
         api.assert_not_called()
 
     def test_nouvelle_question_absente_de_la_veille(self):
-        self.assertFalse(self.choisir(M+M.replace("test-01","test-03")))
+        nouvelle = M.replace("2026-12-23-test-01", "2026-12-24-test-03")
+        entree = M + nouvelle
+        cible = self.choisir(entree)
+        self.assertEqual(cible, next(blocs(M)).identifiant)
+        ajout = reponse(entree, "", NOW, lambda _: "Conseil", reprise=True, identifiant=cible)
+        self.assertIn("test-01", ajout)
+        self.assertNotIn("test-03", ajout)
+        self.assertFalse(self.choisir(entree, ajout))
+        self.assertFalse(reponse(entree, ajout, NOW, lambda _: "Conseil", reprise=True, identifiant=cible))
+        self.assertFalse(self.choisir(nouvelle))
+        self.assertFalse(self.choisir(M + M.replace("09 h 12", "09 h 30")))

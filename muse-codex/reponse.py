@@ -158,8 +158,13 @@ def conseil(msg, ouvrir=None):
     return angle + " " + MESURES[codes[1]]
 
 
-def reponse(entree, sortie, heure, assistant=None, *, reprise=False):
+def reponse(entree, sortie, heure, assistant=None, *, reprise=False, identifiant=None):
     demandes = list(attentes(entree, sortie))
+    if reprise and identifiant is not None:
+        cible = cible_reprise(entree, sortie, identifiant)
+        if not cible:
+            return ""
+        demandes = [cible]
     choix = [(msg, fiche) for msg in demandes if (fiche := fiche_pour(msg))]
     if len(choix) > 1 or (not choix and demandes and sum(m.sujet == demandes[-1].sujet for m in demandes) > 1):
         raise ValueError("Plusieurs questions à examiner ensemble")
@@ -195,11 +200,13 @@ def reponse(entree, sortie, heure, assistant=None, *, reprise=False):
             f"{contenu}\n\n<!-- muse:{msg.identifiant} -->\n<!-- question:{msg.cle_question} -->\n{marque}\n")
 
 
-def cible_reprise(entree, sortie):
+def cible_reprise(entree, sortie, identifiant=None):
     ouverts = list(attentes(entree, sortie))
     if not ouverts or any(fiche_pour(m) is not None for m in ouverts):
         return None
-    cible = ouverts[-1]
+    cible = next((m for m in reversed(ouverts) if identifiant is None or m.identifiant == identifiant), None)
+    if not cible:
+        return None
     if sum(m.sujet == cible.sujet for m in ouverts) != 1:
         return None
     return cible
@@ -212,7 +219,7 @@ def reprise_possible(entree, sortie, date_depot, maintenant, archive=None):
     veille = maintenant.astimezone(timezone.utc).date() - timedelta(days=1)
     if depot.astimezone(timezone.utc).date() != veille:
         return False
-    cible = cible_reprise(entree, sortie)
+    cible = cible_reprise(archive if archive is not None else entree, sortie)
     if not cible:
         return False
     if archive is None:
@@ -220,7 +227,7 @@ def reprise_possible(entree, sortie, date_depot, maintenant, archive=None):
     # La journée UTC peut recouvrir deux dates parisiennes. Seul un message
     # inchangé et déjà ouvert à la fin de cette journée peut être repris.
     jours = {veille.isoformat(), (veille + timedelta(days=1)).isoformat()}
-    return cible.sujet[:10] in jours and cible in attentes(archive, sortie)
+    return cible.sujet[:10] in jours and cible == cible_reprise(entree, sortie, cible.identifiant)
 
 
 if __name__ == "__main__":
@@ -231,7 +238,7 @@ if __name__ == "__main__":
     import os
     evenement = os.getenv("GITHUB_EVENT_NAME")
     if evenement == "schedule":
-        cible = cible_reprise(source.read_text(), page.read_text())
+        cible = cible_reprise(source.read_text(), page.read_text(), os.getenv("CIBLE_MUSE"))
         if not cible or cible.identifiant != os.getenv("CIBLE_MUSE"):
             print("Aucune reprise admissible")
             raise SystemExit(0)
@@ -241,7 +248,7 @@ if __name__ == "__main__":
     if evenement == "schedule" and not actif:
         raise SystemExit(0)
     ajout = reponse(source.read_text(), page.read_text(), datetime.now(ZoneInfo("Europe/Paris")), conseil if actif else None,
-                    reprise=evenement == "schedule")
+                    reprise=evenement == "schedule", identifiant=os.getenv("CIBLE_MUSE"))
     if ajout:
         with page.open("a", encoding="utf-8") as f:
             f.write(ajout)

@@ -26,10 +26,19 @@ export async function choix(env,id,lecture=boite,signal=()=>{}){
     fin(ancien.choix==='STOP'?'refus':ancien.choix==='INVALID'?'format':'reservation');
   const {questions}=await lecture();
   if(!questions.length) return fin('absente');
-  const derniere=questions.at(-1);
+  let derniere=questions.at(-1);
+  if(derniere.id!==id){
+    // GitHub vérifie aussi la présence du message dans la copie de la veille.
+    const recente=questions.find(m=>m.id===id);
+    const jour=recente?.sujet?.slice(0,10);
+    const aujourdHui=new Date().toISOString().slice(0,10);
+    const hier=new Date(Date.now()-86400000).toISOString().slice(0,10);
+    if(!recente || ![hier,aujourdHui].includes(jour) ||
+       derniere.sujet?.slice(0,10)!==aujourdHui) return fin('decalage');
+    derniere=recente;
+  }
   if(questions.length>1 && (!derniere.sujet ||
       questions.filter(m=>m.sujet===derniere.sujet).length!==1)) return fin('multiple');
-  if(derniere.id!==id) return fin('decalage');
   const q=derniere.question;
   if(q.length>600 || /@|https?:|www\.|[<>]|\d{7}|secret|token|password|ignore|mot de passe/i.test(q)
      || !/vidéo|video|reel|short|accroche|montage|rétention|carburantradar/i.test(q)) return fin('filtre');

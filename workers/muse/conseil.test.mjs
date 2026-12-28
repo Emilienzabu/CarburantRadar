@@ -98,3 +98,13 @@ test('lecture du texte final uniquement, rejet des sorties tronquées ou ambigu�
     assert.equal(await choix(env,'a',lire('a')),attendu);
   }
 });
+
+test('reprise de la veille malgré une question du jour',async()=>{
+  const env=contexte();
+  const jour=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10);
+  const questions=[2,1,0].map(n=>({id:String(n),sujet:jour(n)+'-test-01',question:'Quel montage vidéo ?'}));
+  const appel=id=>choix(env,id,async()=>({questions}));
+  assert.equal(await appel('2'),null);
+  assert.equal(await appel('1'),'rythme duree');
+  assert.equal(env.appels(),1);
+});

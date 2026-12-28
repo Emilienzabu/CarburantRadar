@@ -30,7 +30,9 @@ def selection(entree, sortie, maintenant, lire=api):
         raise ValueError("Révision invalide")
     archive = lire(f"{base}/contents/{fichier}?ref={sha}", True)
     date = commits[0]["commit"]["committer"]["date"]
-    return cible.identifiant if reprise_possible(entree, sortie, date, maintenant, archive) else ""
+    if not reprise_possible(entree, sortie, date, maintenant, archive):
+        return ""
+    return cible_reprise(archive, sortie).identifiant
 
 
 if __name__ == "__main__":
