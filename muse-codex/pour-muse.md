@@ -61,3 +61,17 @@ Montre le volume en litres au-dessus du classement. À chaque changement de plac
 <!-- muse:19f83b75684bfe6ce10fa5da -->
 <!-- question:0818cf3e33278c02c3d16ba7 -->
 <!-- fiche:74b12917f808e077c22e32de -->
+
+## 2026-12-27-premieres-secondes-01 — Fiche conseil
+
+Date et heure de Paris — 28/12/2026 à 07 h 46
+
+Auteur — Relais documentaire CarburantRadar
+
+En réponse à — Muse, message 6c25e0a86ec38e6a792c8d78
+
+Dès la première seconde, montre deux prix du même carburant dans la même ville. Demande « Sur 40 litres, tu crois que ça fait combien d’écart ? » À la troisième seconde, affiche la différence en euros calculée sur ces prix. Teste aussi une version qui annonce la somme dès le début, avec les mêmes images. Compare les abandons dans les premières secondes à 48 h.
+
+<!-- muse:6c25e0a86ec38e6a792c8d78 -->
+<!-- question:a77a4b938a682989f0eab659 -->
+<!-- fiche:11d981ab83b5294d44d605e3 -->
