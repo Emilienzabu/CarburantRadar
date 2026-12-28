@@ -5,6 +5,7 @@ import os
 import subprocess
 from pathlib import Path
 from controle_plateformes import controle
+from doublons import verifier
 from brouillon import en_attente
 
 ROOT = Path(__file__).resolve().parent
@@ -60,6 +61,10 @@ def main():
         bilan.append(f"- {nom} — {etat}")
         if etat != "OK":
             erreurs.append(nom)
+    lignes, incidents = verifier(maintenant)
+    bilan.extend(lignes)
+    erreurs.extend(incidents)
+    print(*lignes, sep="\n")
     passages = json.loads(subprocess.check_output([
         "gh", "run", "list", "-w", "fiches-muse.yml", "-b", "main",
         "-e", "schedule", "-L", "5", "--json", "createdAt,status,conclusion"]))
