@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 from controle_plateformes import controle
 from doublons import verifier
+from stockage import surveiller
 from brouillon import en_attente
 
 ROOT = Path(__file__).resolve().parent
@@ -72,6 +73,7 @@ def main():
     bilan.append(f"- Reprise quotidienne Muse — {etat}")
     if incident:
         erreurs.append("reprise Muse")
+    bilan.extend(surveiller())
     nombre = len(en_attente())
     bilan.append(f"- Demandes ouvertes sans réponse dans les fichiers Muse — {nombre}")
     if nombre:

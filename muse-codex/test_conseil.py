@@ -91,7 +91,8 @@ class Diagnostic(unittest.TestCase):
             r.headers = {"X-Muse-Result": valeur}
             with patch("reponse.journal") as trace:
                 self.assertEqual(reponse(M, "", NOW, lambda m: conseil(m, lambda *a, **k: r)), "")
-                trace.assert_called_once_with("Cloudflare", 204, libelle)
+                trace.assert_any_call("Cloudflare", 204, libelle)
+                self.assertEqual("::warning::" in str(trace.call_args_list), valeur == "quota")
 
     def test_derniere_question_distincte_sans_reprise(self):
         entree = M + M.replace("test-01", "test-02")

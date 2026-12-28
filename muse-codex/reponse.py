@@ -134,6 +134,8 @@ def conseil(msg, ouvrir=None):
             motif = getattr(r, "headers", {}).get("X-Muse-Result")
             journal("Cloudflare", r.status, MOTIFS.get(motif, "motif non fourni"))
             if r.status == 204:
+                if motif == "quota":
+                    journal("::warning::Relais Muse — quota quotidien atteint. Renouvellement à 00 h UTC.")
                 return ""
             if r.status != 200 or r.geturl() != url:
                 raise ValueError("Service inattendu")
