@@ -195,21 +195,32 @@ def reponse(entree, sortie, heure, assistant=None, *, reprise=False):
             f"{contenu}\n\n<!-- muse:{msg.identifiant} -->\n<!-- question:{msg.cle_question} -->\n{marque}\n")
 
 
-def reprise_possible(entree, sortie, date_depot, maintenant):
-    if not date_depot:
-        return False
-    jour = datetime.fromisoformat(date_depot.replace("Z", "+00:00")).astimezone(timezone.utc).date()
-    if jour != maintenant.astimezone(timezone.utc).date() - timedelta(days=1):
-        return False
+def cible_reprise(entree, sortie):
     ouverts = list(attentes(entree, sortie))
     if not ouverts or any(fiche_pour(m) is not None for m in ouverts):
-        return False
+        return None
     cible = ouverts[-1]
-    # Un ancien sujet ne doit pas revenir à chaque nouveau dépôt.
-    depot = datetime.fromisoformat(date_depot.replace("Z", "+00:00"))
-    if cible.sujet[:10] != depot.astimezone(ZoneInfo("Europe/Paris")).date().isoformat():
+    if sum(m.sujet == cible.sujet for m in ouverts) != 1:
+        return None
+    return cible
+
+
+def reprise_possible(entree, sortie, date_depot, maintenant, archive=None):
+    if not date_depot:
         return False
-    return sum(m.sujet == cible.sujet for m in ouverts) == 1
+    depot = datetime.fromisoformat(date_depot.replace("Z", "+00:00"))
+    veille = maintenant.astimezone(timezone.utc).date() - timedelta(days=1)
+    if depot.astimezone(timezone.utc).date() != veille:
+        return False
+    cible = cible_reprise(entree, sortie)
+    if not cible:
+        return False
+    if archive is None:
+        return cible.sujet[:10] == depot.astimezone(ZoneInfo("Europe/Paris")).date().isoformat()
+    # La journée UTC peut recouvrir deux dates parisiennes. Seul un message
+    # inchangé et déjà ouvert à la fin de cette journée peut être repris.
+    jours = {veille.isoformat(), (veille + timedelta(days=1)).isoformat()}
+    return cible.sujet[:10] in jours and cible in attentes(archive, sortie)
 
 
 if __name__ == "__main__":
@@ -219,10 +230,11 @@ if __name__ == "__main__":
         raise ValueError("Boîte invalide")
     import os
     evenement = os.getenv("GITHUB_EVENT_NAME")
-    if evenement == "schedule" and not reprise_possible(
-            source.read_text(), page.read_text(), os.getenv("DATE_MUSE"), datetime.now(timezone.utc)):
-        print("Aucune reprise admissible")
-        raise SystemExit(0)
+    if evenement == "schedule":
+        cible = cible_reprise(source.read_text(), page.read_text())
+        if not cible or cible.identifiant != os.getenv("CIBLE_MUSE"):
+            print("Aucune reprise admissible")
+            raise SystemExit(0)
     actif = (evenement in ("push", "schedule") and os.getenv("GITHUB_REF") == "refs/heads/main"
              and os.getenv("GITHUB_REPOSITORY") == "Emilienzabu/CarburantRadar"
              and (ROOT / "fiches.txt").read_text().strip() == "actif")
