@@ -56,11 +56,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            video/requirements.txt
+            video/courts/requirements.txt
 
       - name: Installer ffmpeg et les dépendances
         run: |
-          command -v ffmpeg >/dev/null || (sudo apt-get update -y && sudo apt-get install -y ffmpeg)
-          pip install -r video/requirements.txt
+          set -euo pipefail
+          # Les bibliothèques Python sont indépendantes de l'exécutable ffmpeg.
+          python -m pip install -r video/requirements.txt &
+          dependances=$!
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -y
+            sudo apt-get install -y ffmpeg
+          fi
+          wait "$dependances"
+          ffmpeg -version >/dev/null
 
       - name: Générer la vidéo (et la publier si demandé)
         env:

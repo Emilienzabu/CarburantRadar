@@ -55,3 +55,19 @@ class Retard(unittest.TestCase):
         with redirect_stdout(sortie):
             etat_creneau(slot, [p, dict(p, video_id="456")])
         self.assertIn("plusieurs identifiants", sortie.getvalue())
+
+
+class MesureRetard(unittest.TestCase):
+    def test_seuil_et_fuseaux(self):
+        from unittest.mock import patch
+        from quotidien import suivre_retard
+        for jour, heure, source, attendu in [
+            ("2026-07-14", "08:54:59+02:00", "horloge", False),
+            ("2026-12-28", "07:55:00+01:00", "", True),
+            ("2026-12-28", "07:40:06+01:00", "horloge", False),
+        ]:
+            with patch.dict("os.environ", CR_HORLOGE=source), patch("builtins.print") as log:
+                suivre_retard(date.fromisoformat(jour), "matin", datetime.fromisoformat(jour+"T"+heure))
+                texte = log.call_args.args[0]
+                self.assertEqual(texte.startswith("::warning::"), attendu)
+                self.assertIn("Cloudflare" if source else "Secours GitHub", texte)

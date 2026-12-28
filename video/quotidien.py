@@ -154,6 +154,15 @@ def etat_creneau(identifiant, publications):
             print(f"::warning::{identifiant} · {plateforme} : aucun reçu confirmé. Aucun nouvel envoi.")
 
 
+def suivre_retard(jour, creneau, maintenant):
+    heure = {"matin": 6, "soir": 16}[creneau]
+    prevu = datetime(jour.year, jour.month, jour.day, heure, 40, tzinfo=timezone.utc)
+    secondes = int((maintenant.astimezone(timezone.utc) - prevu).total_seconds())
+    source = "Cloudflare" if os.getenv("CR_HORLOGE") else "Secours GitHub"
+    niveau = "::warning::" if secondes >= 15 * 60 else ""
+    print(f"{niveau}{source} · {jour} {creneau} · début de préparation {secondes} s après l’horaire prévu")
+
+
 def executer(session, cle, jour, creneau, sortie, maintenant, *, apercu=False, courts=False):
     """Un créneau déjà connu conserve son sujet, même si le premier envoi est incertain."""
     identifiant = f"{jour}:{creneau}"
@@ -168,6 +177,8 @@ def executer(session, cle, jour, creneau, sortie, maintenant, *, apercu=False, c
         print(f"Créneau {identifiant} déjà enregistré.")
         etat_creneau(identifiant, publications)
         return
+    if not apercu and (os.getenv("CR_HORLOGE") or os.getenv("GITHUB_EVENT_NAME") == "schedule"):
+        suivre_retard(jour, creneau, maintenant)
     concours = None
     if courts and os.getenv("GITHUB_REPOSITORY") == "Emilienzabu/CarburantRadar" and (
             apercu or os.getenv("GITHUB_EVENT_NAME") == "schedule" or os.getenv("CR_HORLOGE")):
