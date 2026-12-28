@@ -8,7 +8,7 @@ preview_urls = false
 MODE = "simulation"
 
 [triggers]
-crons = ["17 * * * *"]
+crons = ["17 7,19 * * *"]
 
 [[d1_databases]]
 binding = "DB"

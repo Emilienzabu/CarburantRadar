@@ -18,7 +18,7 @@ wrangler deploy --dry-run -c wrangler.example.toml
 ## Mise en service ultérieure
 
 1. Créer une base D1 vide nommée `carburant-muse-prive`. Ne pas réutiliser une base de production. Copier le modèle de configuration vers `wrangler.toml`, ignoré par Git, et renseigner uniquement l’identifiant de la base dédiée.
-2. Initialiser la base avec `wrangler d1 execute carburant-muse-prive --remote --file=schema.sql`. Vérifier la configuration par `wrangler deploy --dry-run`. Déployer en simulation après validation du compte. Le déclencheur s’exécute à la minute 17 de chaque heure. Les heures de déclenchement peuvent varier.
+2. Initialiser la base avec `wrangler d1 execute carburant-muse-prive --remote --file=schema.sql`. Vérifier la configuration par `wrangler deploy --dry-run`. Déployer en simulation après validation du compte. Le Worker privé vérifie les demandes à 07 h 17 et 19 h 17 UTC, soit 08 h 17 et 20 h 17 à Paris en hiver, une heure plus tard en été. Ces deux passages assurent aussi la purge des anciens brouillons. Le relais public conserve son propre déclenchement à chaque dépôt de question. Les heures de déclenchement peuvent varier.
 3. Vérifier les journaux de simulation. Une fois la transition validée, passer MODE à `brouillons`. Sans liaison AI, seules les demandes de références publiques peuvent créer un rappel de vérification. Pour les questions ouvertes, vérifier la disponibilité du modèle puis activer la liaison AI et redéployer. Tester une seule question publique avant de généraliser. Aucun traitement des commandes /fiche, gérées séparément.
 4. Sur téléphone, ouvrir le tableau de bord Cloudflare, stockage D1, puis la console de la base dédiée. Consulter les propositions avec la requête ci-dessous. Relire le message source et les réponses récentes avant toute utilisation. Le modèle peut se tromper. Pour répondre à un message, le marqueur HTML à conserver est `<!-- muse:IDENTIFIANT -->` en remplaçant IDENTIFIANT par la colonne id.
 
@@ -30,9 +30,9 @@ SELECT cree_le, id, revision, etat, texte FROM brouillons WHERE etat='a_relire' 
 
 Les réponses libres s’appuient sur les documents publics de stratégie vidéo et d’historique, avec une limite de 8 000 octets pour le contexte fourni et 768 jetons de sortie. Une demande par passage. Plus de dix messages ouverts, une référence ambiguë ou un texte trop long demandent une vérification manuelle. Les réponses déjà reçues sont vérifiées avant et après le calcul. Une erreur laisse une ligne à vérifier sans relance automatique. Le texte est retiré de la table après 30 jours lors d’un passage actif réussi, hors sauvegardes. Les identifiants restent pour éviter les doublons.
 
-Pour suspendre les calculs, remettre le mode simulation et redéployer. Pour tout arrêter, supprimer le déclencheur horaire. La purge cesse alors également. La suppression des données existantes est une décision distincte. Aucune de ces opérations ne change les publications Instagram ou YouTube.
+Pour suspendre les calculs, remettre le mode simulation et redéployer. Pour tout arrêter, supprimer le déclencheur planifié. La purge cesse alors également. La suppression des données existantes est une décision distincte. Aucune de ces opérations ne change les publications Instagram ou YouTube.
 
-### Vérification locale du déclenchement horaire
+### Vérification locale du déclenchement planifié
 
 Avec Node 24, depuis la racine du dépôt, ces commandes installent le simulateur
 dans un répertoire temporaire puis exécutent les tests sans compte Cloudflare.
