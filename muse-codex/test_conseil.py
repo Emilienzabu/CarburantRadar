@@ -106,14 +106,23 @@ class Diagnostic(unittest.TestCase):
         from datetime import datetime, timezone
         from reponse import reprise_possible
         maintenant = datetime(2026, 12, 28, 0, 17, tzinfo=timezone.utc)
-        def eligible(entree=M, sortie="", date="2026-12-27T21:22:39Z"):
+        message = M.replace("2026-12-23", "2026-12-27").replace("23 décembre", "27 décembre")
+        def eligible(entree=message, sortie="", date="2026-12-27T21:22:39Z"):
             return reprise_possible(entree, sortie, date, maintenant)
         self.assertTrue(eligible())
         self.assertFalse(eligible(date="2026-12-28T00:01:00Z"))
         self.assertFalse(eligible(date="2026-12-26T23:59:00Z"))
-        self.assertFalse(eligible(sortie=reponse(M, "", NOW, lambda _: "Conseil")))
-        self.assertFalse(eligible(M+"Résolu\n"))
-        self.assertFalse(eligible(M+M.replace("test-01","test-02").replace("Quel test vidéo ?", "Aucune question.")))
+        self.assertFalse(eligible(sortie=reponse(message, "", NOW, lambda _: "Conseil")))
+        self.assertFalse(eligible(message+"Résolu\n"))
+        self.assertFalse(eligible(M))
+        entree = message + message.replace("test-01", "test-02")
+        premiere = reponse(entree, "", NOW, lambda _: "Conseil")
+        self.assertTrue(eligible(entree, premiere))
+        self.assertFalse(reponse(entree, premiere, NOW, lambda _: "Conseil"))
+        seconde = reponse(entree, premiere, NOW, lambda _: "Conseil", reprise=True)
+        self.assertIn("test-01", seconde)
+        self.assertFalse(eligible(entree, premiere+seconde))
+        self.assertFalse(eligible(entree+"Résolu\n", premiere+seconde))
 
     def test_accroche_trois_secondes(self):
         def service(url, timeout):

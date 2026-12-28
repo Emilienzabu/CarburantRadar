@@ -5,6 +5,7 @@ on:
     paths: [muse-codex/pour-codex.md]
   schedule:
     - cron: '17 0 * * *'
+    - cron: '43 1 * * *'  # seconde chance si GitHub retarde le premier passage
   workflow_dispatch:
 permissions:
   contents: read

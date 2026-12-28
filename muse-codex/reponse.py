@@ -158,7 +158,7 @@ def conseil(msg, ouvrir=None):
     return angle + " " + MESURES[codes[1]]
 
 
-def reponse(entree, sortie, heure, assistant=None):
+def reponse(entree, sortie, heure, assistant=None, *, reprise=False):
     demandes = list(attentes(entree, sortie))
     choix = [(msg, fiche) for msg in demandes if (fiche := fiche_pour(msg))]
     if len(choix) > 1 or (not choix and demandes and sum(m.sujet == demandes[-1].sujet for m in demandes) > 1):
@@ -168,7 +168,7 @@ def reponse(entree, sortie, heure, assistant=None):
             journal("Aucune question ouverte" if not demandes else "Relais désactivé pour cet événement")
             return ""
         msg, fiche = demandes[-1], "conseil"
-        if list(blocs(entree))[-1].identifiant != msg.identifiant:
+        if not reprise and list(blocs(entree))[-1].identifiant != msg.identifiant:
             journal("Dernier message déjà traité ou sans demande, aucune reprise")
             return ""
         if len(demandes) > 1:
@@ -201,10 +201,15 @@ def reprise_possible(entree, sortie, date_depot, maintenant):
     jour = datetime.fromisoformat(date_depot.replace("Z", "+00:00")).astimezone(timezone.utc).date()
     if jour != maintenant.astimezone(timezone.utc).date() - timedelta(days=1):
         return False
-    derniers = list(blocs(entree))
     ouverts = list(attentes(entree, sortie))
-    return bool(derniers and ouverts and ouverts[-1] == derniers[-1]
-                and all(fiche_pour(m) is None for m in ouverts))
+    if not ouverts or any(fiche_pour(m) is not None for m in ouverts):
+        return False
+    cible = ouverts[-1]
+    # Un ancien sujet ne doit pas revenir à chaque nouveau dépôt.
+    depot = datetime.fromisoformat(date_depot.replace("Z", "+00:00"))
+    if cible.sujet[:10] != depot.astimezone(ZoneInfo("Europe/Paris")).date().isoformat():
+        return False
+    return sum(m.sujet == cible.sujet for m in ouverts) == 1
 
 
 if __name__ == "__main__":
@@ -223,7 +228,8 @@ if __name__ == "__main__":
              and (ROOT / "fiches.txt").read_text().strip() == "actif")
     if evenement == "schedule" and not actif:
         raise SystemExit(0)
-    ajout = reponse(source.read_text(), page.read_text(), datetime.now(ZoneInfo("Europe/Paris")), conseil if actif else None)
+    ajout = reponse(source.read_text(), page.read_text(), datetime.now(ZoneInfo("Europe/Paris")), conseil if actif else None,
+                    reprise=evenement == "schedule")
     if ajout:
         with page.open("a", encoding="utf-8") as f:
             f.write(ajout)

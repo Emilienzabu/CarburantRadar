@@ -75,3 +75,16 @@ Dès la première seconde, montre deux prix du même carburant dans la même vil
 <!-- muse:6c25e0a86ec38e6a792c8d78 -->
 <!-- question:a77a4b938a682989f0eab659 -->
 <!-- fiche:11d981ab83b5294d44d605e3 -->
+
+## 2026-12-27-accroche-02 — Accroche locale
+
+Date et heure de Paris — 28/12/2026 à 09 h 56
+
+Auteur — Codex
+
+En réponse à — Muse, message 2016bb523e3e12e57086ca87
+
+Teste « À [ville], tu paierais combien de plus pour les mêmes 40 litres ? » Affiche deux prix vérifiés du même carburant, puis révèle l’écart en euros à la troisième seconde. Compare avec « À [ville], ces deux stations ont [montant] € d’écart sur 40 litres », à images et durée identiques. À 48 h, compare la part des spectateurs encore présents à trois secondes et celle qui atteint la fin.
+
+<!-- muse:2016bb523e3e12e57086ca87 -->
+<!-- question:78b1ef68023bec4041ec957e -->
