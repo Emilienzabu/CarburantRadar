@@ -542,14 +542,31 @@ window.addEventListener('resize', renderChart);
 
 
 let contestNext = null;
+let contestRequest = 0;
+const contestStates = {
+  disabled: 'Mode manuel. Vérifie chaque pseudo dans les abonnés Instagram avant de le valider.',
+  scheduled: 'Édition configurée pour une vérification automatique après la clôture.',
+  not_started: 'Aucun contrôle enregistré depuis la clôture.',
+  expired: 'Le délai de vérification automatique est terminé. Contrôle manuel nécessaire.',
+  waiting: 'En attente d’un relevé Instagram complet et récent.',
+  unavailable: 'Échec du dernier contrôle automatique. Vérifie le service privé.',
+  configuration: 'Vérifie la configuration du service Instagram et de l’envoi des codes.',
+  review: 'Tirage suspendu. Vérifie les validations manuelles et la liste des participants.',
+  no_eligible: 'Aucune participation admissible au dernier contrôle.',
+  empty: 'Aucune inscription au dernier contrôle.'
+};
 
 async function loadContest(offset = 0) {
+  const current = ++contestRequest;
+  const status = byId('contestStatus');
+  status.textContent = '';
   const feedback = byId('contestFeedback');
   const list = byId('contestList');
   byId('contestDraw').hidden = byId('contestSend').hidden = byId('contestNext').hidden = true;
   feedback.textContent = 'Chargement…';
   try {
     const data = await api('/plus/contest/admin', {offset});
+    if (current !== contestRequest) return;
     if (!offset) list.replaceChildren();
     for (const entry of data.entries) {
       const item = document.createElement('li');
@@ -574,6 +591,14 @@ async function loadContest(offset = 0) {
         }
       });
     }
+    if (!data.winner) {
+      status.textContent = contestStates[data.automation] || 'État automatique indisponible. Vérifie les abonnements avant le tirage.';
+      if (data.lastCheck) status.textContent += ' Dernier contrôle le ' + new Date(data.lastCheck).toLocaleString('fr-FR', {
+        timeZone:'Europe/Paris', dateStyle:'short', timeStyle:'short'
+      }) + ' (Paris).';
+    } else if (data.winner.delivery === 'pending' && !data.mailEnabled) {
+      status.textContent = 'Envoi du code désactivé. Vérifie la configuration mail.';
+    }
     const delivery = {pending:'e-mail à envoyer', sending:'envoi en cours', sent:'e-mail accepté par Brevo',
       review:'envoi à vérifier dans Brevo', removed:'compte supprimé'};
     byId('contestWinner').textContent = data.winner
@@ -584,6 +609,7 @@ async function loadContest(offset = 0) {
     byId('contestNext').hidden = contestNext === null;
     feedback.textContent = list.children.length ? '' : 'Aucune participation enregistrée.';
   } catch (error) {
+    if (current !== contestRequest) return;
     list.replaceChildren();
     byId('contestWinner').textContent = '';
     feedback.textContent = error.message;

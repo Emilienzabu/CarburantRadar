@@ -20,6 +20,18 @@ function readChecks(report, owner, edition, close, now) {
 
 export async function closeContest(store, env, clock = Date.now) {
   const {opensAt, closesAt} = contestWindow(env, clock());
+  let state = 'unavailable';
+  try {
+    state = await processEdition(store, env, clock, opensAt, closesAt);
+    return state;
+  } finally {
+    if (opensAt && !['disabled', 'outside_window', 'sent', 'pending', 'sending', 'removed'].includes(state)) {
+      store.sql.exec('INSERT OR REPLACE INTO contest_check_status VALUES (?, ?, ?)', opensAt, state, clock());
+    }
+  }
+}
+
+async function processEdition(store, env, clock, opensAt, closesAt) {
   if (!opensAt || env.CONTEST_AUTO_EDITION !== String(opensAt)) return 'disabled';
   const now = clock();
   if (now < closesAt || now >= closesAt + 24 * hour) return 'outside_window';

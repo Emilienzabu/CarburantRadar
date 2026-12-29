@@ -39,7 +39,12 @@ export async function contestAdminAction(ledger, env, action, data, now) {
   if (action === '/contest/admin') {
     const offset = data.offset ?? 0;
     if (!Number.isSafeInteger(offset) || offset < 0) throw new LedgerError('invalid_request');
-    return {...ledger.contestAdmin(edition, offset), canDraw: now >= closesAt, mailEnabled: contestMailEnabled(env)};
+    const last = ledger.row('SELECT state, checkedAt FROM contest_check_status WHERE edition = ?', edition);
+    const automation = env.CONTEST_AUTO_EDITION !== String(edition) ? 'disabled'
+      : now < closesAt ? 'scheduled'
+      : now >= closesAt + 86400000 ? 'expired'
+      : last?.state ?? 'not_started';
+    return {...ledger.contestAdmin(edition, offset), automation, lastCheck: last?.checkedAt ?? null, canDraw: now >= closesAt, mailEnabled: contestMailEnabled(env)};
   }
   if (action === '/contest/verify') {
     if (!(/^[a-f0-9]{64}$/.test(data.account) || publicEntry.test(data.account)) || typeof data.verified !== 'boolean') throw new LedgerError('invalid_request');

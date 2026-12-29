@@ -1331,3 +1331,25 @@ test('relevé privé lié à une édition, source unique et mail obligatoire', a
   assert.equal(await run(), 'sent');
   assert.equal(calls.length, 1);
 });
+
+test('le suivi du concours reste privé et masque les erreurs du fournisseur', async t => {
+  const {run, store, env, report} = contestFixture(t);
+  const admin = {authorization: 'Bearer ' + adminToken};
+  const read = async (delta = 0, path = 'admin') => (await handleRequest(
+    request('/contest/' + path, {}, admin), store, adminToken, report.checkedAt + delta, env)).json();
+  assert.equal((await read(-1)).automation, 'scheduled');
+  assert.equal((await read()).automation, 'not_started');
+  env.CONTEST_CHECKS.fetch = async () => { throw Error('private-detail'); };
+  await assert.rejects(run());
+  const failed = await read();
+  assert.equal(failed.automation, 'unavailable');
+  assert.equal(failed.lastCheck, report.checkedAt);
+  assert.ok(!JSON.stringify(failed).includes('private-detail'));
+  assert.ok(!('lastCheck' in await read(0, 'status')));
+  env.CONTEST_CHECKS.fetch = async () => new Response(null, {status: 503});
+  await run(60000);
+  assert.equal((await read(60000)).automation, 'waiting');
+  assert.equal((await read(86400000)).automation, 'expired');
+  delete env.CONTEST_AUTO_EDITION;
+  assert.equal((await read()).automation, 'disabled');
+});

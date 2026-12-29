@@ -40,6 +40,9 @@ export class PlusLedger {
     this.billingRefreshes = new Map();
     this.checkoutLocks = new Set();
     sql.exec(`
+      CREATE TABLE IF NOT EXISTS contest_check_status (
+        edition INTEGER PRIMARY KEY, state TEXT NOT NULL, checkedAt INTEGER NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS contest_entry (
         edition INTEGER NOT NULL, account TEXT NOT NULL, email TEXT NOT NULL,
         name TEXT NOT NULL, instagram TEXT NOT NULL, registered INTEGER NOT NULL,
