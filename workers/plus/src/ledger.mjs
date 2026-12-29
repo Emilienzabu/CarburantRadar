@@ -245,13 +245,26 @@ export class PlusLedger {
     });
   }
 
-  async drawContest(edition, now) {
+  async drawContest(edition, now, checks = null) {
     const code = Array.from(crypto.getRandomValues(new Uint8Array(12)),
       byte => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
     const hash = await digest(code);
     return this.transaction(() => {
       const existing = this.row('SELECT name, delivery FROM contest_winner WHERE edition = ?', edition);
       if (existing) return existing;
+      if (checks) {
+        // Vérifier la liste dans la même transaction que le tirage.
+        const rows = this.sql.exec('SELECT account, instagram FROM contest_entry WHERE edition = ?', edition).toArray();
+        if (rows.length !== checks.size || rows.some(row => !checks.has(row.instagram)) ||
+            this.row('SELECT 1 FROM contest_verified WHERE edition = ?', edition)) {
+          throw new LedgerError('contest_review_required', 409);
+        }
+        for (const row of rows) {
+          if (checks.get(row.instagram) === true) {
+            this.sql.exec('INSERT INTO contest_verified VALUES (?, ?)', edition, row.account);
+          }
+        }
+      }
       const winner = this.row(`SELECT e.account, e.email, e.name FROM contest_entry e
         JOIN contest_verified v USING (edition, account)
         LEFT JOIN member m USING (account)
@@ -262,7 +275,7 @@ export class PlusLedger {
       this.sql.exec('INSERT INTO gift_metadata VALUES (?, ?, ?, 1)', hash, now, code.slice(-4));
       this.sql.exec("INSERT INTO contest_winner VALUES (?, ?, ?, ?, ?, ?, 'pending')",
         edition, winner.account, winner.email, winner.name, code.match(/.{4}/g).join('-'), hash);
-      return {name: winner.name, delivery: 'pending'};
+      return {name: winner.name, delivery: 'pending', ...(checks ? {automatic: true} : {})};
     });
   }
 

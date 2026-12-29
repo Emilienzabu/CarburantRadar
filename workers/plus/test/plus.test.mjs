@@ -1,3 +1,4 @@
+import {closeContest} from '../src/contest-auto.mjs';
 import {contestWindow, registerContest} from '../src/contest.mjs';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
@@ -1242,4 +1243,91 @@ for (const status of [201, 503]) test('concours direct, mail simulé et résulta
   assert.equal((await store.preview('different-cr-account', code, end)).months, 1);
   await store.redeem('different-cr-account', code, end);
   await assert.rejects(store.redeem('second-cr-account', code, end), {message: 'code_used_up'});
+});
+
+
+function contestFixture(t, mailStatus = 201, count = 2) {
+  const store = ledger();
+  const close = contestStart + 4 * 86400000;
+  const results = Array.from({length: count}, (_, i) => ({instagram: 'test' + i, follows: i === count - 1}));
+  for (const {instagram} of results) {
+    store.registerContest(contestStart, 'ig:' + instagram, instagram + '@example.org', 'Public' + instagram, instagram, contestStart);
+  }
+  const report = {edition: contestStart, owner: 'demo', checkedAt: close, results};
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push(JSON.parse(init.body));
+    return new Response(null, {status: mailStatus});
+  });
+  const env = {...contestEnv, CONTEST_AUTO_EDITION: String(contestStart), CONTEST_OWNER: 'demo',
+    CONTEST_MAIL_LIVE: '1', BREVO_API_KEY: 'fake', CONTEST_CHECKS: {fetch: async (_, init) => {
+      assert.deepEqual(JSON.parse(init.body), {edition: contestStart, owner: 'demo',
+        participants: results.map(r => r.instagram).sort()});
+      return Response.json(report);
+    }}};
+  return {store, report, calls, env, run: (delta = 0) => closeContest(store, env, () => close + delta)};
+}
+
+test('clôture automatique concurrente sur plusieurs pages, un seul mail', async t => {
+  const {run, calls, store} = contestFixture(t, 201, 53);
+  await Promise.all([run(), run()]);
+  assert.equal(await run(), 'sent');
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].to, [{email: 'test52@example.org'}]);
+  assert.equal(store.contestAdmin(contestStart, 0).winner.name, 'Publictest52');
+});
+
+test('clôture automatique sans relance après incident mail', async t => {
+  const {run, calls} = contestFixture(t, 503);
+  assert.equal(await run(), 'review');
+  assert.equal(await run(), 'review');
+  assert.equal(calls.length, 1);
+});
+
+test('clôture bloquée si la preuve est ambiguë, ancienne ou incomplète', async t => {
+  const {run, calls, store, report, env} = contestFixture(t);
+  const [a,b] = report.results;
+  assert.equal(await run(-1), 'outside_window');
+  assert.equal(await run(86400000), 'outside_window');
+  assert.equal(await run(3600001), 'waiting');
+  for (const patch of [{edition: 0}, {owner: 'autre'}, {checkedAt: report.checkedAt + 1},
+    {checkedAt: report.checkedAt - 1}, {results: [b,b]}, {results: [a,{...b,follows:'true'}]},
+    {results: [b]}, {results: [a,{...b,instagram:'tiers'}]}, {results: [a,{...b,follows:false}]}]) {
+    env.CONTEST_CHECKS.fetch = async () => Response.json({...report,...patch});
+    assert.ok(['waiting','review','no_eligible'].includes(await run()));
+    const snapshot = store.contestAdmin(contestStart, 0);
+    assert.equal(snapshot.winner, null);
+    assert.ok(snapshot.entries.every(row => !row.verified));
+  }
+  env.CONTEST_CHECKS.fetch = async () => new Response(null, {status: 503});
+  assert.equal(await run(), 'waiting');
+  delete env.CONTEST_AUTO_EDITION;
+  assert.equal(await run(), 'disabled');
+  assert.equal(calls.length, 0);
+});
+
+test('la clôture respecte les interventions manuelles', async t => {
+  const {run, calls, store, report} = contestFixture(t);
+  store.verifyContest(contestStart, 'ig:test0', true);
+  assert.equal(await run(), 'review');
+  await store.drawContest(contestStart, report.checkedAt);
+  assert.equal(await run(), 'pending');
+  assert.equal(calls.length, 0);
+});
+
+test('relevé privé lié à une édition, source unique et mail obligatoire', async t => {
+  const {run, calls, env, report} = contestFixture(t);
+  env.CONTEST_REPORTS = {get: async (key, type) => {
+    assert.equal(key, 'checks:' + contestStart);
+    assert.equal(type, 'json');
+    return report;
+  }};
+  assert.equal(await run(), 'configuration');
+  delete env.CONTEST_CHECKS;
+  env.CONTEST_MAIL_LIVE = '0';
+  assert.equal(await run(), 'configuration');
+  assert.equal(calls.length, 0);
+  env.CONTEST_MAIL_LIVE = '1';
+  assert.equal(await run(), 'sent');
+  assert.equal(calls.length, 1);
 });

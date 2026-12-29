@@ -1,3 +1,4 @@
+import {closeContest} from './contest-auto.mjs';
 import { DurableObject } from 'cloudflare:workers';
 import { PlusLedger } from './ledger.mjs';
 import { handleRequest } from './http.mjs';
@@ -9,6 +10,11 @@ export class PlusState extends DurableObject {
     this.ledger = new PlusLedger(ctx.storage.sql, callback => ctx.storage.transactionSync(callback), 10);
   }
 
+  async processContest() {
+    if (this.preview) return 'disabled';
+    return closeContest(this.ledger, this.env);
+  }
+
   get preview() { return false; }
 
   fetch(request) {
@@ -17,6 +23,15 @@ export class PlusState extends DurableObject {
 }
 
 export default {
+  async scheduled(event, env) {
+    if (!env.CONTEST_AUTO_EDITION) return;
+    try {
+      const state = await env.PLUS_STATE.getByName('credits-and-gifts').processContest();
+      console.log('contest', state);
+    } catch {
+      throw new Error('contest_processing_failed');
+    }
+  },
   async fetch(request, env) {
     // Ce Worker n’a pas d’URL publique. L’identité arrive du service de connexion.
     if (new URL(request.url).pathname === '/internal/billing-prices') {
