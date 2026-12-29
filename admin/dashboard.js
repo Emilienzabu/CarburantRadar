@@ -227,10 +227,25 @@ async function loadAccounts() {
 function giftActions(code, duration, details, item) {
   const trigger = document.createElement('button');
   const label = code.label ? '••••-' + code.label : 'Code historique';
+  const storageKey = 'cr.admin.gift.' + code.id;
+  function readPrefs() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey));
+      return {title: typeof saved?.title === 'string' ? saved.title.slice(0,60) : '', favorite: saved?.favorite === true};
+    } catch { return {title:'', favorite:false}; }
+  }
+  function updateRow() {
+    const {title, favorite} = readPrefs();
+    item.dataset.favorite = String(favorite);
+    item.dataset.title = giftText(title);
+    const display = (title ? title + ' · ' : '') + label;
+    details.querySelector('strong').textContent = (favorite ? '★ ' : '') + display + ' · ' + duration;
+    trigger.setAttribute('aria-label', 'Options du code ' + display);
+  }
   trigger.type = 'button';
   trigger.className = 'gift-more';
   trigger.textContent = '•••';
-  trigger.setAttribute('aria-label', 'Options du code ' + label);
+  updateRow();
   trigger.setAttribute('aria-haspopup', 'dialog');
   trigger.onclick = () => {
     const modal = document.createElement('dialog');
@@ -263,7 +278,8 @@ function giftActions(code, duration, details, item) {
       action('×', () => modal.close(), 'gift-close').setAttribute('aria-label', 'Fermer');
     }
     function view() {
-      header(label);
+      const prefs = readPrefs();
+      header(prefs.title ? prefs.title + ' · ' + label : label);
       const state = giftState(code);
       add('strong', state + (code.contest ? ' · Concours' : ''));
       const list = add('dl', '');
@@ -276,6 +292,8 @@ function giftActions(code, duration, details, item) {
         add('dt', k, list);
         add('dd', v, list);
       }
+      action(prefs.favorite ? '★ Retirer des favoris' : '☆ Ajouter aux favoris', () => save({favorite:!prefs.favorite}));
+      action('Renommer', rename);
       action('Voir les activations', () => {
         modal.close();
         details.open = true;
@@ -284,9 +302,41 @@ function giftActions(code, duration, details, item) {
       if (code.contest) add('p', 'Ce code est protégé car il a été attribué par concours.');
       else action('Supprimer le code', confirmRemoval, 'gift-danger');
     }
+    function save(change) {
+      const prefs = {...readPrefs(), ...change};
+      try {
+        if (prefs.title || prefs.favorite) localStorage.setItem(storageKey, JSON.stringify(prefs));
+        else localStorage.removeItem(storageKey);
+      } catch {
+        add('p','Stockage du navigateur indisponible. Modification non enregistrée.').setAttribute('role','alert');
+        return;
+      }
+      updateRow();
+      modal.close();
+      filterGifts();
+      byId('giftPrefsStatus').textContent = 'Modification enregistrée dans ce navigateur.';
+      if (item.hidden) giftSearch.focus();
+    }
+    function rename() {
+      header('Renommer ' + label);
+      const field = add('input', '');
+      field.type = 'text';
+      field.maxLength = 60;
+      field.value = readPrefs().title;
+      field.placeholder = 'Ex. Partenaires Lyon';
+      field.setAttribute('aria-label','Nom du code');
+      add('p','Ce nom reste dans ce navigateur. Le code à saisir reste identique. Vide le champ pour retirer le nom.');
+      const submit = action('Enregistrer', () => save({title:field.value.trim()}), 'primary');
+      action('Annuler', view);
+      field.onkeydown = event => {
+        if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); submit.click(); }
+      };
+      field.select();
+      field.focus();
+    }
     function confirmRemoval() {
       header('Supprimer ce code ?');
-      add('strong', label + ' · ' + duration);
+      add('strong', details.querySelector('strong').textContent);
       add('p', 'Le code disparaîtra de la liste et ne pourra plus être activé. Les avantages déjà accordés restent valables. Cette action est définitive.');
       action('Annuler', () => { view(); modal.querySelector('button').focus(); }).focus();
       const remove = action('Confirmer la suppression', async () => {
@@ -297,6 +347,7 @@ function giftActions(code, duration, details, item) {
         try {
           const result = await api('/plus/gifts/delete', {id:code.id, usesLeft:code.usesLeft, confirm:true});
           if (!result.removed) throw Error('Suppression non confirmée.');
+          try { localStorage.removeItem(storageKey); } catch {}
           modal.close();
           byId('giftResult').textContent = 'Code ' + label + ' supprimé.';
           item.remove();
@@ -320,12 +371,15 @@ const giftState = code => !code.usesLeft ? 'Épuisé' : code.deadline && code.de
 let giftFilter = '', giftOffset = null, giftBusy = false, giftVersion = 0;
 const giftSearch = byId('giftSearch');
 const giftFilters = byId('giftFilters');
+const giftText = value => value.normalize('NFD').replace(/\p{M}/gu,'').toUpperCase();
 function filterGifts() {
-  const query = giftSearch.value.trim().toUpperCase();
+  const query = giftText(giftSearch.value.trim());
   let total = 0;
   for (const item of byId('giftList').children) {
-    item.hidden = Boolean((query && !item.dataset.label.endsWith(query)) ||
-      (giftFilter && item.dataset.state !== giftFilter));
+    const match = item.dataset.label.endsWith(query) || item.dataset.title.includes(query);
+    const selected = giftFilter === 'Favoris' ? item.dataset.favorite === 'true' :
+      !giftFilter || item.dataset.state === giftFilter;
+    item.hidden = !match || !selected;
     if (!item.hidden) total++;
   }
   if (!giftBusy && giftOffset !== null && (giftFilter || query)) return loadGifts(giftOffset);
@@ -370,7 +424,6 @@ async function loadGifts(offset = 0) {
       let nextOffset = 0;
       let loaded = false;
       const duration = code.months === null ? 'Plus à vie' : code.months === 12 ? 'Plus pendant 1 an' : 'Plus pendant ' + code.months + ' mois';
-      name.textContent = (code.label ? '••••-' + code.label : 'Code historique') + ' · ' + duration;
       info.textContent = (code.created == null ? 'Date de création inconnue' : 'Créé le ' + day(code.created)) +
         ' · ' + (code.deadline == null ? 'Sans date limite' : 'Activation jusqu’au ' + day(code.deadline - 1)) +
         ' · ' + fmt(code.usesLeft) + ' utilisation(s) restante(s)';

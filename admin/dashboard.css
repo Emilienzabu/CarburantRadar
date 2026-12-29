@@ -80,3 +80,7 @@ td { font-size:.9rem; }
 .gift-state { color:var(--muted); font-size:.8rem; font-weight:700; }
 .gift-row[data-state="Actif"] .gift-state { color:var(--up); }
 .gift-row[data-state="Expiré"] .gift-state { color:var(--down); }
+.gift-dialog { overflow-wrap:anywhere; }
+.gift-dialog input { width:100%; min-height:46px; font-size:1rem; }
+.gift-row[data-favorite="true"] summary strong { color:var(--accent); }
+#giftFilters button { flex:1 0 auto; padding-inline:.45rem; }

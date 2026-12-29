@@ -1,5 +1,6 @@
 """Test local avec codes fictifs et API simulée."""
 from pathlib import Path
+from shutil import which
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]/'admin'
 deleted=[]
@@ -24,7 +25,7 @@ def route(r):
     r.abort()
 
 with sync_playwright() as pw:
-    browser=pw.chromium.launch()
+    browser=pw.chromium.launch(executable_path=which('chromium'))
     page=browser.new_page(**pw.devices['Pixel 7'])
     page.set_default_timeout(4000)
     page.route('**/*',route)
@@ -49,6 +50,25 @@ with sync_playwright() as pw:
         page.locator('.gift-more').first.click()
         assert page.locator('dialog').evaluate('d=>d.scrollWidth<=d.clientWidth')
     menu()
+    page.get_by_text('Renommer').click()
+    page.get_by_label('Nom du code').fill('Équipe Marseille')
+    page.get_by_text('Enregistrer',exact=True).click()
+    menu()
+    page.get_by_text('Ajouter aux favoris').click()
+    page.reload()
+    page.evaluate("document.getElementById('dashboard').hidden=false")
+    page.click('[data-panel=gifts]')
+    page.click('[data-state="Favoris"]')
+    page.get_by_text('★ Équipe Marseille · ••••-AB00',exact=False).wait_for()
+    page.get_by_text('1 code',exact=True).wait_for()
+    page.fill('#giftSearch','equipe')
+    assert page.locator('.gift-row:visible').count()==1
+    menu()
+    page.get_by_text('Retirer des favoris').click()
+    page.get_by_text('Aucun code correspondant.').wait_for()
+    page.fill('#giftSearch','')
+    page.click('[data-state=""]')
+    menu()
     page.get_by_text('Voir les activations').click()
     page.get_by_text('Aucune activation enregistrée.').wait_for()
     menu()
@@ -61,6 +81,7 @@ with sync_playwright() as pw:
     page.get_by_text('Confirmer la suppression').click()
     page.get_by_text('Code ••••-AB00 supprimé.').wait_for()
     assert len(deleted)==1
+    assert not page.evaluate("localStorage.getItem('cr.admin.gift.' + '0'.repeat(64))")
     menu()
     assert not page.locator('.gift-danger').count()
     browser.close()
