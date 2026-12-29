@@ -26,7 +26,7 @@
   const money = n => currency.format(n);
   const minutes = seconds => (Math.round(seconds/60)||'< 1')+' min';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let mode = 'fast', fullList = false, comparing = false, sourceKey = '';
+  let mode = 'cheap', fullList = false, comparing = false, sourceKey = '';
   let ready = false, litres, percentage, resultFuel;
   const percent = () => Math.round((window.crFillFraction || .8)*100);
   window.crRadarLitres = vehicle => vehicle.reservoir*(percent()===100?95:percent())/100;
@@ -152,12 +152,13 @@
     toolbar.append(heading,filterButton);
     const modes=el('div','cr-radar-modes');
     const modeButtons=[];
-    for(const [key,label,glyph] of [['fast',fast,'clock'],['cheap',cheap,'coins']]){
+    for(const [key,label,glyph] of [['cheap',cheap,'coins'],['fast',fast,'clock']]){
       const option=button('',()=>{
         mode=key;fullList=comparing=false;
         for(const candidate of modeButtons)candidate.setAttribute('aria-pressed',String(candidate===option));
         if(window.st?.length)window.render?.();
       });
+      option.dataset.mode=key;
       option.setAttribute('aria-pressed',String(mode===key));
       option.innerHTML=ic(glyph,'19px');
       option.append(document.createTextNode(label));
@@ -203,7 +204,7 @@
       const modeStep=tutorial.find(step=>step.target==='#rg [data-k="5"]');
       const vehicleStep=tutorial.find(step=>step.target==='#crVehSel');
       const fillStep=tutorial.find(step=>step.target==='#crFillRange');
-      if(modeStep)Object.assign(modeStep,{target:'.cr-radar-modes button',action:'click',titre:'Choisis ton mode',texte:'Appuie sur Plus rapide pour comparer le temps de route.'});
+      if(modeStep)Object.assign(modeStep,{target:'.cr-radar-modes button[data-mode=fast]',action:'click',titre:'Choisis ton mode',texte:'Appuie sur Plus rapide pour comparer le temps de route.'});
       if(vehicleStep)Object.assign(vehicleStep,{target:'.cr-radar-toolbar button',texte:'Les filtres te permettent de choisir ton véhicule et ta quantité de carburant.'});
       if(fillStep)Object.assign(fillStep,{target:'.cr-radar-toolbar button',action:undefined,texte:'Dans Filtres, règle la quantité à acheter pour estimer le coût total.'});
     }

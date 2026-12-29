@@ -1,0 +1,44 @@
+"""Vérifie les choix initiaux sur mobile, toutes requêtes interceptées."""
+from pathlib import Path
+from shutil import which
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+def local(route):
+    url = urlparse(route.request.url)
+    path = root / url.path.lstrip('/')
+    if url.hostname == 'example.test' and path.is_file() and path.suffix in ('.js','.css','.html','.mjs'):
+        return route.fulfill(path=path)
+    return route.abort()
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=which('chromium'))
+    page = browser.new_page(**pw.devices['Pixel 7'])
+    page.route('**/*',local)
+    page.goto('https://example.test/admin/index.html')
+    assert page.evaluate('range') == '7'
+    page.evaluate("document.querySelector('[data-range=\"30\"]').click()")
+    assert page.evaluate('range') == '30'
+    page.reload()
+    assert page.evaluate('range') == '7'
+    page.goto('https://example.test/france/index.html')
+    buttons = page.locator('.cr-radar-modes button')
+    assert buttons.count() == 2
+    assert buttons.first.get_attribute('data-mode') == 'cheap'
+    assert buttons.first.get_attribute('aria-pressed') == 'true'
+    page.evaluate("""() => {
+      window.crActiveVehicle = () => ({conso:6,capacite:50});
+      window.crRadarLitres = () => 40;
+      const rows = [1,2].map(i=>({id:String(i),adresse:'Station '+i,prix:2-i*.2,
+        duree:180*i,distRoute:1000*i,distRetour:1000*i,lat:43,lon:5}));
+      window.render = () => window.crRadarRender(rows,'test','Gazole');
+      window.st = rows;
+      window.render();
+    }""")
+    assert page.locator('#content h3').first.text_content() == 'Station 2'
+    buttons.last.evaluate('b=>b.click()')
+    assert page.locator('#content h3').first.text_content() == 'Station 1'
+    page.reload()
+    assert buttons.first.get_attribute('aria-pressed') == 'true'
+    browser.close()

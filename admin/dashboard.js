@@ -9,7 +9,7 @@ let chartPoints = [], selectedDay, dayRequest;
 let rankingRequest;
 const directory = new Map();
 const accountPages = {current:'', legacy:''};
-let range = '30';
+let range = document.querySelector('[data-range][aria-pressed=true]').dataset.range;
 
 async function api(path, body, signal) {
   const headers = {'X-Admin-Key':key};
