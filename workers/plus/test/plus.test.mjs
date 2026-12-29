@@ -1200,3 +1200,46 @@ test('suppression admin, historique et protection des droits acquis', async () =
   await assert.rejects(store.redeem('b',code,now),{message:'code_used_up'});
   assert.ok(store.row('SELECT gift_until FROM member WHERE account = ?', 'a').gift_until>now);
 });
+
+for (const status of [201, 503]) test('concours direct, mail simulé et résultat vidéo HTTP ' + status, async t => {
+  const {contestVideo} = await import('../src/contest-video.mjs');
+  const store = ledger();
+  const end = contestStart + 4 * 86400000;
+  const env = {...contestEnv, CONTEST_MAIL_LIVE: '1', BREVO_API_KEY: 'fake'};
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push({url, mail: JSON.parse(init.body)});
+    return new Response(null, {status});
+  });
+  t.mock.method(Date, 'now', () => end);
+  const admin = {authorization: 'Bearer ' + adminToken};
+  const action = (name, body = {}) => handleRequest(request('/contest/' + name, body, admin), store, adminToken, end, env);
+  const video = async () => (await contestVideo(new Request('https://example.org', {headers: {authorization: 'Bearer test'}}), {
+    CONTEST_VIDEO: {fetch: async () => new Response(null)},
+    PLUS_ADMIN_TOKEN: adminToken,
+    PLUS: {fetch: (url, init) => handleRequest(new Request(url, init), store, adminToken, end, env)},
+  })).json();
+  registerContest(store, env, {email: 'contact@example.org', name: 'Camille', instagram: '@compte.test',
+    follows: true, rateKey: 'a'.repeat(64)}, contestStart, true);
+  assert.equal((await action('draw')).status, 409);
+  assert.equal((await action('verify', {account: 'ig:compte.test', verified: true})).status, 200);
+  assert.equal((await action('draw')).status, 200);
+  const pending = {opensAt: contestStart, closesAt: end, ready: false};
+  assert.deepEqual(await video(), pending);
+  assert.equal(calls.length, 0);
+  const sent = status === 201;
+  assert.equal((await action('send')).status, sent ? 200 : 409);
+  assert.equal((await action('send')).status, 409);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://api.brevo.com/v3/smtp/email');
+  const {mail} = calls[0];
+  assert.deepEqual(mail.to, [{email: 'contact@example.org'}]);
+  assert.equal(store.contestAdmin(contestStart, 0).winner.delivery, sent ? 'sent' : 'review');
+  assert.deepEqual(await video(), sent ? {...pending, ready: true, name: 'Camille'} : pending);
+  if (!sent) return;
+  const [code] = mail.textContent.match(/[A-F0-9]{4}(?:-[A-F0-9]{4}){5}/);
+  assert.ok(mail.textContent.includes('#cadeau=' + code));
+  assert.equal((await store.preview('different-cr-account', code, end)).months, 1);
+  await store.redeem('different-cr-account', code, end);
+  await assert.rejects(store.redeem('second-cr-account', code, end), {message: 'code_used_up'});
+});
