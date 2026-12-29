@@ -3,6 +3,8 @@ from pathlib import Path
 from shutil import which
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]/'admin'
+from hashlib import sha256
+gift='1234-AAAA-BBBB-CCCC-DDDD-AB01'
 deleted=[]
 codes=[dict(id=str(n)*64, label='AB0'+str(n), months=1,created=1700000000000,
             deadline=None,maxUses=3,usesLeft=2,contest=n) for n in (0,1)]
@@ -12,6 +14,9 @@ def route(r):
     path=r.request.url.split('?')[0].split('/')[-1]
     if path in ('index.html','dashboard.css','dashboard.js'):
         return r.fulfill(path=root/path)
+    if path=='issue':
+        codes.insert(0,dict(codes[0],contest=0,id=sha256(gift.replace('-','').encode()).hexdigest()))
+        return r.fulfill(json={'code':gift})
     if path=='gifts':
         offset = r.request.post_data_json['offset']
         assert set(r.request.post_data_json)=={'offset'}
@@ -84,4 +89,20 @@ with sync_playwright() as pw:
     assert not page.evaluate("localStorage.getItem('cr.admin.gift.' + '0'.repeat(64))")
     menu()
     assert not page.locator('.gift-danger').count()
+    page.keyboard.press('Escape')
+    page.evaluate("Object.defineProperty(navigator,'clipboard',{value:{writeText:async v=>{window.copied=v}}})")
+    page.click('#showGiftForm')
+    page.click('#issue')
+    page.click('#giftResult button')
+    assert page.evaluate('window.copied')==gift
+    menu()
+    page.evaluate("() => { navigator.clipboard.writeText=async()=>{throw Error()} }")
+    page.locator('dialog').get_by_text('Copier le code',exact=True).click()
+    assert page.locator('dialog input').input_value()==gift
+    assert page.evaluate("!JSON.stringify(localStorage).includes(window.copied)")
+    page.reload()
+    page.evaluate("document.getElementById('dashboard').hidden=false")
+    page.click('[data-panel=gifts]')
+    menu()
+    assert not page.get_by_text('Copier le code',exact=True).count()
     browser.close()

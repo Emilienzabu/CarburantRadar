@@ -224,6 +224,37 @@ async function loadAccounts() {
   }
 }
 
+// Le serveur ne renvoie le code complet qu’à la création.
+const issuedGifts = new Map();
+async function rememberGift(value) {
+  const bytes = new TextEncoder().encode(value.replaceAll('-', ''));
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
+  issuedGifts.set(Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join(''), value);
+}
+
+function copyGiftButton(parent, value) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = 'Copier le code';
+  const notice = document.createElement('span');
+  notice.setAttribute('role', 'status');
+  button.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      notice.textContent = 'Code copié !';
+    } catch {
+      const field = document.createElement('input');
+      field.readOnly = true;
+      field.value = value;
+      field.setAttribute('aria-label', 'Code à copier manuellement');
+      notice.replaceChildren('Copie automatique bloquée. Maintiens le doigt sur le code pour le copier.', field);
+      field.focus();
+      field.select();
+    }
+  };
+  parent.append(button, notice);
+}
+
 function giftActions(code, duration, details, item) {
   const trigger = document.createElement('button');
   const label = code.label ? '••••-' + code.label : 'Code historique';
@@ -292,6 +323,7 @@ function giftActions(code, duration, details, item) {
         add('dt', k, list);
         add('dd', v, list);
       }
+      if (issuedGifts.has(code.id)) copyGiftButton(modal, issuedGifts.get(code.id));
       action(prefs.favorite ? '★ Retirer des favoris' : '☆ Ajouter aux favoris', () => save({favorite:!prefs.favorite}));
       action('Renommer', rename);
       action('Voir les activations', () => {
@@ -347,6 +379,7 @@ function giftActions(code, duration, details, item) {
         try {
           const result = await api('/plus/gifts/delete', {id:code.id, usesLeft:code.usesLeft, confirm:true});
           if (!result.removed) throw Error('Suppression non confirmée.');
+          issuedGifts.delete(code.id);
           try { localStorage.removeItem(storageKey); } catch {}
           modal.close();
           byId('giftResult').textContent = 'Code ' + label + ' supprimé.';
@@ -579,7 +612,10 @@ byId('giftForm').addEventListener('submit', async event => {
   try {
     const gift = await api('/plus/issue', {months:data.months === 'lifetime' ? null : Number(data.months),
       maxUses:Number(data.uses), deadline:data.deadline ? Date.parse(data.deadline + 'T00:00:00Z') + 86400000 : null});
-    status.textContent = 'Code créé. Copie-le maintenant ' + gift.code;
+    status.textContent = 'Code créé · ' + gift.code + ' ';
+    copyGiftButton(status, gift.code);
+    status.append(' Copie-le avant de fermer ou d’actualiser cette page.');
+    try { await rememberGift(gift.code); } catch { /* La copie directe reste disponible. */ }
     byId('giftForm').hidden = true;
     byId('showGiftForm').setAttribute('aria-expanded', 'false');
     giftSearch.value = '';
