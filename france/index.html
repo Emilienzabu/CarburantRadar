@@ -2119,13 +2119,18 @@ function radarShowCredits(){
 }
 function locate(explicit){
   var preview=window.CR_PLUS_PREVIEW;
+  if(preview&&explicit===true&&radarSource==='address'&&!radarSelectedAddress){
+    sstat('Sélectionne une adresse dans les suggestions.');
+    if(window.crOpenRadarAddress)window.crOpenRadarAddress();
+    else document.getElementById('crRadarAddressInput').focus();
+    return;
+  }
   var activate=preview&&explicit===true&&!radarCanSearch();
   if(preview&&explicit===true&&!window.crCreditIdentity.current()){
     window.crCreditIdentity.ensure().then(function(){locate(true);}).catch(function(){sstat('Crédits invités indisponibles. Réessaie dans un instant.');});
     return;
   }
   if(preview&&radarSource==='address'&&explicit===true){
-    if(!radarSelectedAddress){sstat('Sélectionne une adresse dans les suggestions.');document.getElementById('crRadarAddressInput').focus();return;}
     la=radarSelectedAddress.lat;lo=radarSelectedAddress.lon;
     load(activate);
     return;

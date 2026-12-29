@@ -123,6 +123,11 @@
       return locateWithGps();
     }
     const query = address.value;
+    if (!query.trim()) {
+      sstat(text.address);
+      window.crOpenRadarAddress?.();
+      return;
+    }
     radar.disabled = true;
     radar.textContent = text.busy;
     try {

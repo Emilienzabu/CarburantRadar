@@ -99,6 +99,13 @@
         }));
       }
     }
+    window.crOpenRadarAddress=()=>{
+      address.hidden=false;
+      if(!addressField.value.trim())options();
+      updateQuantity();
+      if(!dialog.open)dialog.showModal();
+      addressField.focus();
+    };
     addressButton.addEventListener('click',options);
     addressField.addEventListener('input',()=>{list.hidden=!!addressField.value.trim();});
     if(language!=='fr'){
@@ -136,6 +143,7 @@
     viewport?.addEventListener('scroll',fit);
     dialog.addEventListener('close',fit);
     gps.addEventListener('click',()=>{address.hidden=true;});
+    return options;
   }
   function init(){
     const page=$('page-radar'), locate=$('locBtn'), vehicle=$('crVehicleBar');
@@ -153,6 +161,7 @@
     dialogHead.append(filterTitle,closeButton);
     const filterButton=button(filters,()=>{
       updateQuantity();
+      if(!address.hidden&&!$('crRadarAddressInput').value.trim())refreshSaved();
       window.crUi?.enhanceSelects(vehicle);
       dialog.showModal();
     });
@@ -208,7 +217,7 @@
       const bounds=dialog.getBoundingClientRect();
       if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)dialog.close();
     });
-    cleanOrigin(dialog,address,origin.querySelector('[data-radar-source=address]'),origin.querySelector('[data-radar-source=gps]'));
+    const refreshSaved=cleanOrigin(dialog,address,origin.querySelector('[data-radar-source=address]'),origin.querySelector('[data-radar-source=gps]'));
     page.classList.add('cr-radar-redesign');
     origin.addEventListener('click',event=>{
       const choice=event.target.closest('[data-radar-source]');

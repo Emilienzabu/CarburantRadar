@@ -113,6 +113,15 @@ with sync_playwright() as pw, TemporaryDirectory() as profile:
                 assert '24 L' in page.locator('.cr-radar-litres').text_content()
                 assert page.locator('[data-mode=fast]').first.get_attribute('aria-pressed') == 'true'
                 assert page.locator('[data-radar-source=address]').get_attribute('aria-pressed') == 'true', country
+                page.evaluate('''() => {
+                    window.getReps = () => [{name:'Test',lat:43,lon:5}];
+                    document.getElementById('locBtn').click();
+                }''')
+                assert page.locator('.cr-radar-filter').evaluate('d=>d.open'), country
+                assert page.evaluate('document.activeElement.id') == 'crRadarAddressInput'
+                assert page.locator('.cr-radar-saved button').text_content() == 'Test'
+                page.keyboard.press('Escape')
+                assert not page.locator('.cr-radar-filter').evaluate('d=>d.open')
         if not first:
             page.evaluate("crApplyServer(crGetVehicles().slice(0,1),'one')")
             page.reload()
