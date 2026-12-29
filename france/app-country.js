@@ -163,12 +163,16 @@
   };
   address.addEventListener('input',()=>{savedRadarOrigin=null;});
   const sourceButtons = [...document.querySelectorAll('[data-radar-source]')];
+  function chooseRadarSource(source) {
+    radarSource = source;
+    for (const option of sourceButtons) option.setAttribute('aria-pressed', String(option.dataset.radarSource === source));
+    document.getElementById('crRadarAddress').hidden = source !== 'address';
+    radar.textContent = source === 'address' ? text.search : text.locate;
+  }
+  window.crRestoreRadarAddress = () => chooseRadarSource('address');
   for (const button of sourceButtons) {
     button.addEventListener('click', () => {
-      radarSource = button.dataset.radarSource;
-      for (const option of sourceButtons) option.setAttribute('aria-pressed', String(option === button));
-      document.getElementById('crRadarAddress').hidden = radarSource !== 'address';
-      radar.textContent = radarSource === 'address' ? text.search : text.locate;
+      chooseRadarSource(button.dataset.radarSource);
       if (radarSource === 'address' && !address.closest('dialog')) address.focus();
     });
   }

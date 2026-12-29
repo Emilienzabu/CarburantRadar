@@ -105,6 +105,12 @@
     return l.some(function (v) { return v.id === d; }) ? d : l[0].id;
   }
   var activeId = null;
+  function restoreActive() {
+    var fallback = getDefaultId();
+    var saved = readJSON('cr_vehicle_selection');
+    activeId = saved && saved.defaultId === fallback ? saved.id : fallback;
+    getActive(); // Le véhicule choisi peut avoir été supprimé depuis un autre appareil.
+  }
   function getActive() {
     var l = getVehicles(), a = l.filter(function (v) { return v.id === activeId; })[0] || l.filter(function (v) { return v.id === getDefaultId(); })[0] || l[0];
     activeId = a.id;
@@ -208,6 +214,9 @@
   }
   W.crSetActive = function (id) {
     activeId = id;
+    try {
+      localStorage.setItem('cr_vehicle_selection', JSON.stringify({id:getActive().id, defaultId:getDefaultId()}));
+    } catch (e) {}
     applyFuelOfActive();
     renderBar();
     refreshRanking();
@@ -350,7 +359,7 @@
     var ok = Array.isArray(list) ? list.filter(validVehicle) : [];
     if (!ok.length) return;
     saveList(ok, ok.some(function (v) { return v.id === defId; }) ? defId : ok[0].id, true);
-    activeId = null;
+    restoreActive();
     applyFuelOfActive();
     renderBar(); renderCard();
   };
@@ -378,7 +387,7 @@
 
   function init() {
     getVehicles();
-    activeId = getDefaultId();
+    restoreActive();
     applyFuelOfActive();
     var box = document.getElementById('crVehiclesCard');
     if (box) box.addEventListener('click', onClick);

@@ -78,5 +78,43 @@ with sync_playwright() as pw:
         page.evaluate("document.querySelector('.cr-radar-filter').close()")
         buttons.last.evaluate('b=>b.click()')
         page.reload()
-        assert buttons.first.get_attribute('aria-pressed') == 'true'
+        assert buttons.last.get_attribute('aria-pressed') == 'true'
     browser.close()
+
+# Fermer entièrement Chromium puis reprendre le même profil sur disque.
+from tempfile import TemporaryDirectory
+with sync_playwright() as pw, TemporaryDirectory() as profile:
+    for first in (True, False):
+        context = pw.chromium.launch_persistent_context(profile, executable_path=which('chromium'),
+            **{k:v for k,v in pw.devices['Pixel 7'].items() if k != 'default_browser_type'})
+        context.route('**/*',local)
+        page = context.pages[0]
+        page.add_init_script("window.CR_PLUS_PREVIEW=true")
+        for country in ('france','espagne','italie'):
+            page.goto(f'https://example.test/{country}/index.html')
+            if first:
+                page.evaluate("""() => {
+                  const vehicles=['one','two'].map((id,i)=>({id,nom:id,reservoir:50+i*10,conso:6,type:i?'sp95':'diesel'}));
+                  crApplyServer(vehicles,'one');
+                  crSetActive('two');
+                  document.querySelector('[data-mode=fast]').click();
+                  document.querySelector('[data-radar-source=address]').click();
+                  const slider=document.querySelector('#crRadarFillInput');
+                  slider.value=40;
+                  slider.dispatchEvent(new Event('input',{bubbles:true}));
+                  document.querySelector('#rg [data-k="20"]').click();
+                }""")
+            else:
+                assert page.locator('#crVehSel').input_value() == 'two', country
+                assert page.evaluate('crGetDefaultId()') == 'one'
+                assert page.evaluate('ra') == 20
+                assert page.evaluate('fu') == {'france':'SP95','espagne':'Gasolina95','italie':'benzina'}[country]
+                assert page.locator('#crRadarFillInput').input_value() == '40'
+                assert '24 L' in page.locator('.cr-radar-litres').text_content()
+                assert page.locator('[data-mode=fast]').first.get_attribute('aria-pressed') == 'true'
+                assert page.locator('[data-radar-source=address]').get_attribute('aria-pressed') == 'true', country
+        if not first:
+            page.evaluate("crApplyServer(crGetVehicles().slice(0,1),'one')")
+            page.reload()
+            assert page.evaluate("crActiveVehicle().reservoir") == 50
+        context.close()

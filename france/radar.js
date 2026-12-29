@@ -26,7 +26,14 @@
   const money = n => currency.format(n);
   const minutes = seconds => (Math.round(seconds/60)||'< 1')+' min';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let mode = 'cheap', fullList = false, comparing = false, sourceKey = '';
+  const prefKey = key => 'cr_radar_' + language + '_' + key;
+  function preference(key){
+    try { return localStorage.getItem(prefKey(key)); } catch { return null; }
+  }
+  function remember(key,value){
+    try { localStorage.setItem(prefKey(key),value); } catch {}
+  }
+  let mode = preference('mode')==='fast'?'fast':'cheap', fullList = false, comparing = false, sourceKey = '';
   let ready = false, litres, percentage, resultFuel, preview;
   const percent = () => Math.round((window.crFillFraction || .8)*100);
   window.crRadarLitres = vehicle => vehicle.reservoir*(percent()===100?95:percent())/100;
@@ -154,7 +161,7 @@
     const modeButtons=[];
     for(const [key,label,glyph] of [['cheap',cheap,'coins'],['fast',fast,'clock']]){
       const option=button('',()=>{
-        mode=key;fullList=comparing=false;
+        mode=key;remember('mode',mode);fullList=comparing=false;
         for(const candidate of modeButtons)candidate.setAttribute('aria-pressed',String(candidate===option));
         if(window.st?.length)window.render?.();
       });
@@ -203,6 +210,15 @@
     });
     cleanOrigin(dialog,address,origin.querySelector('[data-radar-source=address]'),origin.querySelector('[data-radar-source=gps]'));
     page.classList.add('cr-radar-redesign');
+    origin.addEventListener('click',event=>{
+      const choice=event.target.closest('[data-radar-source]');
+      if(choice)remember('source',choice.dataset.radarSource);
+    });
+    if(!origin.hidden&&preference('source')==='address'){
+      if(language==='fr')window.radarChooseSource?.('address');
+      else window.crRestoreRadarAddress?.();
+    }
+    updateQuantity();
     ready=true;
     const tutorial=window.TUTO_ETAPES;
     if(language==='fr'&&Array.isArray(tutorial)){
