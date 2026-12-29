@@ -120,8 +120,35 @@ with sync_playwright() as pw, TemporaryDirectory() as profile:
                 assert page.locator('.cr-radar-filter').evaluate('d=>d.open'), country
                 assert page.evaluate('document.activeElement.id') == 'crRadarAddressInput'
                 assert page.locator('.cr-radar-saved button').text_content() == 'Test'
+                if country == 'france':
+                    page.evaluate('''() => {
+                      window.radarCanSearch=()=>true;
+                      window.locate=()=>{window.gpsCalls++};
+                      window.gpsCalls=0;
+                      document.querySelector('[data-radar-source=address]').click();
+                    }''')
+                    assert page.evaluate('gpsCalls') == 0
+                    page.locator('[data-radar-source=gps]').evaluate('b=>b.click()')
+                    assert page.evaluate('gpsCalls') == 1
+                    page.evaluate('''async () => {
+                      window.crCreditIdentity={current:()=> 'test'};
+                      window.crPlusAccess={request:async()=>({results:[]})};
+                      radarGpsPosition={lat:43,lon:5};
+                      radarQuery={fuel:fu};
+                      st=[{id:1,prix:1.75}];
+                      await load(true);
+                    }''')
+                    assert page.evaluate('st.length===0 && radarQuery===null')
                 page.keyboard.press('Escape')
                 assert not page.locator('.cr-radar-filter').evaluate('d=>d.open')
+                page.evaluate('''() => {
+                  window.st=[{id:1,prix:1.75}];
+                  document.getElementById('content').textContent='Old price';
+                  crSetActive('one');
+                }''')
+                assert page.evaluate('st.length') == 0, country
+                assert 'Old price' not in page.locator('#content').text_content()
+                page.evaluate("crSetActive('two')")
         if not first:
             page.evaluate("crApplyServer(crGetVehicles().slice(0,1),'one')")
             page.reload()

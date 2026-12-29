@@ -277,6 +277,21 @@
     card.append(heading,unit,metrics,direction,moreInfo);
     return card;
   }
+  window.crInvalidateRadarFuel = () => {
+    if(language==='fr'){
+      window.radarProgressFinish?.(window.radarRequestId);
+      window.radarRequestId++;
+      window.radarQuery=null;
+    }else window.internationalRadarRevision++;
+    if(preview)preview.hidden=true;
+    if(!window.st?.length)return;
+    window.st=[];
+    window.updateMapMarkers?.();
+    const message={fr:'Carburant modifié. Relance la recherche pour voir les prix.',
+      es:'Combustible cambiado. Vuelve a buscar para ver los precios.',
+      it:'Carburante cambiato. Ripeti la ricerca per vedere i prezzi.'};
+    $('content').replaceChildren(el('div','empty',message[language]||message.fr));
+  };
   window.crRadarRender = (stations,key,pricedFuel) => {
     if(preview)preview.hidden=true;
     if(!ready||!stations.length)return false;

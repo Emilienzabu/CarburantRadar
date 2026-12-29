@@ -203,6 +203,7 @@
     if (W.crUi) W.crUi.refreshSelect(tc);
     if (W.fu === k) return false;
     W.fu = k;
+    W.crInvalidateRadarFuel?.();
     try { localStorage.setItem(W.ES_FUEL_KEY || 'cr_fu', k); } catch (e) { }
     var bs = document.querySelectorAll('.fb');
     for (var i = 0; i < bs.length; i++) { bs[i].classList.remove('a'); if (bs[i].getAttribute('data-f') === k) bs[i].classList.add('a'); }

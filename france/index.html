@@ -2069,8 +2069,14 @@ function setupRadarControls(){
     var source=button.dataset.radarSource;
     if(source==='gps'&&source===radarSource)return;
     radarChooseSource(source);
-    if(source==='address'&&!address.closest('dialog'))address.focus();
-    else if(radarCanSearch())locate(false);
+    if(source==='address'){
+      if(!address.closest('dialog'))address.focus();
+      return;
+    }
+    clearTimeout(addressTimer);
+    addressRevision++;
+    suggestions.hidden=true;
+    if(radarCanSearch())locate(false);
   });
   address.addEventListener('input',function(){
     clearTimeout(addressTimer);
@@ -2266,7 +2272,11 @@ function load(activate){
     if(preview&&!candidates.length){
       radarProgressFinish(requestId);
       sstat('Aucun prix disponible pour '+(FL[query.fuel]||query.fuel)+' à proximité.');
-      if(!radarQuery)scontent('<div class="empty">Essaie un autre véhicule ou un autre lieu.</div>');
+      st=[];
+      radarQuery=null;
+      document.querySelectorAll(".cr-radar-preview").forEach(function(node){node.hidden=true;});
+      updateMapMarkers();
+      scontent('<div class="empty">Essaie un autre véhicule ou un autre lieu.</div>');
       return;
     }
     st=stations;
@@ -3706,6 +3716,7 @@ if(!estEnModeStandalone()){var bo=document.getElementById('btnOnboardingInstall'
     if (tc) { for (var j = 0; j < tc.options.length; j++) { if (tc.options[j].value === k) { tc.value = k; break; } } }
     if (W.fu === k) { if(typeof W.crSyncFuelControls==='function')W.crSyncFuelControls(); return false; }
     W.fu = k;
+    W.crInvalidateRadarFuel?.();
     try { localStorage.setItem('cr_fu', k); } catch (e) { }
     var bs = document.querySelectorAll('.fb');
     for (var i = 0; i < bs.length; i++) { bs[i].classList.remove('a'); if (bs[i].getAttribute('data-f') === k) bs[i].classList.add('a'); }
