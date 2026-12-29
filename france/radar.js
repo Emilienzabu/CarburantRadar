@@ -262,13 +262,14 @@
     if(!rows.length)return false;
     const byTime=(a,b)=>(a.s.duree??Infinity)-(b.s.duree??Infinity)||(a.total??Infinity)-(b.total??Infinity)||a.s.prix-b.s.prix;
     const byCost=(a,b)=>(a.total??Infinity)-(b.total??Infinity)||byTime(a,b);
-    const fastest=rows.filter(row=>measured(row.s.duree)).sort(byTime);
-    const cheapest=rows.filter(row=>measured(row.total)).sort(byCost);
-    const best=mode==='fast'
-      ? fastest.filter(row=>row.s.duree<=fastest[0].s.duree+60).sort(byCost)[0]
-      : cheapest[0];
-    const ranked=rows.slice().sort(mode==='fast'?byTime:byCost);
-    const alternative=mode==='fast'?cheapest[0]:fastest[0];
+    const fastMode=mode==='fast';
+    const ranked=rows.slice().sort(fastMode?byTime:byCost);
+    const best=ranked.find(row=>measured(fastMode?row.s.duree:row.total));
+    const compareAlternative=fastMode?byCost:byTime;
+    const alternative=rows.reduce((choice,row)=>{
+      if(!measured(fastMode?row.total:row.s.duree))return choice;
+      return !choice||compareAlternative(row,choice)<0?row:choice;
+    },null);
     const compareReady=best&&alternative&&best!==alternative&&measured(best.total)&&measured(alternative.total)&&
       measured(best.s.duree)&&measured(alternative.s.duree);
     const content=$('content');
