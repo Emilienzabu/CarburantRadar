@@ -27,7 +27,7 @@
   const minutes = seconds => (Math.round(seconds/60)||'< 1')+' min';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let mode = 'cheap', fullList = false, comparing = false, sourceKey = '';
-  let ready = false, litres, percentage, resultFuel;
+  let ready = false, litres, percentage, resultFuel, preview;
   const percent = () => Math.round((window.crFillFraction || .8)*100);
   window.crRadarLitres = vehicle => vehicle.reservoir*(percent()===100?95:percent())/100;
   const measured = n => Number.isFinite(n) && n >= 0;
@@ -68,7 +68,7 @@
     percentage.textContent=label;
     litres.textContent=volume.format(window.crRadarLitres(vehicle))+' L '+toBuy;
     $('crRadarFillInput').value=value;
-    $('crRadarFillInput').setAttribute('aria-valuetext',label);
+    $('crRadarFillInput').setAttribute('aria-valuetext',label+' · '+litres.textContent);
   }
   function cleanOrigin(dialog, address, addressButton, gps){
     const addressField=$('crRadarAddressInput');
@@ -188,7 +188,12 @@
       updateQuantity();
     });
     vehicle.addEventListener('change',()=>updateQuantity());
-    fill.append(fillHead,slider,litres,explanation);
+    preview=el('div','cr-radar-preview');
+    preview.hidden=true;
+    preview.setAttribute('role','status');
+    preview.setAttribute('aria-atomic','true');
+    dialog.addEventListener('close',()=>{preview.hidden=true;});
+    fill.append(fillHead,slider,litres,preview,explanation);
     dialog.append(dialogHead,origin,address,vehicle,fill);
     page.append(dialog);
     dialog.addEventListener('click',event=>{
@@ -248,6 +253,7 @@
     return card;
   }
   window.crRadarRender = (stations,key,pricedFuel) => {
+    if(preview)preview.hidden=true;
     if(!ready||!stations.length)return false;
     const vehicle=window.crActiveVehicle?.();
     if(!vehicle)return false;
@@ -268,6 +274,18 @@
     const known=rows.filter(row=>measured(fastMode?row.s.duree:row.total)).length;
     const ranked=rows.slice().sort(fastMode&&known?byTime:byCost);
     const best=known?ranked[0]:null;
+    if(best&&measured(best.total)&&preview.closest('dialog').open){
+      const station=best.s;
+      const title=getNames()[String(station.id)]||station.adresse||station.ville;
+      const changed=preview.dataset.station!==String(station.id);
+      preview.dataset.station=String(station.id);
+      const caption=(fastMode?fast:cheap)+(known<rows.length?' · '+known+'/'+rows.length:'');
+      preview.replaceChildren(el('small','',caption),el('strong','',title),
+        el('span','',money(best.total)+' · '+roundTrip));
+      preview.hidden=false;
+      if(changed&&!reduced.matches)preview.animate(
+        [{opacity:.5,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:160});
+    }
     const compareAlternative=fastMode?byCost:byTime;
     const alternative=rows.reduce((choice,row)=>{
       if(!measured(fastMode?row.total:row.s.duree))return choice;

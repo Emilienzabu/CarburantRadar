@@ -63,6 +63,19 @@ with sync_playwright() as pw:
         assert page.locator('#content h3').count() == 2
         assert not page.locator('#crRadarCompare').count()
         assert 'litr' in page.locator('.cr-radar-partial').text_content()
+        buttons.first.evaluate('b=>b.click()')
+        page.evaluate('''() => {
+          Object.assign(window.st[1], {duree:240,distRoute:15000,distRetour:15000});
+          window.st[0].distRetour=1000;
+          document.querySelector('.cr-radar-filter').showModal();
+        }''')
+        slider = page.locator('#crRadarFillInput')
+        for pct, expected in [(5,'Station 1'), (90,'Station 2'), (5,'Station 1')]:
+            slider.evaluate("(s,v)=>{s.value=v;s.dispatchEvent(new Event('input',{bubbles:true}))}",pct)
+            assert page.locator('.cr-radar-preview strong').text_content() == expected, country
+            assert ' L ' in slider.get_attribute('aria-valuetext')
+            assert page.locator('#content h3').first.text_content() == expected
+        page.evaluate("document.querySelector('.cr-radar-filter').close()")
         buttons.last.evaluate('b=>b.click()')
         page.reload()
         assert buttons.first.get_attribute('aria-pressed') == 'true'

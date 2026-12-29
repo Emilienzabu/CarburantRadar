@@ -62,3 +62,8 @@
 .cr-radar-address .cr-radar-address-apply{margin:5px 0 0;min-height:44px;background:var(--bg-sunken);color:var(--text);border:1px solid var(--border)}
 @keyframes cr-radar-panel-enter{from{translate:0 -7px}to{translate:0 0}}
 .cr-radar-filter .cr-radar-inline-options{position:static;max-height:160px;margin-top:5px;box-shadow:none}
+
+.cr-radar-preview:not([hidden]){display:grid;gap:4px;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:13px;overflow-wrap:anywhere}
+.cr-radar-preview small{color:var(--accent);font-weight:700}
+.cr-radar-preview strong{font-size:15px}
+.cr-radar-preview span{font-variant-numeric:tabular-nums}
