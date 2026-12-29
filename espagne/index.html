@@ -1790,24 +1790,29 @@ function load(activate){
   if(window.crInternationalBalance && !activate && !window.crInternationalBalance.canSearch())return;
   var searchId=++internationalRadarRevision, query={lat:la,lon:lo,radius:window.crRadarRender?50:ra,fuel:fu,country:'espagne'};
   esObservedAt = null;
+  st=[];
+  updateMapMarkers();
+  document.querySelectorAll('.cr-radar-preview').forEach(function(node){node.hidden=true;});
   sstat('Cargando precios...');scontent('<div class="empty"><div class="spinner"></div><div style="font-size:14px;color:var(--text)">Buscando...</div></div>');
   document.getElementById('stats').className='stats cr-stats-compact';
-  (window.crInternationalBalance ? window.crInternationalBalance.radar(query,activate===true) :
+  return (window.crInternationalBalance ? window.crInternationalBalance.radar(query,activate===true) :
 fetch(PROXY+'/es?lat='+la+'&lon='+lo+'&dist='+ra+'&limit=100').then(function(r){if(!r.ok)throw new Error('prices_unavailable');return r.json();}))
   .then(function(raw){
     if(searchId!==internationalRadarRevision)return;
     if(!raw||!Array.isArray(raw.results))throw new Error();
     internationalRadarFuel=query.fuel;
     esObservedAt = raw.observedAt || null;
-    st=[];
+    var stations=[];
     raw.results.forEach(function(r){
       var rl=r.geom?r.geom.lat:parseFloat(r.latitude)/100000,rn=r.geom?r.geom.lon:parseFloat(r.longitude)/100000,px=parseFloat(r[PK[query.fuel]]);
       if(!window.crInternationalBalance && r.horaires_automate_24_24!=='Oui' && !isOpen(r.horaires,rn))return;
-      st.push({id:r.id,adresse:r.adresse||'',ville:r.ville||'',cp:r.cp||'',lat:rl,lon:rn,prix:isNaN(px)?null:px,distance:hv(query.lat,query.lon,rl,rn),duree:null,distRoute:null,automate:r.horaires_automate_24_24==='Oui'});
+      if(!Number.isFinite(rl)||!Number.isFinite(rn)||Math.abs(rl)>90||Math.abs(rn)>180||!Number.isFinite(px)||px<=0)return;
+      stations.push({id:r.id,adresse:r.adresse||'',ville:r.ville||'',cp:r.cp||'',lat:rl,lon:rn,prix:isNaN(px)?null:px,distance:hv(query.lat,query.lon,rl,rn),duree:null,distRoute:null,automate:r.horaires_automate_24_24==='Oui'});
     });
-    var top10=st.filter(function(s){return s.prix>0&&Number.isFinite(s.lat)&&Number.isFinite(s.lon);}).sort(function(a,b){return a.distance-b.distance;});
+    st=stations;
+    var top10=st.slice().sort(function(a,b){return a.distance-b.distance;});
     render();updateMapMarkers();fetchOSRM(top10,searchId,query);
-  }).catch(function(error){if(searchId!==internationalRadarRevision)return;if(window.crInternationalBalance?.showError(error))return;sstat('Precios temporalmente no disponibles');scontent('<div class="empty"><div style="font-size:30px">!</div><div style="color:var(--text);font-weight:700;margin:8px 0">Error</div><div style="font-size:13px">Actualiza para volver a intentar</div></div>');});
+  }).catch(function(error){if(searchId!==internationalRadarRevision)return;if(window.crInternationalBalance?.showError(error)){scontent('');return;}sstat('Precios temporalmente no disponibles');scontent('<div class="empty"><div style="font-size:30px">!</div><div style="color:var(--text);font-weight:700;margin:8px 0">Error</div><div style="font-size:13px">Actualiza para volver a intentar</div></div>');});
 }
 async function fetchOSRM(top10,searchId,query){
   if(window.crRadarRouteBatch){

@@ -149,6 +149,37 @@ with sync_playwright() as pw, TemporaryDirectory() as profile:
                 assert page.evaluate('st.length') == 0, country
                 assert 'Old price' not in page.locator('#content').text_content()
                 page.evaluate("crSetActive('two')")
+                result = page.evaluate("""async () => {
+                  const pending=[];
+                  const request=()=>new Promise((resolve,reject)=>pending.push({resolve,reject}));
+                  window.crInternationalBalance={radar:request,showError:()=>false};
+                  window.crPlusAccess={request};
+                  window.crCreditIdentity={current:()=> 'test'};
+                  window.radarSource='gps';
+                  window.radarGpsPosition={lat:43,lon:5};
+                  window.la=43; window.lo=5;
+                  window.fetchOSRM=async()=>{};
+                  const station=id=>({id,adresse:id,geom:{lat:43,lon:5},horaires_automate_24_24:'Oui',[PK[fu]]:1.75});
+                  let pins=['old'];
+                  window.updateMapMarkers=()=>{pins=st.map(s=>s.id)};
+                  const slow=load(true);
+                  const fast=load(true);
+                  pending[1].resolve({results:[station('new')]});
+                  await fast;
+                  pending[0].resolve({results:[station('old')]});
+                  await slow;
+                  const latest=[...pins];
+                  const empty=load(true);
+                  const loading=[...pins];
+                  pending[2].resolve({results:[]});
+                  await empty;
+                  const cleared=st.length===0&&pins.length===0;
+                  const failed=load(true);
+                  pending[3].reject(Error('offline'));
+                  await failed;
+                  return [latest,loading,cleared,st.length,pins.length,!!document.querySelector('#content .spinner')];
+                }""")
+                assert result == [['new'],[],True,0,0,False], (country,result)
         if not first:
             page.evaluate("crApplyServer(crGetVehicles().slice(0,1),'one')")
             page.reload()

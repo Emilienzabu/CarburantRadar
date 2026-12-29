@@ -2246,11 +2246,13 @@ function load(activate){
   if(!point)return;
   var query={lat:point.lat,lon:point.lon,radius:window.crRadarRender?50:ra,fuel:fu};
   var requestId=++radarRequestId;
+  radarQuery=null;
+  st=[];
+  updateMapMarkers();
+  document.querySelectorAll('.cr-radar-preview').forEach(function(node){node.hidden=true;});
   radarProgressStart(requestId);
-  if(!preview||!radarQuery){
-    scontent('<div class="empty"><div class="spinner"></div><div style="font-size:14px;color:var(--text)">Recherche en cours…</div></div>');
-    document.getElementById('stats').className='stats';
-  }
+  scontent('<div class="empty"><div class="spinner"></div><div style="font-size:14px;color:var(--text)">Recherche en cours…</div></div>');
+  document.getElementById('stats').className='stats';
   var search=preview?window.crPlusAccess.request('radar',token,{params:query,activate:activate===true},15000):
     chargerStationsRadar(query.lat,query.lon,query.radius,query.fuel);
   return search
@@ -2272,10 +2274,6 @@ function load(activate){
     if(preview&&!candidates.length){
       radarProgressFinish(requestId);
       sstat('Aucun prix disponible pour '+(FL[query.fuel]||query.fuel)+' à proximité.');
-      st=[];
-      radarQuery=null;
-      document.querySelectorAll(".cr-radar-preview").forEach(function(node){node.hidden=true;});
-      updateMapMarkers();
       scontent('<div class="empty">Essaie un autre véhicule ou un autre lieu.</div>');
       return;
     }
