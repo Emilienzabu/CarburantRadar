@@ -52,6 +52,18 @@ with sync_playwright() as pw:
         page.evaluate('() => { window.st[1].distRetour = 200000; window.render(); }')
         assert page.locator('#content h3').first.text_content() == 'Station 1'
         buttons.last.evaluate('b=>b.click()')
+        page.evaluate('() => { window.st[1].duree = -1; window.render(); }')
+        assert page.locator('#content h3').first.text_content() == 'Station 1'
+        assert '1/2' in page.locator('.cr-radar-partial').text_content()
+        buttons.first.evaluate('b=>b.click()')
+        page.evaluate('() => { window.st[1].distRetour = null; window.render(); }')
+        assert '1/2' in page.locator('.cr-radar-partial').text_content()
+        page.evaluate('() => { window.st[0].distRetour = null; window.render(); }')
+        assert page.locator('#content h3').first.text_content() == 'Station 2'
+        assert page.locator('#content h3').count() == 2
+        assert not page.locator('#crRadarCompare').count()
+        assert 'litr' in page.locator('.cr-radar-partial').text_content()
+        buttons.last.evaluate('b=>b.click()')
         page.reload()
         assert buttons.first.get_attribute('aria-pressed') == 'true'
     browser.close()

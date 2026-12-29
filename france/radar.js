@@ -1,12 +1,12 @@
 (() => {
   const language = document.documentElement.lang;
   const labels = {
-    fr: ['Plus rapide','Moins cher','Filtres','Fermer','Repères enregistrés','Quantité à acheter','Plein','à acheter','Pour un calcul plus précis, ajuste le curseur jusqu’à afficher environ le nombre de litres que tu prévois d’ajouter. Sur un réservoir de 50 L, 30 % correspond à 15 L. Pour « Plein », le calcul suppose qu’il reste 5 %.','Toutes les stations','Revenir à la recommandation','Infos station','Y aller','Analyser cette station','Renommer','Ajouter aux favoris','Retirer des favoris','À l’aller','Aller-retour inclus','Itinéraire indisponible','Comparer','de moins','de plus','Carburant','Trajet','Stations reçues','Le classement utilise les itinéraires et les prix disponibles.'],
-    es: ['Más rápida','Más barata','Filtros','Cerrar','Lugares guardados','Cantidad a repostar','Lleno','a repostar','Para un cálculo más preciso, ajusta el control hasta que indique aproximadamente los litros que vas a añadir. En un depósito de 50 L, el 30 % equivale a 15 L. Para «Lleno» se estima que queda un 5 %.','Todas las estaciones','Volver a la recomendación','Datos de la estación','Cómo llegar','Analizar esta estación','Cambiar nombre','Añadir a favoritos','Quitar de favoritos','Solo ida','Ida y vuelta incluidas','Ruta no disponible','Comparar','menos','más','Combustible','Trayecto','Estaciones recibidas','Clasificación según las rutas y los precios disponibles.'],
-    it: ['Più rapida','Più economica','Filtri','Chiudi','Luoghi salvati','Quantità da acquistare','Pieno','da acquistare','Per un calcolo più preciso, sposta il cursore fino a visualizzare circa i litri che intendi aggiungere. Con un serbatoio da 50 L, il 30 % equivale a 15 L. Per «Pieno» si stima un residuo del 5 %.','Tutti i distributori','Torna al suggerimento','Dettagli distributore','Indicazioni','Analizza questo distributore','Rinomina','Aggiungi ai preferiti','Rimuovi dai preferiti','Solo andata','Andata e ritorno inclusi','Percorso non disponibile','Confronta','in meno','in più','Carburante','Tragitto','Distributori ricevuti','Classifica basata su percorsi e prezzi disponibili.'],
+    fr: ['Plus rapide','Moins cher','Filtres','Fermer','Repères enregistrés','Quantité à acheter','Plein','à acheter','Pour un calcul plus précis, ajuste le curseur jusqu’à afficher environ le nombre de litres que tu prévois d’ajouter. Sur un réservoir de 50 L, 30 % correspond à 15 L. Pour « Plein », le calcul suppose qu’il reste 5 %.','Toutes les stations','Revenir à la recommandation','Infos station','Y aller','Analyser cette station','Renommer','Ajouter aux favoris','Retirer des favoris','À l’aller','Aller-retour inclus','Itinéraire indisponible','Comparer','de moins','de plus','Carburant','Trajet','Stations reçues','Coûts totaux calculés','Durées connues','Tri par prix au litre, hors trajet.','Durées indisponibles. Tri par coût total.'],
+    es: ['Más rápida','Más barata','Filtros','Cerrar','Lugares guardados','Cantidad a repostar','Lleno','a repostar','Para un cálculo más preciso, ajusta el control hasta que indique aproximadamente los litros que vas a añadir. En un depósito de 50 L, el 30 % equivale a 15 L. Para «Lleno» se estima que queda un 5 %.','Todas las estaciones','Volver a la recomendación','Datos de la estación','Cómo llegar','Analizar esta estación','Cambiar nombre','Añadir a favoritos','Quitar de favoritos','Solo ida','Ida y vuelta incluidas','Ruta no disponible','Comparar','menos','más','Combustible','Trayecto','Estaciones recibidas','Costes totales calculados','Tiempos conocidos','Orden por precio por litro, sin trayecto.','Tiempos no disponibles. Orden por coste total.'],
+    it: ['Più rapida','Più economica','Filtri','Chiudi','Luoghi salvati','Quantità da acquistare','Pieno','da acquistare','Per un calcolo più preciso, sposta il cursore fino a visualizzare circa i litri che intendi aggiungere. Con un serbatoio da 50 L, il 30 % equivale a 15 L. Per «Pieno» si stima un residuo del 5 %.','Tutti i distributori','Torna al suggerimento','Dettagli distributore','Indicazioni','Analizza questo distributore','Rinomina','Aggiungi ai preferiti','Rimuovi dai preferiti','Solo andata','Andata e ritorno inclusi','Percorso non disponibile','Confronta','in meno','in più','Carburante','Tragitto','Distributori ricevuti','Costi totali calcolati','Tempi disponibili','Ordine per prezzo al litro, viaggio escluso.','Tempi non disponibili. Ordine per costo totale.'],
   };
   const [fast,cheap,filters,close,saved,quantity,full,toBuy,help,allLabel,back,details,go,analysis,rename,
-    addFavorite,removeFavorite,oneWay,roundTrip,noRoute,compare,less,more,fuel,trip,received,partial] = labels[language] || labels.fr;
+    addFavorite,removeFavorite,oneWay,roundTrip,noRoute,compare,less,more,fuel,trip,received,costCount,timeCount,priceOnly,costOnly] = labels[language] || labels.fr;
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => {
     const node = document.createElement(tag);
@@ -236,7 +236,7 @@
       const box=el('div');box.append(el('strong','',value),el('small','',label));return box;
     };
     const time=metric(measured(s.duree)?minutes(s.duree):'—',measured(s.duree)?oneWay:noRoute);
-    const cost=metric(measured(total)?money(total):'—',roundTrip);
+    const cost=metric(measured(total)?money(total):'—',measured(total)?roundTrip:noRoute);
     metrics.append(...(mode==='fast'?[time,cost]:[cost,time]));
     const direction=el('a','go cr-radar-go',go);
     direction.href=getNavigationUrl(s.lat,s.lon);direction.target='_blank';direction.rel='noopener noreferrer';
@@ -260,11 +260,14 @@
       return {s,purchase,road,total:road===null?null:purchase+road};
     });
     if(!rows.length)return false;
-    const byTime=(a,b)=>(a.s.duree??Infinity)-(b.s.duree??Infinity)||(a.total??Infinity)-(b.total??Infinity)||a.s.prix-b.s.prix;
-    const byCost=(a,b)=>(a.total??Infinity)-(b.total??Infinity)||byTime(a,b);
+    const value=n=>measured(n)?n:Infinity;
+    const byTime=(a,b)=>value(a.s.duree)-value(b.s.duree)||value(a.total)-value(b.total)||a.s.prix-b.s.prix;
+    const byCost=(a,b)=>value(a.total)-value(b.total)||
+      (measured(a.total)?byTime(a,b):a.s.prix-b.s.prix||byTime(a,b));
     const fastMode=mode==='fast';
-    const ranked=rows.slice().sort(fastMode?byTime:byCost);
-    const best=ranked.find(row=>measured(fastMode?row.s.duree:row.total));
+    const known=rows.filter(row=>measured(fastMode?row.s.duree:row.total)).length;
+    const ranked=rows.slice().sort(fastMode&&known?byTime:byCost);
+    const best=known?ranked[0]:null;
     const compareAlternative=fastMode?byCost:byTime;
     const alternative=rows.reduce((choice,row)=>{
       if(!measured(fastMode?row.total:row.s.duree))return choice;
@@ -275,7 +278,11 @@
     const content=$('content');
     const fragment=document.createDocumentFragment();
     fragment.append(el('small','cr-radar-count',received+' · '+rows.length));
-    if(rows.some(row=>!measured(row.total)))fragment.append(el('small','cr-radar-partial',partial));
+    if(known<rows.length){
+      const note=known ? (fastMode?timeCount:costCount)+' · '+known+'/'+rows.length
+        : fastMode&&rows.some(row=>measured(row.total)) ? costOnly : priceOnly;
+      fragment.append(el('small','cr-radar-partial',note));
+    }
     if(!fullList&&best){
       fragment.append(stationCard(best,mode==='fast'?fast:cheap,true));
       if(compareReady){
