@@ -35,7 +35,7 @@ function reply(payload, status = 200) {
 
 function accountStatus(ledger, env, account, now, created, simulation) {
   const status = ledger.status(account, now, created);
-  status.history = ledger.history(account);
+  status.history = ledger.freeAccess ? [] : ledger.history(account);
   if (simulation) status.rewards = ledger.previewRewards(account, now);
   const analysis = ledger.analysis(account, now);
   if (env.PLUS_ANALYSIS_PREVIEW === '1') status.analysis = analysis;
@@ -54,7 +54,7 @@ function accountStatus(ledger, env, account, now, created, simulation) {
     return status;
   }
   const mode = billingMode(env);
-  if (mode) {
+  if (mode && !ledger.freeAccess) {
     status.billing = {test: mode === 'test', amounts: billingAmounts(mode), hasCustomer: !!ledger.customer(account),
       canCheckout: checkoutEnabled(env, mode) && !ledger.hasOpenSubscription(account), subscription: ledger.billingDetails(account)};
   }
@@ -121,6 +121,8 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
       billingEnv.PLUS_BILLING_TEST === '1' && billingEnv.PLUS_BILLING_LIVE !== '1' &&
       !/^(?:sk|rk)_live_/.test(billingEnv.STRIPE_SECRET_KEY || '');
     if (pathname.startsWith('/simulation/') && !simulation) throw new LedgerError('not_found', 404);
+    if (ledger.freeAccess && ['/checkout', '/claim', '/simulation/start', '/simulation/finish'].includes(pathname))
+      throw new LedgerError('not_found', 404);
     const limit = sensitiveLimits.get(pathname);
     if (limit) ledger.limit(account, limit[0], now, limit[1], limit[2]);
     const status = (at = now) => accountStatus(ledger, billingEnv, account, at, created, simulation);
@@ -166,12 +168,12 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
       case '/analysis': {
         if (billingEnv.PLUS_ANALYSIS_PREVIEW !== '1') throw new LedgerError('analysis_unavailable', 503);
         const state = ledger.status(account, now, created);
-        const hasAccess = state.plus.active || ledger.analysis(account, now).unlocked;
+        const hasAccess = ledger.freeAccess || state.plus.active || ledger.analysis(account, now).unlocked;
         if (!hasAccess && data.confirm !== true) throw new LedgerError('confirmation_required', 409);
         if (!hasAccess && state.credits < 1) throw new LedgerError('credits_insufficient', 409);
         const result = await prepareAdvanced(ledger, account, () => detailedAnalysis(data.params, now));
         if (data.confirm === true) ledger.unlockAnalysis(account, now, created);
-        else if (!ledger.status(account, now, created).plus.active && !ledger.analysis(account, now).unlocked) {
+        else if (!ledger.freeAccess && !ledger.status(account, now, created).plus.active && !ledger.analysis(account, now).unlocked) {
           throw new LedgerError('confirmation_required', 409);
         }
         return reply({...status(), result});
@@ -195,8 +197,8 @@ export async function handleRequest(request, ledger, adminToken, now = Date.now(
         }
         if (existing) return reply({...status(), result: existing});
         const state = ledger.status(account, now, created);
-        if (!state.plus.active && data.confirm !== true) throw new LedgerError('confirmation_required', 409);
-        if (!state.plus.active && state.credits < 1) throw new LedgerError('credits_insufficient', 409);
+        if (!ledger.freeAccess && !state.plus.active && data.confirm !== true) throw new LedgerError('confirmation_required', 409);
+        if (!ledger.freeAccess && !state.plus.active && state.credits < 1) throw new LedgerError('credits_insufficient', 409);
         return await prepareAdvanced(ledger, account, async () => {
           const result = pathname === '/trip/complete'
             ? await internationalTripReceipt(data.params, data.comparison)

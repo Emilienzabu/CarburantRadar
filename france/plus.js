@@ -198,7 +198,14 @@
     dialog.prepend(billing);
     const alertsLogin = login.cloneNode(true);
     alertsPage.querySelector('.cr-money-inner').append(alertsLogin);
-    headerCredits.hidden = false;
+    headerCredits.hidden = !!window.CR_FREE_ACCESS;
+    if (window.CR_FREE_ACCESS) {
+      plusPage.querySelector('h1').textContent = 'Codes cadeaux';
+      plusPage.querySelector('.cr-money-plus-hero p').textContent = 'Vérifie ton code avant de l’activer.';
+      advantages.hidden = true;
+      billing.remove();
+      creditPage.remove();
+    }
     headerCredits.addEventListener('click', () => openMoney('credits'));
     const upgradeCreditPlan = creditPage.querySelector('[data-credit-plus]');
     const activeCreditPlan = creditPage.querySelector('[data-credit-plan]');
@@ -211,6 +218,7 @@
     const moneyPages = ['credits', 'plus', 'alertes-plus'];
     let returnStack = [];
     function openMoney(name, menu) {
+      if (window.CR_FREE_ACCESS && name === 'credits') return;
       const current = pageActuelle();
       if (current === name && !menu) return;
       if (!moneyPages.includes(current)) returnStack = [];
@@ -255,7 +263,7 @@
       if (creditDialog.returnValue === 'credits') openMoney('credits');
     });
     function askCredit(state, count, title, detail, feature) {
-      if (state.plus.active || count === 0) return Promise.resolve(true);
+      if (window.CR_FREE_ACCESS || state.plus.active || count === 0) return Promise.resolve(true);
       if (creditAnswer) return Promise.resolve(false);
       const remaining = state.credits - count;
       creditDialog.querySelector('h2').textContent = title;
@@ -298,8 +306,8 @@
       extra_alert_unavailable: 'Les alertes sont indisponibles pour le moment.',
       extra_alert_duplicate: 'Une alerte identique existe déjà.',
       extra_alert_missing: 'Cette alerte a déjà été supprimée.',
-      advanced_no_data: 'Pas assez de données pour afficher ce résultat. Aucun crédit débité.',
-      advanced_service_unavailable: 'Les données sont indisponibles. Aucun crédit débité.',
+      advanced_no_data: 'Pas assez de données pour afficher ce résultat.',
+      advanced_service_unavailable: 'Les données sont indisponibles.',
       advanced_in_progress: 'Un calcul détaillé est déjà en cours.',
     };
     let busy = false;
@@ -332,7 +340,7 @@
       status.textContent = !getToken() ? 'Crédits invités sur cet appareil.' : plus.lifetime ? 'Ton accès Plus est actif à vie.'
         : plus.active ? 'Ton accès Plus est actif jusqu’au ' + date(plus.until) + '.'
         : !waiting.hidden ? 'Confirmation Stripe en cours'
-        : 'Ton compte est en offre gratuite.';
+        : 'Accès gratuit et illimité.';
       subscription.hidden = !subscriptionInfo?.plan || subscriptionInfo.status === 'canceled';
       if (!subscription.hidden) {
         const plan = subscriptionInfo.plan === 'year' ? 'Offre annuelle' : 'Offre mensuelle';
@@ -356,7 +364,7 @@
       if (alertSection.hidden && pageActuelle() === 'alertes-plus') {
         currentMessage('Les alertes sont indisponibles pour le moment.');
       }
-      if (data.analysis || data.trip || data.alerts || data.radar) {
+      if (!window.CR_FREE_ACCESS && (data.analysis || data.trip || data.alerts || data.radar)) {
         const lines = [
           data.radar && 'Recherches Radar illimitées',
           data.analysis && 'Analyses détaillées illimitées',
@@ -671,7 +679,7 @@
       if (onCredits && !token) {
         return window.crCreditIdentity.ensure().then(() => refreshStatus()).catch(() => {
           creditNumber.textContent = '—';
-          currentMessage('Crédits invités indisponibles. Réessaie dans un instant.');
+          currentMessage('Session indisponible. Réessaie dans un instant.');
         });
       }
       if (!token) {
@@ -874,7 +882,7 @@
       alertTitle.textContent = item ? 'Modifier l’alerte' : 'Nouvelle alerte';
       addAlertLabel.textContent = item ? 'Enregistrer les modifications' : 'Activer l’alerte';
       cancelAlert.hidden = !item;
-      alertCost.hidden = !!item || accountState?.plus.active === true;
+      alertCost.hidden = window.CR_FREE_ACCESS || !!item || accountState?.plus.active === true;
     }
 
     const normalizeAlertAddress = value => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('fr');
@@ -986,7 +994,7 @@
     }
 
     function renderAlerts(state) {
-      alertCost.hidden = !!alertEditing || state.plus.active;
+      alertCost.hidden = window.CR_FREE_ACCESS || !!alertEditing || state.plus.active;
       const localAlerts = state.alerts.filter(item => (item.country || 'france') === 'france');
       const key = JSON.stringify([getToken(), localAlerts]);
       if (key === alertListKey) return;
@@ -1325,7 +1333,7 @@
     window.crRunCreditTrip = async function (trip, run) {
       let token;
       try { token = await window.crCreditIdentity.ensure(); }
-      catch { if (run === crTripRun) crTripStatus('Crédits invités indisponibles. Réessaie dans un instant.'); return; }
+      catch { if (run === crTripRun) crTripStatus('Session indisponible. Réessaie dans un instant.'); return; }
       const current = () => run === crTripRun && token === window.crCreditIdentity.current();
       if (!current() || pageActuelle() !== 'trajet') return;
       const vehicle = radarVehicleConfig();
@@ -1368,7 +1376,7 @@
         result.replaceChildren(section);
         showTripResult(section, state.result, trip);
       } catch (error) {
-        if (current()) crTripStatus(errors[error.message] || 'Le trajet est indisponible. Aucun crédit débité pour un calcul échoué.');
+        if (current()) crTripStatus(errors[error.message] || 'Le trajet est indisponible.');
       }
     };
 
@@ -1407,7 +1415,7 @@
         button.className = 'add-btn';
         button.dataset.plusTripButton = '';
         const stateIsPlus = state.plus.active;
-        const caption = stateIsPlus ? 'Comparer les autres stations · inclus dans Plus' : 'Comparer les autres stations · 1 crédit';
+        const caption = window.CR_FREE_ACCESS ? 'Comparer les autres stations' : stateIsPlus ? 'Comparer les autres stations · inclus dans Plus' : 'Comparer les autres stations · 1 crédit';
         button.textContent = caption;
         alternatives.before(button);
         button.addEventListener('click', async () => {
@@ -1460,7 +1468,7 @@
 
     function protectAnalysis(original, args, params, req) {
       const token = getToken();
-      if (params.period <= 7 || !token) return original(...args);
+      if (window.CR_FREE_ACCESS || params.period <= 7 || !token) return original(...args);
       const current = () => token === getToken() && req === analyseReqId;
       (async () => {
         try {

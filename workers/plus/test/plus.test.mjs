@@ -23,7 +23,7 @@ const fixtureAlert = {
     keys: {p256dh: 'A'.repeat(87), auth: 'B'.repeat(22)}},
 };
 
-function ledger(db = new DatabaseSync(':memory:')) {
+function ledger(db = new DatabaseSync(':memory:'), freeAccess = false) {
   const sql = {
     exec(query, ...values) {
       if (query.startsWith('\n')) return db.exec(query);
@@ -42,8 +42,26 @@ function ledger(db = new DatabaseSync(':memory:')) {
       db.exec('ROLLBACK');
       throw error;
     }
-  });
+  }, freeAccess ? 0 : 5, {freeAccess});
 }
+
+test('accès gratuit à solde nul sans abonnement, débit ni minuterie', () => {
+  const store = ledger(undefined, true);
+  for (const delay of [0, 1000000, 90000000]) {
+    const now = start + delay;
+    store.checkRadar('a', now, start, false);
+    store.completeRadar('a', now, start, true, true);
+    assert.equal(store.radar('a', now).expires, null);
+    store.unlockAnalysis('a', now, start);
+    assert.equal(store.analysis('a', now).expires, null);
+  }
+  store.saveTripResult('a', crypto.randomUUID(), 'params', {ok:true}, start, start, false);
+  store.addAlert('a', crypto.randomUUID(), fixtureAlert, start, start, false);
+  assert.equal(store.alerts('a', start, start)[0].active, true);
+  assert.equal(store.status('a', start, start).credits, 0);
+  assert.equal(store.status('a', start, start).plus.active, false);
+  assert.deepEqual(store.history('a'), []);
+});
 
 function request(path, body, headers = {}) {
   return new Request('https://example.test' + path, {method: 'POST', headers, body: JSON.stringify(body)});

@@ -36,7 +36,6 @@
   }catch(e){}
 })();
 </script>
-<meta name="google-adsense-account" content="ca-pub-1760251926936516">
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-VNKWD96SLL"></script>
 <script>
@@ -640,9 +639,6 @@ button:active{transform:scale(.97)}
 
     <h3>Données personnelles</h3>
     <p>Les favoris, repères, préférences de carburant et de rayon que tu configures sont enregistrés localement sur ton appareil (stockage local du navigateur) et ne sont pas transmis à un serveur, sauf lorsque tu actives explicitement une alerte prix : dans ce cas, ta position et tes préférences d'alerte sont envoyées à notre service de notification, uniquement dans le but de te notifier, et supprimées si tu désactives l'alerte.</p>
-
-    <h3>Publicité et cookies (Google AdSense)</h3>
-    <p>CarburantRadar peut afficher des publicités via Google AdSense. Ce service peut utiliser des cookies ou des identifiants publicitaires afin de proposer des annonces, y compris potentiellement personnalisées selon tes préférences de consentement. Google AdSense fonctionne selon sa propre politique de confidentialité, disponible sur policies.google.com/privacy. Tu peux gérer tes préférences publicitaires directement depuis les paramètres de ton compte Google ou via les outils de gestion du consentement proposés par l'application le cas échéant.</p>
 
     <h3>Pas de revente de données</h3>
     <p>Nous ne vendons ni ne louons tes données personnelles à des tiers. Les seules données transmises à des services tiers sont celles strictement nécessaires au fonctionnement de l'application (récupération des prix publics, calcul d'itinéraires, notifications d'alerte si activées).</p>
@@ -2011,10 +2007,10 @@ function radarPlusActive(now){
 function radarClock(){return radarServerTime+performance.now()-radarLocalTime;}
 function radarCanSearch(){
   var now=radarClock();
-  return Boolean(radarPlusActive(now)||radarState?.radar?.expires>now);
+  return Boolean(window.CR_FREE_ACCESS||radarPlusActive(now)||radarState?.radar?.expires>now);
 }
 function radarUpdateAccess(){
-  var now=radarClock(),plus=radarPlusActive(now);
+  var now=radarClock(),plus=window.CR_FREE_ACCESS||radarPlusActive(now);
   var remaining=Math.max(0,Math.ceil(((radarState?.radar?.expires||0)-now)/1000));
   var active=!plus&&remaining>0;
   var offer=document.getElementById('crRadarSessionOffer');
@@ -2058,7 +2054,7 @@ function setupRadarControls(){
     radarLocalTime=performance.now();
     radarUpdateAccess();
   });
-  setInterval(radarUpdateAccess,500);
+  if(!window.CR_FREE_ACCESS)setInterval(radarUpdateAccess,500);
   var origin=document.getElementById('crRadarOrigin');
   var address=document.getElementById('crRadarAddressInput');
   var suggestions=document.getElementById('crRadarSuggestions');
@@ -2133,7 +2129,7 @@ function locate(explicit){
   }
   var activate=preview&&explicit===true&&!radarCanSearch();
   if(preview&&explicit===true&&!window.crCreditIdentity.current()){
-    window.crCreditIdentity.ensure().then(function(){locate(true);}).catch(function(){sstat('Crédits invités indisponibles. Réessaie dans un instant.');});
+    window.crCreditIdentity.ensure().then(function(){locate(true);}).catch(function(){sstat('Session indisponible. Réessaie dans un instant.');});
     return;
   }
   if(preview&&radarSource==='address'&&explicit===true){
@@ -2295,7 +2291,7 @@ function load(activate){
     if(requestId!==radarRequestId)return;
     radarProgressFinish(requestId);
     var message='La recherche de stations est indisponible. Réessaie dans un instant.';
-    if(preview&&error.message==='credits_insufficient'){
+    if(preview&&!window.CR_FREE_ACCESS&&error.message==='credits_insufficient'){
       radarShowCredits();message='Tu as besoin d’un crédit pour lancer une session Radar.';
     }else if(preview&&error.message==='radar_activation_required'){
       radarState=null;radarUpdateAccess();message='Lance une nouvelle session pour actualiser les stations.';

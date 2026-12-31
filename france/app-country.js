@@ -26,9 +26,9 @@
   const radarNote = document.createElement('p');
   radarNote.className = 'cr-local-credit-note';
   radarNote.textContent = text.credits;
-  if (managed) radar.after(radarNote);
+  if (managed && !window.CR_FREE_ACCESS) radar.after(radarNote);
   const localClock = () => (balance?.serverTime || Date.now()) + (balance ? performance.now() - receivedAt : 0);
-  const canSearch = () => !!balance && balanceToken === window.crCreditIdentity.current() &&
+  const canSearch = () => window.CR_FREE_ACCESS || !!balance && balanceToken === window.crCreditIdentity.current() &&
     (balance.plus.active || balance.radar?.expires > localClock());
 
   function updateRadarNote() {
@@ -60,7 +60,7 @@
     window.addEventListener('cr-account-updated', () => {
       if (balanceToken !== window.crCreditIdentity.current()) { balance = null; updateRadarNote(); }
     });
-    setInterval(updateRadarNote, 1000);
+    if (!window.CR_FREE_ACCESS) setInterval(updateRadarNote, 1000);
     window.crInternationalBalance = {
       canSearch,
       radar: (params, activate) => creditRequest('radar', {params, activate}),
@@ -306,8 +306,8 @@
       const token = await window.crCreditIdentity.ensure();
       let state = await creditRequest('trip/available', {params});
       if (!state.result) {
-        if (!state.plus.active && state.credits < 1) throw new Error('credits_insufficient');
-        if (!state.plus.active && !await crUi.confirm({title:text.confirm,confirmLabel:language==='es'?'Continuar':'Continua'})) return;
+        if (!window.CR_FREE_ACCESS && !state.plus.active && state.credits < 1) throw new Error('credits_insufficient');
+        if (!window.CR_FREE_ACCESS && !state.plus.active && !await crUi.confirm({title:text.confirm,confirmLabel:language==='es'?'Continuar':'Continua'})) return;
         if (token !== window.crCreditIdentity.current() || pageActuelle() !== 'trajet') return;
         const comparison = await compareTrip(params);
         if (token !== window.crCreditIdentity.current() || pageActuelle() !== 'trajet') return;

@@ -174,8 +174,11 @@ function init(){
  shortcuts.className='cr-menu-shortcuts';
  const credits=row(text.credits,'coins',()=>moneyLinks?.('credits',true));
  const plus=row('CarburantRadar Plus','star',()=>moneyLinks?.('plus',true));
- shortcuts.append(credits,plus);
- main.append(shortcuts);
+ if(window.CR_FREE_ACCESS){
+   plus.querySelector('.cr-v07-label').textContent='Codes cadeaux';
+   if(lang==='fr')shortcuts.append(plus);
+ }else shortcuts.append(credits,plus);
+ if(shortcuts.childElementCount)main.append(shortcuts);
  plus.hidden=lang!=='fr';
  window.crRegisterPlus=function(open){moneyLinks=open};
  if(window.crInternationalMoney)window.crRegisterPlus(window.crInternationalMoney);

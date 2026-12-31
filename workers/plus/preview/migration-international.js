@@ -33,14 +33,15 @@
   header.children[1]?.classList.add('cr-header-brand');
   const coin=make('button',{type:'button',id:'crHeaderCredits',class:'cr-header-credits','aria-label':words.credits});
   coin.append(make('span',{'data-icon':'coins','data-icon-taille':'17px'}),make('span',{id:'crHeaderCreditCount','aria-live':'polite'},'—'));
-  header.insertBefore(coin,menu);
+  if(!window.CR_FREE_ACCESS)header.insertBefore(coin,menu);
   let back='radar', backToMenu=false, state=null, busy=false, sequence=0, editing=null, retry=null;
   function page(id,title){
     const p=make('section',{id:'page-'+id,class:'page cr-money-page'});
     const inner=make('div',{class:'cr-money-inner'}), row=make('div',{class:'cr-money-row'});
     const go=make('button',{type:'button',class:'cr-money-back','aria-label':t.back},'‹');
     go.onclick=()=>{showPage(back);if(backToMenu)openMenu();};row.append(go,make('h1',{},title));inner.append(row);p.append(inner);
-    document.querySelector('.nav-bar').after(p);return inner;
+    if(id!=='credits'||!window.CR_FREE_ACCESS)document.querySelector('.nav-bar').after(p);
+    return inner;
   }
   const credits=page('credits',words.credits), alerts=page('alertes-plus',words.alerts);
   const hero=make('div',{class:'cr-money-hero'}), balance=make('strong',{'data-credit-number':''},'—');
@@ -101,6 +102,7 @@
   window.crInternationalMoney=openPanel;
   window.crRegisterPlus?.(openPanel);
   function openPanel(id,menu=false){
+    if(window.CR_FREE_ACCESS&&id==='credits')return;
     const previous=pageActuelle();
     if(!['credits','alertes-plus'].includes(previous)){back=previous;backToMenu=menu;}
     closeMenu();showPage(id);void refresh();
@@ -209,7 +211,7 @@
     preparingAlert=true;
     const token=getToken(), previous=editing;
     try{
-      if(!previous&&!state.plus.active){
+      if(!window.CR_FREE_ACCESS&&!previous&&!state.plus.active){
         if(state.credits<1){alertNote.textContent=words.notEnough;return;}
         if(!await ask(words.activate,words.confirm,words.use)||token!==getToken())return;
       }

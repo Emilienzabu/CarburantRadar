@@ -32,7 +32,8 @@ function plusMonths(now, months) {
 }
 
 export class PlusLedger {
-  constructor(sql, transaction, initialCredits = 5) {
+  constructor(sql, transaction, initialCredits = 5, {freeAccess = false} = {}) {
+    this.freeAccess = freeAccess;
     this.sql = sql;
     this.transaction = transaction;
     this.initialCredits = initialCredits;
@@ -360,7 +361,7 @@ export class PlusLedger {
       const existing = this.tripResult(account, comparison, params, now) || this.availableTrip(account, params, now);
       if (existing) return existing;
       const state = this.status(account, now, created);
-      if (!state.plus.active) {
+      if (!this.freeAccess && !state.plus.active) {
         if (!confirmed) throw new LedgerError('confirmation_required', 409);
         this.debit(account, 1, 'trip', now);
       }
@@ -412,7 +413,7 @@ export class PlusLedger {
       const settings = extraAlert(value, {preview});
       this.checkAlertSettings(account, id, settings, true);
       const state = this.status(account, now, created);
-      if (!state.plus.active) {
+      if (!this.freeAccess && !state.plus.active) {
         if (!confirmed) throw new LedgerError('confirmation_required', 409);
         this.debit(account, 1, 'alert', now);
       }
@@ -665,7 +666,7 @@ export class PlusLedger {
 
   checkRadar(account, now, created, activate) {
     const state = this.status(account, now, created);
-    if (state.plus.active || this.radar(account, now).expires) return state;
+    if (this.freeAccess || state.plus.active || this.radar(account, now).expires) return state;
     if (!activate) throw new LedgerError('radar_activation_required', 409);
     if (state.credits < 1) throw new LedgerError('credits_insufficient', 409);
     return state;
@@ -674,7 +675,7 @@ export class PlusLedger {
   completeRadar(account, now, created, activate, usable) {
     this.transaction(() => {
       const state = this.checkRadar(account, now, created, activate);
-      if (!usable || state.plus.active || this.radar(account, now).expires) return;
+      if (this.freeAccess || !usable || state.plus.active || this.radar(account, now).expires) return;
       this.debit(account, 1, 'radar', now);
       this.sql.exec('INSERT OR REPLACE INTO credit_access VALUES (?, ?, ?)', account, 'radar', now + 600000);
     });
@@ -689,7 +690,7 @@ export class PlusLedger {
     return this.transaction(() => {
       const state = this.status(account, now, created);
       const access = this.analysis(account, now);
-      if (state.plus.active || access.unlocked) return;
+      if (this.freeAccess || state.plus.active || access.unlocked) return;
       this.debit(account, 1, 'analysis', now);
       const expires = now + 86400000;
       this.sql.exec('INSERT OR REPLACE INTO credit_access VALUES (?, ?, ?)', account, 'analysis', expires);

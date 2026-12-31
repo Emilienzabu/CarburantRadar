@@ -32,7 +32,7 @@ for(const country of countries){
     .replace(/(id="compteAvertRecup"[^>]*>)[^<]*/,'$1')
     .replace(/<title>/,production?'<title>':'<title>Recette isolée · ')
     .replace('</head>', '<link rel="stylesheet" href="./migration-ui.css">'+(country==='france'?'':'<link rel="stylesheet" href="../france/plus.css">')+
-      '<script src="./migration-locales.js"></script><script>window.CR_ACCOUNT_MIGRATION=true;'+(country==='france'?'window.CR_PLUS_PREVIEW=true;':'')+'</script></head>')
+      '<script src="./migration-locales.js"></script><script>window.CR_ACCOUNT_MIGRATION=true;window.CR_FREE_ACCESS=true;'+(country==='france'?'window.CR_PLUS_PREVIEW=true;':'')+'</script></head>')
     .replace('</body>','<script src="./migration-account-bridge.js"></script>'+(country==='france'?'':'<script src="./migration-international.js"></script>')+'</body>');
   for(const key of profileKeys)html=html.replaceAll("'"+key+"'","'cr_migration_profile_"+country+"_"+key+"'").replaceAll('"'+key+'"','"cr_migration_profile_'+country+'_'+key+'"');
   if(production){
