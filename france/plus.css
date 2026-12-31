@@ -534,3 +534,9 @@ body:has(.cr-money-page.active) .nav-bar { display: none; }
   box-shadow:0 1px 5px #0007;
 }
 #crTripCompareMap .cr-trip-endpoint[title^="B"] {background:#ae2443;border-radius:7px}
+.cr-station-marker-face.recommended.with-price > svg { fill: currentColor; width: 20px; height: 20px; }
+.cr-station-marker-face.recommended.with-price > span {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent-text);
+}

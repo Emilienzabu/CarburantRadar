@@ -1383,11 +1383,17 @@ function updateMapMarkers(){
   st.forEach(function(s){
     if(!Number.isFinite(Number(s.lat))||!Number.isFinite(Number(s.lon)))return;
     var nom=names[String(s.id)]||s.adresse,px=Number(s.prix)>0?(Number(s.prix).toFixed(3)+' €'):'Prix indisponible',color=crMapColor(Number(s.prix),minPrice,maxPrice);
-    var icon=crStationMapIcon({price:px,color:color});
+    var recommended=window.crRadarRecommended?.(s);
+    var icon=crStationMapIcon({price:px,color:recommended?'var(--accent)':color,best:recommended});
+    var markerOptions={icon:icon};
+    if(recommended){
+      markerOptions.zIndexOffset=2000;
+      markerOptions.title=markerOptions.alt='Station recommandée · '+nom+' · '+px;
+    }
     var navUrl = getNavigationUrl(s.lat, s.lon);
     var cost=Number.isFinite(s.coutTotal)?'<div style="font-size:12px;margin:5px 0">Coût total estimé : <strong>'+s.coutTotal.toFixed(2)+' €</strong></div>':'';
     var note='<div style="font-size:10px;color:var(--text-muted)">Couleur relative aux prix des stations affichées</div>';
-    stationMarkers.push(L.marker([s.lat,s.lon],{icon:icon}).addTo(map).bindPopup('<div class="map-popup-name">'+echapperHTML(nom||'Station')+'</div><div class="map-popup-price">'+px+'</div>'+cost+note+'<a class="map-popup-go" href="'+navUrl+'" target="_blank" rel="noopener noreferrer">Y aller</a>'));
+    stationMarkers.push(L.marker([s.lat,s.lon],markerOptions).addTo(map).bindPopup('<div class="map-popup-name">'+echapperHTML(nom||'Station')+'</div><div class="map-popup-price">'+px+'</div>'+cost+note+'<a class="map-popup-go" href="'+navUrl+'" target="_blank" rel="noopener noreferrer">Y aller</a>'));
   });
 }
 

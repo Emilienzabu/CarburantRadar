@@ -44,8 +44,10 @@ with sync_playwright() as pw:
           window.render();
         }""")
         assert page.locator('#content h3').first.text_content() == 'Station 2'
+        assert page.evaluate('crRadarRecommended(st[1]) && !crRadarRecommended(st[0])')
         buttons.last.evaluate('b=>b.click()')
         assert page.locator('#content h3').first.text_content() == 'Station 1'
+        assert page.evaluate('crRadarRecommended(st[0]) && !crRadarRecommended(st[1])')
         page.evaluate('() => { window.st[1].duree = window.st[0].duree; window.render(); }')
         assert page.locator('#content h3').first.text_content() == 'Station 2'
         buttons.first.evaluate('b=>b.click()')
@@ -61,6 +63,7 @@ with sync_playwright() as pw:
         page.evaluate('() => { window.st[0].distRetour = null; window.render(); }')
         assert page.locator('#content h3').first.text_content() == 'Station 2'
         assert page.locator('#content h3').count() == 2
+        assert page.evaluate('!st.some(crRadarRecommended)')
         assert not page.locator('#crRadarCompare').count()
         assert 'litr' in page.locator('.cr-radar-partial').text_content()
         buttons.first.evaluate('b=>b.click()')

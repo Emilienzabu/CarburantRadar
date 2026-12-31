@@ -301,11 +301,19 @@ window.crCompareTrip = function (a, b) {
       it:'Carburante cambiato. Ripeti la ricerca per vedere i prezzi.'};
     $('content').replaceChildren(el('div','empty',message[language]||message.fr));
   };
+  // Partager la recommandation affichée, y compris si la carte est déjà ouverte.
+  let recommendedStation = null;
+  window.crRadarRecommended = station => station === recommendedStation;
+  function setRecommendation(station) {
+    if (station === recommendedStation) return;
+    recommendedStation = station;
+    if (window.map && document.querySelector('#page-map.active')) window.updateMapMarkers();
+  }
   window.crRadarRender = (stations,key,pricedFuel) => {
     if(preview)preview.hidden=true;
-    if(!ready||!stations.length)return false;
+    if(!ready||!stations.length){setRecommendation(null);return false;}
     const vehicle=window.crActiveVehicle?.();
-    if(!vehicle)return false;
+    if(!vehicle){setRecommendation(null);return false;}
     if(key!==sourceKey){sourceKey=key;fullList=comparing=false;}
     updateQuantity();
     resultFuel=pricedFuel||fu;
@@ -314,7 +322,7 @@ window.crCompareTrip = function (a, b) {
       const road=measured(s.distRoute)&&measured(s.distRetour)?s.prix*(s.distRoute+s.distRetour)/1000*vehicle.conso/100:null;
       return {s,purchase,road,total:road===null?null:purchase+road};
     });
-    if(!rows.length)return false;
+    if(!rows.length){setRecommendation(null);return false;}
     const value=n=>measured(n)?n:Infinity;
     const byTime=(a,b)=>value(a.s.duree)-value(b.s.duree)||value(a.total)-value(b.total)||a.s.prix-b.s.prix;
     const byCost=(a,b)=>value(a.total)-value(b.total)||
@@ -323,6 +331,7 @@ window.crCompareTrip = function (a, b) {
     const known=rows.filter(row=>measured(fastMode?row.s.duree:row.total)).length;
     const ranked=rows.slice().sort(fastMode&&known?byTime:byCost);
     const best=known?ranked[0]:null;
+    setRecommendation(best?.s ?? null);
     if(best&&measured(best.total)&&preview.closest('dialog').open){
       const station=best.s;
       const title=getNames()[String(station.id)]||station.adresse||station.ville;
