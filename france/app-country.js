@@ -261,10 +261,12 @@
         const {lat,lon} = row.geom || {}, price = Number(row[field]);
         if (row.id == null || !Number.isFinite(lat) || !Number.isFinite(lon) || !(price > 0 && price < 10)) continue;
         const distance = Math.min(...pricePoints.map(point => hv(point.lat,point.lon,lat,lon)));
-        candidates.set(String(row.id),{id:String(row.id),lat,lon,rank:price*(params.liters+distance*params.consumption/100)});
+        candidates.set(String(row.id),{id:String(row.id),lat,lon,distance,rank:price*(params.liters+distance*params.consumption/100)});
       }
     }
-    const best = [...candidates.values()].sort((a,b) => a.rank-b.rank).slice(0,8);
+    const byPrice = [...candidates.values()].sort((a,b) => a.rank-b.rank);
+    const nearby = [...byPrice].sort((a,b) => a.distance-b.distance);
+    const best = [...new Set([...byPrice.slice(0,2), ...nearby.slice(0,2), ...byPrice])].slice(0,8);
     const stations = [];
     for (let offset=0;offset<best.length && stations.length<4;offset+=2) {
       const batch = await Promise.allSettled(best.slice(offset,offset+2).map(async station => {
@@ -333,7 +335,12 @@
     container.replaceChildren(heading);
     const stations = new Map(result.choices.map(({station}) => [station.id, station]));
     const priceUnit = params.fuel === 'metano' ? 'kg' : 'L';
-    for (const station of stations.values()) {
+    const note = document.createElement('p');
+    note.textContent = language === 'es'
+      ? 'Para recomendar un desvío de 4 min, el ahorro debe superar 1 €. El coste solo incluye combustible.'
+      : 'Per consigliare una deviazione di 4 min, il risparmio deve superare 1 €. Il costo include solo il carburante.';
+    container.append(note);
+    for (const station of [...stations.values()].sort(window.crCompareTrip)) {
       const row = document.createElement('a');
       row.className = 'cr-trip-option';
       row.href = getNavigationUrlWithWaypoints(params.origin.lat, params.origin.lon, station.lat, station.lon,

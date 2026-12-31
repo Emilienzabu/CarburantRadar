@@ -1,3 +1,10 @@
+// Le temps influence l'ordre des arrêts, jamais le montant payé.
+window.crCompareTrip = function (a, b) {
+  const minutes = a.minutes - b.minutes;
+  const difference = a.total - b.total + minutes / 4;
+  return Math.abs(difference) < 1e-8 ? minutes || a.total - b.total : difference;
+};
+
 (() => {
   const language = document.documentElement.lang;
   const labels = {

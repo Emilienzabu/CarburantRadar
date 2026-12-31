@@ -2753,7 +2753,7 @@ async function crTripExecute(dest,departure,destCoords,run){
       var m=document.createElement('div');m.className='m';var label=document.createElement('div');label.className='ml';label.textContent=pair[0];var val=document.createElement('div');val.className='mv';val.textContent=pair[1];m.appendChild(label);m.appendChild(val);metrics.appendChild(m);
     });card.appendChild(metrics);
     var note=document.createElement('div');note.style.cssText='font-size:12px;color:var(--text-muted);margin:12px 0;line-height:1.5';
-    note.textContent='Meilleure option calculée parmi '+valid.length+' stations avec itinéraire vérifié ('+stations.length+' stations recensées, '+goodZones+'/'+points.length+' zones interrogées). Trajet direct : '+baseMin+' min. Coût estimé = carburant à acheter + carburant consommé sur le détour. Horaires et prix à vérifier avant le départ.';
+    note.textContent='Meilleure option calculée parmi '+valid.length+' stations avec itinéraire vérifié ('+stations.length+' stations recensées, '+goodZones+'/'+points.length+' zones interrogées). Trajet direct : '+baseMin+' min. Le classement privilégie 4 min gagnées pour 1 € d’écart. Coût estimé = carburant à acheter + carburant consommé sur le détour. Horaires et prix à vérifier avant le départ.';
     card.appendChild(note);
     if(goodZones<points.length){var warn=document.createElement('p');warn.style.color='var(--accent)';warn.textContent='Recherche partielle : certaines zones n’ont pas répondu.';card.appendChild(warn);}
     var link=document.createElement('a');link.className='go';link.href=nav;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Itinéraire avec arrêt (Google Maps)';card.appendChild(link);
@@ -3699,7 +3699,10 @@ if(!estEnModeStandalone()){var bo=document.getElementById('btnOnboardingInstall'
     });
     var tots = list.map(function (s) { return s.crTotal; }), mn = Math.min.apply(null, tots), mx = Math.max.apply(null, tots);
     list.forEach(function (s) { s.score = scoreOf(s.crTotal, mn, mx); });
-    list.sort(function (a, b) { return a.crTotal - b.crTotal; });
+    list.sort(function (a, b) {
+      return W.crCompareTrip({total:a.crTotal, minutes:(a.detour || 0)/60},
+        {total:b.crTotal, minutes:(b.detour || 0)/60});
+    });
   };
 
   // ------------------------------------------------------------ véhicule actif et carburant

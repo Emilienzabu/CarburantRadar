@@ -191,7 +191,10 @@
     });
     var tots = list.map(function (s) { return s.crTotal; }), mn = Math.min.apply(null, tots), mx = Math.max.apply(null, tots);
     list.forEach(function (s) { s.score = scoreOf(s.crTotal, mn, mx); });
-    list.sort(function (a, b) { return a.crTotal - b.crTotal; });
+    list.sort(function (a, b) {
+      return W.crCompareTrip({total:a.crTotal, minutes:(a.detour || 0)/60},
+        {total:b.crTotal, minutes:(b.detour || 0)/60});
+    });
   };
 
   // ------------------------------------------------------------ véhicule actif et carburant

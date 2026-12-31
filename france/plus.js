@@ -1146,9 +1146,14 @@
         if (!byStation.has(id)) byStation.set(id, {station, reasons: []});
         if (tripReasons[index]) byStation.get(id).reasons.push(tripReasons[index]);
       });
-      const entries = [...byStation.values()].sort((a, b) => a.station.total - b.station.total);
+      // Les anciennes réponses en cache ne contiennent que les choix principaux.
+      for (const station of result.otherStations || []) {
+        if (!byStation.has(station.id)) byStation.set(station.id, {station, reasons: []});
+      }
+      const ranked = [...byStation.values()].sort((a, b) => window.crCompareTrip(a.station, b.station));
+      const entries = ranked.filter((entry, index) => index < 2 || entry.reasons.length);
       const best = entries[0].station;
-      const highest = entries.at(-1).station;
+      entries[0].reasons.unshift('Meilleur compromis prix et temps');
 
       const header = document.createElement('div');
       header.className = 'cr-trip-compare-head';
@@ -1172,7 +1177,7 @@
       note.className = 'cr-trip-compare-note';
       note.textContent = (result.direct
         ? 'Trajet direct : ' + tripDistance.format(result.direct.km) + ' km · ' + Math.round(result.direct.minutes) + ' min. '
-        : '') + 'Le coût estimé inclut le carburant acheté et celui consommé sur le détour.';
+        : '') + 'Pour le classement, 4 min de détour doivent faire économiser plus de 1 €. Le coût affiché inclut uniquement le carburant acheté et celui du détour.';
 
       const mapPanel = document.createElement('section');
       mapPanel.id = 'crTripCompareMap';
@@ -1293,14 +1298,13 @@
         cost.append(costLabel, amount);
         const difference = document.createElement('p');
         difference.className = 'cr-trip-station-difference';
-        const delta = Math.round((recommended ? highest.total - best.total : station.total - best.total) * 100) / 100;
-        if (delta > 0) {
-          difference.textContent = recommended
-            ? 'Économie estimée de ' + tripTotal.format(delta) + ' sur l’option la plus chère affichée'
-            : '+' + tripTotal.format(delta) + ' par rapport au meilleur coût';
-          cost.append(difference);
-        } else if (!recommended) {
-          difference.textContent = 'Même coût estimé';
+        if (!recommended) {
+          const delta = Math.round((station.total - best.total) * 100) / 100;
+          const time = Math.round(station.minutes - best.minutes);
+          difference.textContent = (delta === 0 ? 'Même coût' :
+            tripTotal.format(Math.abs(delta)) + (delta < 0 ? ' de moins' : ' de plus')) +
+            (time ? ' · ' + (time > 0 ? '+' : '−') + Math.abs(time) + ' min' : '') +
+            ' par rapport à la recommandation';
           cost.append(difference);
         }
         footer.append(cost);

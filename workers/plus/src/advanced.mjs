@@ -168,7 +168,13 @@ export async function detailedTrip(params, route, load = fetch) {
     }
   }
   const verified = [];
-  const selected = [...candidates.values()].sort((a, b) => a.price - b.price).slice(0, 12);
+  // Réserver des vérifications routières aux stations proches des points du trajet.
+  const cheap = [...candidates.values()].sort((a, b) => a.price - b.price);
+  const samples = [...points.values()];
+  const close = cheap.map(station => ({station, distance: Math.min(...samples.map(([lon, lat]) =>
+    Math.hypot(station.lat - lat, (station.lon - lon) * Math.cos(lat * Math.PI / 180))))}))
+    .sort((a, b) => a.distance - b.distance).slice(0, 5).map(row => row.station);
+  const selected = [...new Set([...cheap.slice(0, 7), ...close, ...cheap])].slice(0, 12);
   for (let offset = 0; offset < selected.length; offset += 4) {
     const results = await Promise.allSettled(selected.slice(offset, offset + 4).map(async (station, index) => {
       // L’IGN autorise cinq départs de requêtes par seconde et par adresse IP.
@@ -197,5 +203,6 @@ export async function detailedTrip(params, route, load = fetch) {
   if (choices.every(choice => choice.station.id === byCost[0].id)) {
     choices.push({label: 'Autre option vérifiée', station: byCost[1]});
   }
-  return {choices, verified: verified.length, direct: {km: direct.distance / 1000, minutes: direct.duration / 60}};
+  const otherStations = verified.filter(station => !choices.some(choice => choice.station.id === station.id));
+  return {choices, otherStations, verified: verified.length, direct: {km: direct.distance / 1000, minutes: direct.duration / 60}};
 }
