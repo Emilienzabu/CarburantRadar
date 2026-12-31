@@ -430,7 +430,7 @@ window.crGps = (() => {
         clearTimeout(timer);
         if (watch != null) geo.clearWatch(watch);
         if (!best || error?.code === 1) return reject(error);
-        last = best;
+        last = {...best, at:Date.now()};
         resolve(best);
       }
       function sample(p) {
@@ -455,20 +455,21 @@ window.crGps = (() => {
     }).finally(() => { pending = null; });
     return pending;
   }
-  function draw(lat,lon) {
+  function draw() {
     if (!window.map) return;
     window.userMarker?.remove();
     circle?.remove();
-    const gps = last && last.lat===lat && last.lon===lon;
-    const radius = gps && Number.isFinite(last.meters) ? Math.ceil(last.meters) : 0;
-    const color = gps ? '#2474ed' : '#e88a10';
-    const title = gps ? (radius && radius<=50 ? labels[0] : labels[2]) +
-      (radius ? ' · ± '+radius+' m' : '') : labels[1];
+    if (!last) return;
+    const {lat,lon} = last;
+    const radius = Number.isFinite(last.meters) ? Math.ceil(last.meters) : 0;
+    const color = '#2474ed';
+    const title = (last.meters<=50 ? labels[0] : labels[2]) +
+      (radius ? ' · ± '+radius+' m' : '');
     if (radius) circle = L.circle([lat,lon],{radius,color,weight:1,fillOpacity:0.12,interactive:false}).addTo(map);
     const icon = L.divIcon({className:'',iconSize:[18,18],iconAnchor:[9,9],
       html:'<div style="width:18px;height:18px;box-sizing:border-box;background:'+color+';border:3px solid white;border-radius:50%;box-shadow:0 1px 5px #0007"></div>'});
     window.userMarker = L.marker([lat,lon],{icon,title,zIndexOffset:1000}).addTo(map).bindPopup(title);
-    if (gps && last.meters>50) crUi.notify({title});
+    if (last.meters>50) crUi.notify({title});
   }
   async function recenter(update) {
     const button = document.querySelector('.cr-map-center');
@@ -479,7 +480,7 @@ window.crGps = (() => {
       const point = await fresh();
       if (pageActuelle()!=='map') return;
       map.setView([point.lat,point.lon],Math.max(14,map.getZoom()));
-      draw(point.lat,point.lon);
+      draw();
       update(point);
     } catch (error) {
       crUi.notify({type:'error',title:labels[error.code===1 ? 3 : 4]});
@@ -488,5 +489,16 @@ window.crGps = (() => {
       button.removeAttribute('aria-busy');
     }
   }
-  return {fresh,draw,recenter};
+  async function onMapOpen() {
+    if (last && Date.now()-last.at<30000) { draw(); return; }
+    try {
+      const permission = await navigator.permissions?.query({name:'geolocation'});
+      if (permission?.state !== 'granted' || pageActuelle()!=='map') return;
+      const point = await fresh();
+      if (pageActuelle()!=='map' || !window.map) return;
+      draw();
+      if (!Number.isFinite(window.la)) map.setView([point.lat,point.lon],14);
+    } catch { /* Le bouton de recentrage permet de réessayer. */ }
+  }
+  return {fresh,draw,recenter,onMapOpen};
 })();

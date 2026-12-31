@@ -1171,7 +1171,7 @@ function initPagesInfo(){
 
 var crMapLoading=false;
 function initMap(){
-  if(mapInit){map.invalidateSize({pan:false});updateMapMarkers();return;}
+  if(mapInit){map.invalidateSize({pan:false});updateMapMarkers();crGps.onMapOpen();return;}
   if(!window.L){
     if(crMapLoading)return;
     crMapLoading=true;
@@ -1190,11 +1190,12 @@ function initMapCore(){
   mapInit=true;
   map=L.map('map').setView([40.4168,-3.7038],6);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}).addTo(map);
-  if(la){map.setView([la,lo],13);addUserMarker();}
+  if(Number.isFinite(la))map.setView([la,lo],13);
+  crGps.onMapOpen();
   updateMapMarkers();
   map.on('click',gererClicCarte);
 }
-function addUserMarker(){crGps.draw(la,lo);}
+function addUserMarker(){crGps.draw();}
 function crMapColor(price,min,max){
   if(!Number.isFinite(price)||price<=0)return 'var(--text-muted)';
   if(!Number.isFinite(min)||!Number.isFinite(max)||max<=min)return 'var(--accent)';

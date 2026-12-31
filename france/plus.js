@@ -1199,12 +1199,42 @@
       }
       section.classList.add('cr-trip-compared');
 
-      let stationMap;
+      let stationMap, routeLayer, revision = 0;
+      const routes = new Map();
+      const bounds = {padding:[36,36],maxZoom:15,animate:false};
+      const endpoints = trip ? [[trip.origin.lat,trip.origin.lon],[trip.destination.lat,trip.destination.lon]] : [];
+      async function trace(leaflet, stop) {
+        if (!trip || !stop) return;
+        const id = ++revision;
+        routeLayer?.remove();
+        routeLayer = null;
+        const via = getNames()[stop.id] || stop.address || stop.city || 'la station';
+        mapStatus.textContent = 'Calcul du trajet via ' + via + '…';
+        try {
+          if (!routes.has(stop)) routes.set(stop, crTripRoad(trip.origin,trip.destination,stop,true));
+          const road = await routes.get(stop);
+          if (id !== revision || !mapPanel.isConnected) return;
+          const line = road.geometry?.coordinates;
+          if (!Array.isArray(line) || line.length < 2 || !line.every(p=>Array.isArray(p)&&crTripCoordValid(p[1],p[0]))) throw Error('geometry');
+          const path = line.map(([lon,lat])=>[lat,lon]);
+          routeLayer = leaflet.layerGroup([
+            leaflet.polyline(path,{color:'#fff',weight:8,interactive:false}),
+            leaflet.polyline(path,{color:'#225bdc',weight:5,interactive:false})
+          ]).addTo(stationMap);
+          stationMap.fitBounds([...endpoints,[stop.lat,stop.lon],...path],bounds);
+          mapStatus.textContent = 'A · Départ → ' + via + ' → B · Arrivée';
+        } catch {
+          routes.delete(stop);
+          if (id === revision) mapStatus.textContent = 'Tracé indisponible. A · Départ, B · Arrivée.';
+        }
+      }
       const markers = new Map();
       function closeMap() {
         mapPanel.hidden = true;
         mapButton.setAttribute('aria-expanded', 'false');
         mapCaption.textContent = ' Voir la carte';
+        revision++;
+        routeLayer = null;
         if (stationMap) stationMap.remove();
         stationMap = null;
         markers.clear();
@@ -1223,7 +1253,13 @@
           if (!stationMap) {
             stationMap = leaflet.map(mapSurface, {scrollWheelZoom: false});
             crMapTiles(stationMap);
-            const points = [];
+            const points = [...endpoints];
+            endpoints.forEach((position,i)=>{
+              const title = i ? 'B · Arrivée' : 'A · Départ';
+              const icon = leaflet.divIcon({className:'cr-trip-endpoint',html:i?'B':'A',
+                iconSize:[26,26],iconAnchor:[13,13],popupAnchor:[0,-14]});
+              leaflet.marker(position,{icon,title,alt:title,zIndexOffset:900}).bindPopup(title).addTo(stationMap);
+            });
             for (const {station: point} of mapped) {
               const icon = crStationMapIcon({best: point === best});
               const position = [point.lat, point.lon];
@@ -1236,13 +1272,16 @@
               const marker = leaflet.marker(position, {icon, title: name.textContent, alt: name.textContent,
                 zIndexOffset: point === best ? 500 : 0})
                 .bindPopup(popup).addTo(stationMap);
+              marker.on('click',()=>trace(leaflet,point));
               markers.set(point, marker);
               points.push(position);
             }
-            stationMap.fitBounds(points, {padding: [36, 36], maxZoom: 15});
+            stationMap.fitBounds(points,bounds);
           }
-          if (station) markers.get(station)?.openPopup();
           mapStatus.textContent = '';
+          const stop = station || (markers.has(best) ? best : mapped[0]?.station);
+          if (station) markers.get(station)?.openPopup();
+          await trace(leaflet,stop);
         } catch {
           mapStatus.textContent = 'La carte est indisponible. Réessaie dans un instant.';
         }
@@ -1397,7 +1436,7 @@
         tripComparison = {run: crTripRun, token, id: crypto.randomUUID()};
       }
       const comparison = tripComparison;
-      if (comparison.result) return showTripResult(alternatives, comparison.result);
+      if (comparison.result) return showTripResult(alternatives, comparison.result, trip);
       alternatives.hidden = true;
       const vehicle = radarVehicleConfig();
       const {origin, destination, fuel} = trip;
@@ -1405,10 +1444,10 @@
         destination: {lat: destination.lat, lon: destination.lon}, fuel, ...vehicle};
       (comparison.params ? requestPlus('trip/available', token, {params: comparison.params}) : requestPlus('status', token)).then(state => {
         if (!alternatives.isConnected || comparison.run !== crTripRun || token !== getToken()) return;
-        if (comparison.result) return showTripResult(alternatives, comparison.result);
+        if (comparison.result) return showTripResult(alternatives, comparison.result, trip);
         if (state.result) {
           comparison.result = state.result;
-          return showTripResult(alternatives, state.result);
+          return showTripResult(alternatives, state.result, trip);
         }
         if (!state.trip) {
           alternatives.hidden = false;
@@ -1437,7 +1476,7 @@
             comparison.result = result.result;
             showState(result);
             const currentAlternatives = document.getElementById('crTripAlternatives');
-            if (currentAlternatives) showTripResult(currentAlternatives, result.result);
+            if (currentAlternatives) showTripResult(currentAlternatives, result.result, trip);
             document.querySelector('[data-plus-trip-button]')?.remove();
             button.remove();
           } catch (error) {

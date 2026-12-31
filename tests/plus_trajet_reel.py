@@ -106,7 +106,7 @@ with sync_playwright() as pw:
         map_button = result.get_by_role("button", name="Voir la carte")
         map_button.click()
         map_panel = result.get_by_role("region", name="Carte des stations comparées")
-        expect(map_panel.locator(".leaflet-marker-icon")).to_have_count(cards.count(), timeout=15000)
+        expect(map_panel.locator(".leaflet-marker-icon")).to_have_count(cards.count()+2, timeout=15000)
         expect(map_panel.locator(".cr-station-marker-face.recommended")).to_have_count(1)
         assert map_panel.locator(".cr-station-map-marker").evaluate_all("""markers => markers.every(marker => {
           const bounds = marker.getBoundingClientRect();

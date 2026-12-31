@@ -38,11 +38,14 @@ with sync_playwright() as pw:
           window.load=()=>{};
           window.la=44;window.lo=1;
           addUserMarker();
-          check(!label.includes('position') && !label.includes('ubicación'),'manual');
+          check(!label,'manual');
           const request=crMapRecenter();
           emit(45,5,120000);emit(46,800);emit(47,12);
           await request;
           check(center[0]===47 && radius===12 && cleared===1 && !btn.disabled,'fresh fix');
+          window.la=42;window.lo=3;
+          addUserMarker();
+          check(label.includes('12 m'),'GPS preserved');
           const second=crMapRecenter();
           emit(48,120);emit(49,700);fail({code:3});
           await second;

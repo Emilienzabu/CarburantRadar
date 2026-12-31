@@ -1317,7 +1317,7 @@ function initPagesInfo(){
 }
 
 function initMap(){
-  if(mapInit){map.invalidateSize({pan:false});updateMapMarkers();return;}
+  if(mapInit){map.invalidateSize({pan:false});updateMapMarkers();crGps.onMapOpen();return;}
   crLoadLeaflet().then(function(){if(!mapInit&&pageActuelle()==='map')initMapCore();}).catch(function(){});
 }
 var crLeafletLoad;
@@ -1339,11 +1339,12 @@ function initMapCore(){
   mapInit=true;
   map=L.map('map').setView([46.6,2.3],6);
   crMapTiles(map);
-  if(la){map.setView([la,lo],13);addUserMarker();}
+  if(Number.isFinite(la))map.setView([la,lo],13);
+  crGps.onMapOpen();
   updateMapMarkers();
   map.on('click',gererClicCarte);
 }
-function addUserMarker(){crGps.draw(la,lo);}
+function addUserMarker(){crGps.draw();}
 function crMapRecenter(){
   return crGps.recenter(function(point){
     if(radarSource!=='gps')return;
@@ -2626,11 +2627,11 @@ async function crTripGeocode(value,limit){
 function crTripGeolocation(){
   return crGps.fresh().then(({lat,lon})=>({lat,lon}),()=>{throw Error('geolocation');});
 }
-async function crTripRoad(origin,destination,station){
+async function crTripRoad(origin,destination,station,withGeometry=false){
   var url=new URL('https://data.geopf.fr/navigation/itineraire');
   url.search=new URLSearchParams({resource:'bdtopo-osrm',profile:'car',optimization:'fastest',
     start:origin.lon+','+origin.lat,end:destination.lon+','+destination.lat,
-    distanceUnit:'meter',timeUnit:'second',geometryFormat:station?'polyline':'geojson',getSteps:'false'});
+    distanceUnit:'meter',timeUnit:'second',geometryFormat:station&&!withGeometry?'polyline':'geojson',getSteps:'false'});
   if(station)url.searchParams.set('intermediates',station.lon+','+station.lat);
   var result=await crTripJson(url,10000).catch(function(){throw Error('route');});
   if(!Number.isFinite(result.distance)||!Number.isFinite(result.duration))throw Error('route');
