@@ -1,6 +1,6 @@
 # SEO_REPORT — pages générées
 
-Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 30/12/2026 13:39 UTC. Rapport déterministe (aucun horodatage de génération).
+Données : jeu officiel « Prix des carburants en France — flux instantané v2 », dernière mise à jour de prix enregistrée : 31/12/2026 09:49 UTC. Rapport déterministe (aucun horodatage de génération).
 
 ## Volumétrie
 
@@ -12,26 +12,26 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 | Pages départements | 83 |
 | Pages régions | 13 |
 | Pages ville + carburant | 194 |
-| — dont Gazole | 72 |
+| — dont Gazole | 71 |
 | — dont SP95 | 2 |
-| — dont SP98 | 52 |
-| — dont E10 | 58 |
+| — dont SP98 | 54 |
+| — dont E10 | 57 |
 | — dont E85 | 10 |
 | — dont GPL | 0 |
 | Pages hub (liste des villes France) | 1 |
 | Pages Espagne / Italie (pipeline inchangé) | 1277 villes, 159 hubs |
 | URLs dans le sitemap | 1725 |
-| Stations analysées (jeu de données) | 9845 |
-| Jours d'historique enregistrés | 30 (du 2026-11-30 au 2026-12-30) |
+| Stations analysées (jeu de données) | 9846 |
+| Jours d'historique enregistrés | 30 (du 2026-12-02 au 2026-12-31) |
 
 ## Espagne (pages enrichies)
 
-- Source : API officielle du Ministerio ; 11458 stations exploitables ; données du 30/12/2026 12:00 UTC.
+- Source : API officielle du Ministerio ; 11431 stations exploitables ; données du 31/12/2026 09:00 UTC.
 - Pages villes : 461 dont 460 indexables (358 ajoutées automatiquement) ; pages provinces : 50.
 
 ## Italie (pages enrichies)
 
-- Source : CSV du MIMIT ; 21381 stations exploitables ; données du 29/12/2026 08:00 UTC.
+- Source : CSV du MIMIT ; 21402 stations exploitables ; données du 30/12/2026 08:01 UTC.
 - Pages villes : 816 dont 816 indexables (713 ajoutées automatiquement) ; pages provinces : 107.
 
 ## IndexNow (Bing, Yandex, Naver, Seznam)
@@ -87,9 +87,9 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 
 ## Doublons de contenu (zone principale, séquences de 6 mots)
 
-- Pages villes : contenu unique moyen 50 % (min 40 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
-- Pages ville + carburant : contenu unique moyen 33 % (min 22 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
-- Pages départements / régions : contenu unique moyen 45 % (min 32 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
+- Pages villes : contenu unique moyen 50 % (min 41 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
+- Pages ville + carburant : contenu unique moyen 33 % (min 24 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
+- Pages départements / régions : contenu unique moyen 45 % (min 33 %) ; paires quasi identiques (Jaccard ≥ 0.5) : 0
 
 ## Validation
 
