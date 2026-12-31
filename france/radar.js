@@ -171,7 +171,9 @@ window.crCompareTrip = function (a, b) {
       if(!address.hidden&&!$('crRadarAddressInput').value.trim())refreshSaved();
       window.crUi?.enhanceSelects(vehicle);
       dialog.showModal();
-    });
+    },'cr-filter-open');
+    filterButton.setAttribute('aria-haspopup','dialog');
+    filterButton.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>');
     toolbar.append(heading,filterButton);
     const modes=el('div','cr-radar-modes');
     const modeButtons=[];

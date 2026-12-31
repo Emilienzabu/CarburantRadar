@@ -67,3 +67,12 @@
 .cr-radar-preview small{color:var(--accent);font-weight:700}
 .cr-radar-preview strong{font-size:15px}
 .cr-radar-preview span{font-variant-numeric:tabular-nums}
+
+.cr-radar-toolbar button.cr-filter-open {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:8px 15px;background:var(--accent);color:var(--accent-text);
+  border:1px solid var(--accent);border-radius:13px;font-size:15px;font-weight:700;
+  box-shadow:0 2px 5px #0002;
+}
+.cr-filter-open:active { transform:translateY(1px); }
+.cr-filter-open:focus-visible { outline:2px solid var(--text);outline-offset:3px; }
