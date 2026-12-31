@@ -407,3 +407,86 @@
   };
   enhanceSelects();
 })();
+
+// La dernière recherche Radar peut être une adresse. Seul un relevé du
+// téléphone peut produire le point bleu et son cercle de précision.
+window.crGps = (() => {
+  const labels = {
+    fr:['Ma position','Centre de recherche','Position approximative','Localisation refusée','Position indisponible'],
+    es:['Mi ubicación','Centro de búsqueda','Ubicación aproximada','Ubicación denegada','Ubicación no disponible'],
+    it:['La mia posizione','Centro di ricerca','Posizione approssimativa','Posizione negata','Posizione non disponibile']
+  }[document.documentElement.lang] || [];
+  let pending, last, circle;
+  function fresh() {
+    if (pending) return pending;
+    const geo = navigator.geolocation;
+    if (!geo) return Promise.reject({code:2});
+    pending = new Promise((resolve,reject) => {
+      let best, watch, done = false;
+      const timer = setTimeout(() => finish({code:3}), 12000);
+      function finish(error) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (watch != null) geo.clearWatch(watch);
+        if (!best || error?.code === 1) return reject(error);
+        last = best;
+        resolve(best);
+      }
+      function sample(p) {
+        if (done) return;
+        const {latitude:lat, longitude:lon, accuracy} = p.coords;
+        if (!Number.isFinite(lat) || Math.abs(lat)>90 || !Number.isFinite(lon) || Math.abs(lon)>180 ||
+            (Number.isFinite(p.timestamp) && Date.now()-p.timestamp>15000)) {
+          if (!geo.watchPosition) finish({code:2});
+          return;
+        }
+        const meters = Number.isFinite(accuracy) && accuracy>=0 ? accuracy : Infinity;
+        if (!best || meters <= best.meters) best = {lat,lon,meters};
+        if (meters<=50 || !geo.watchPosition) finish();
+      }
+      const options = {enableHighAccuracy:true,maximumAge:0,timeout:12000};
+      try {
+        if (geo.watchPosition) {
+          watch = geo.watchPosition(sample,finish,options);
+          if (done) geo.clearWatch(watch);
+        } else geo.getCurrentPosition(sample,finish,options);
+      } catch { finish({code:2}); }
+    }).finally(() => { pending = null; });
+    return pending;
+  }
+  function draw(lat,lon) {
+    if (!window.map) return;
+    window.userMarker?.remove();
+    circle?.remove();
+    const gps = last && last.lat===lat && last.lon===lon;
+    const radius = gps && Number.isFinite(last.meters) ? Math.ceil(last.meters) : 0;
+    const color = gps ? '#2474ed' : '#e88a10';
+    const title = gps ? (radius && radius<=50 ? labels[0] : labels[2]) +
+      (radius ? ' · ± '+radius+' m' : '') : labels[1];
+    if (radius) circle = L.circle([lat,lon],{radius,color,weight:1,fillOpacity:0.12,interactive:false}).addTo(map);
+    const icon = L.divIcon({className:'',iconSize:[18,18],iconAnchor:[9,9],
+      html:'<div style="width:18px;height:18px;box-sizing:border-box;background:'+color+';border:3px solid white;border-radius:50%;box-shadow:0 1px 5px #0007"></div>'});
+    window.userMarker = L.marker([lat,lon],{icon,title,zIndexOffset:1000}).addTo(map).bindPopup(title);
+    if (gps && last.meters>50) crUi.notify({title});
+  }
+  async function recenter(update) {
+    const button = document.querySelector('.cr-map-center');
+    if (!window.map || button.disabled) return;
+    button.disabled = true;
+    button.setAttribute('aria-busy','true');
+    try {
+      const point = await fresh();
+      if (pageActuelle()!=='map') return;
+      map.setView([point.lat,point.lon],Math.max(14,map.getZoom()));
+      draw(point.lat,point.lon);
+      update(point);
+    } catch (error) {
+      crUi.notify({type:'error',title:labels[error.code===1 ? 3 : 4]});
+    } finally {
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+    }
+  }
+  return {fresh,draw,recenter};
+})();

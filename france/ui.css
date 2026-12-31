@@ -282,3 +282,4 @@
   padding: 0;
   accent-color: var(--accent);
 }
+.cr-map-center[aria-busy=true] { color:var(--accent); opacity:.75; }

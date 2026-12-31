@@ -136,7 +136,7 @@
       if (radarSource !== 'address' || query !== address.value) return;
       [la, lo] = coordinates;
       radarAddressUsed = true;
-      if (window.map) map.setView(coordinates, 13);
+      if (window.map) { map.setView(coordinates, 13); addUserMarker(); }
       load(true);
     } catch (error) {
       sstat(error.message === text.address ? text.address : text.notFound);
@@ -151,7 +151,7 @@
     radarSource = 'address';
     [la,lo]=[point.lat,point.lon];
     radarAddressUsed=true;
-    if(window.map)map.setView([la,lo],13);
+    if(window.map){map.setView([la,lo],13);addUserMarker();}
     if(!managed||canSearch())load();
   };
   window.crRadarResolveAddress = async () => {
@@ -182,26 +182,14 @@
     });
   }
 
-  window.crMapRecenter = () => {
-    if (!window.map) return;
-    if (!radarAddressUsed && Number.isFinite(la) && Number.isFinite(lo)) {
-      map.setView([la, lo], 13);
-      return;
-    }
-    obtainGps().then(([lat, lon]) => {
-      if (!radarAddressUsed) { la = lat; lo = lon; }
-      map.setView([lat, lon], 13);
-    }).catch(() => crUi.notify({type:'error', message:text.gps}));
-  };
+  window.crMapRecenter = () => crGps.recenter(({lat,lon}) => {
+    if (radarAddressUsed || radarSource !== 'gps') return;
+    la=lat; lo=lon;
+    if (!managed || window.crCreditIdentity.current()) load();
+  });
 
   function obtainGps() {
-    return new Promise((resolve, reject) => {
-      if (!navigator.geolocation) { reject(new Error(text.gps)); return; }
-      navigator.geolocation.getCurrentPosition(
-        ({coords}) => resolve([coords.latitude, coords.longitude]),
-        () => reject(new Error(text.gps)), {enableHighAccuracy:true, timeout:30000}
-      );
-    });
+    return crGps.fresh().then(({lat,lon})=>[lat,lon],()=>{throw new Error(text.gps);});
   }
 
   document.querySelectorAll('[name="trajetDepart"]').forEach(button => {
@@ -293,7 +281,7 @@
     trip.textContent = text.busy;
     try {
       const coordinates = !originGroup.hidden ? await geocode(origin.value)
-        : !radarAddressUsed && Number.isFinite(la) && Number.isFinite(lo) ? [la, lo] : await obtainGps();
+        : await obtainGps();
       if (!managed) {
         lancerTrajetSuite(dest, ...coordinates);
         return;

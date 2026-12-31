@@ -1343,15 +1343,13 @@ function initMapCore(){
   updateMapMarkers();
   map.on('click',gererClicCarte);
 }
-function addUserMarker(){
-  if(!map)return;if(userMarker)userMarker.remove();
-  var icon=L.divIcon({html:'<div style="width:16px;height:16px;background:var(--success);border:3px solid #fff;border-radius:50%;box-shadow:0 0 8px rgba(61,220,151,0.8)"></div>',iconSize:[16,16],iconAnchor:[8,8],className:''});
-  userMarker=L.marker([la,lo],{icon:icon}).addTo(map).bindPopup(ic('pin','14px')+' Ma position');
-}
+function addUserMarker(){crGps.draw(la,lo);}
 function crMapRecenter(){
-  if(!map)return;
-  if(Number.isFinite(la)&&Number.isFinite(lo)){map.setView([la,lo],13);return;}
-  if(typeof locate==='function')locate();
+  return crGps.recenter(function(point){
+    if(radarSource!=='gps')return;
+    la=point.lat;lo=point.lon;radarGpsPosition=point;
+    if(!window.CR_PLUS_PREVIEW||window.crCreditIdentity.current())load();
+  });
 }
 function crMapColor(price,min,max){
   if(!Number.isFinite(price)||price<=0)return 'var(--text-muted)';
@@ -2166,11 +2164,9 @@ function locate(explicit){
 function obtenirPosition(succes,erreur,forcer){
   if(la!==null&&!forcer){succes();return;}
   if(!navigator.geolocation){if(erreur)erreur({code:2});return;}
-  navigator.geolocation.getCurrentPosition(
-    function(p){la=p.coords.latitude;lo=p.coords.longitude;succes();},
-    function(err){if(erreur)erreur(err);},
-    {enableHighAccuracy:true,timeout:30000}
-  );
+  crGps.fresh().then(function(point){
+    la=point.lat;lo=point.lon;succes();
+  },erreur);
 }
 // V2 ne modifie pas les comptes, les favoris ni le mode Trajet.
 // L'URL est volontairement absente tant qu'aucun Worker V2 n'est validé.
@@ -2628,12 +2624,7 @@ async function crTripGeocode(value,limit){
   });
 }
 function crTripGeolocation(){
-  return new Promise(function(resolve,reject){
-    if(!navigator.geolocation){reject(Error('geolocation'));return;}
-    navigator.geolocation.getCurrentPosition(function(position){
-      resolve({lat:position.coords.latitude,lon:position.coords.longitude});
-    },function(){reject(Error('geolocation'));},{timeout:10000,maximumAge:60000});
-  });
+  return crGps.fresh().then(({lat,lon})=>({lat,lon}),()=>{throw Error('geolocation');});
 }
 async function crTripRoad(origin,destination,station){
   var url=new URL('https://data.geopf.fr/navigation/itineraire');
