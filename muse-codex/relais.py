@@ -88,6 +88,25 @@ def creneau_confirme(lignes, date_controle):
     return None
 
 
+def resume_publication(lignes, run):
+    """Séparer le suivi de diffusion du relevé éditorial réservé aux villes."""
+    if not re.fullmatch("[0-9]+", run):
+        raise ValueError("Exécution invalide")
+    plateformes = confirmations(lignes)
+    titre = "### Confirmations de publication"
+    if plateformes:
+        slot = next(l.get("id_video") for l in lignes if l.get("publication_source") == "confirmation_worker")
+        if isinstance(slot, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}:(matin|soir)", slot):
+            titre += " · " + slot.replace(":", " ")
+    bilan = [titre, "", f"[Exécution vidéo](https://github.com/Emilienzabu/CarburantRadar/actions/runs/{run})", ""]
+    for nom in ("Instagram", "YouTube"):
+        statut = "confirmée par le Worker" if nom.lower() in plateformes else "sans confirmation dans ce reçu"
+        bilan.append(f"- {nom} · {statut}")
+    if len(plateformes) < 2:
+        bilan.append("\nUne confirmation manquante ne prouve pas un échec. Vérifier avant tout nouvel envoi.")
+    return "\n".join(bilan)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("fichier", type=Path)
@@ -116,6 +135,8 @@ if __name__ == "__main__":
                 print(f"{plateforme}=oui", file=sortie)
             if apres != avant:
                 print("nouveau=oui", file=sortie)
-    print(apres[len(avant):] or "Aucune nouvelle référence admissible.")
+        print(resume_publication(lignes, args.run))
+        print("\n### Comparatif des Reels ville\n")
+    print(apres[len(avant):] or "Aucune nouvelle ligne pour le comparatif des Reels ville.")
     if args.appliquer and apres != avant:
         cible.write_text(apres)

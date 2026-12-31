@@ -95,3 +95,23 @@ class Releves(unittest.TestCase):
                 self.assertIn("07 h 55", cumul)
                 self.assertEqual(verifier([IG, YT]), {"etat=complet", "instagram=oui", "youtube=oui"})
                 self.assertEqual(page.read_text(), cumul)
+
+class BilanPublication(unittest.TestCase):
+    def test_soir_hors_comparatif(self):
+        from relais import resume_publication
+        lignes = [dict(x, categorie="astuce", id_video="2026-12-30:soir") for x in (YT, IG)]
+        self.assertEqual(ajouter("", lignes, "123"), "")
+        texte = resume_publication(lignes, "123")
+        self.assertIn("30 soir", texte)
+        self.assertEqual(texte.count("confirmée par le Worker"), 2)
+        self.assertNotIn("PRIVE", texte)
+
+    def test_partiel_et_apercu(self):
+        from relais import resume_publication
+        texte = resume_publication([dict(IG, id_video="PRIVE")], "12")
+        self.assertNotIn("PRIVE", texte)
+        self.assertIn("YouTube · sans confirmation", texte)
+        self.assertIn("Instagram · confirmée", texte)
+        apercu = resume_publication([dict(YT, publication_source="apercu")], "12")
+        self.assertEqual(apercu.count("sans confirmation"), 2)
+        self.assertNotIn("matin", apercu)
