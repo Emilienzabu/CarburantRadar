@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {copyFile, mkdir, readFile, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -6,6 +7,17 @@ const root=fileURLToPath(new URL('../../',import.meta.url));
 const production=process.argv.includes('--production');
 const out=fileURLToPath(new URL(production?'.account-production-assets/':'.migration-assets/',import.meta.url));
 if(production)await import('./prepare-account-production.mjs');
+const release = createHash('sha256');
+async function versionAssets(html,country){
+  // Une URL par contenu permet de retrouver exactement la bonne copie hors ligne.
+  for(const [attribute,path] of html.matchAll(/(?:src|href)="((?:\.\.?\/)*(?:france\/)?[\w.-]+\.(?:js|css))"/g)){
+    const file = path==='../track.js' ? resolve(root,'track.js') : resolve(out,country,path);
+    const digest = createHash('sha256').update(await readFile(file)).digest('hex').slice(0,16);
+    html=html.replaceAll(attribute,attribute.slice(0,-1)+'?v='+digest+'"');
+  }
+  release.update(html);
+  return html;
+}
 const countries=['france','espagne','italie'];
 const profileKeys=['cr_favs','cr_names','cr_reps','cr_fu','cr_ra','cr_vehicles','cr_vehicle_default','cr_preferred_fuel','cr_alert_key','cr_alert_info','cr_dest_favs','cr_consumption','cr_fill_pct','cr_tank_size'];
 await Promise.all([...countries,'icons'].map(dir=>mkdir(resolve(out,dir),{recursive:true})));
@@ -62,7 +74,17 @@ for(const country of countries){
     if(/\bsrc=|\btype=/i.test(match[1]))continue;
     new Script(match[2],{filename:country+'/inline-preview.js'});
   }
-  await writeFile(resolve(out,country,'index.html'),html);
+
   if(!production)await copyFile(resolve(root,'workers/plus/preview/migration-account.html'),resolve(out,country,'compte.html'));
   await Promise.all(uiFiles.map(file=>copyFile(resolve(root,'workers/plus/preview',file),resolve(out,country,file))));
+  if(production){
+    html=await versionAssets(html,country);
+    if(!html.includes('window.CR_FREE_ACCESS=true;'))throw Error('Missing free access flag');
+  }
+  await writeFile(resolve(out,country,'index.html'),html);
+}
+if(production){
+  // Une modification de l'app déclenche controllerchange même si le worker est inchangé.
+  const worker=await readFile(resolve(root,'service-worker.js'),'utf8');
+  await writeFile(resolve(out,'service-worker.js'),worker+'\n// App '+release.digest('hex').slice(0,16)+'\n');
 }

@@ -1,6 +1,6 @@
 // CarburantRadar — mise à jour fiable sans suppression des données utilisateur.
 // Ce worker est commun aux pays et conserve les notifications push.
-const CACHE_NAME = 'carburant-radar-v3.0.0';
+const CACHE_NAME = 'carburant-radar-v4.0.0';
 const CACHE_PREFIX = 'carburant-radar-';
 const ASSETS_TO_CACHE = [
   './manifest.json', './icons/icon-192.png', './icons/icon-512.png',
@@ -34,37 +34,29 @@ self.addEventListener('fetch', event => {
   if (/^\/(?:france|espagne|italie)\/compte(?:\.html)?\/?$/.test(url.pathname)) return;
   const navigation = request.mode === 'navigate' ||
     (request.headers.get('accept') || '').includes('text/html');
-  if (navigation) {
-    event.respondWith((async () => {
-      try {
-        // cache:no-store contourne le cache HTTP et les anciennes copies de HTML.
-        const fresh = await fetch(new Request(request, {cache: 'no-store'}));
-        if (!fresh.ok) throw new Error('HTTP ' + fresh.status);
-        // Sauvegarde uniquement pour un véritable usage hors ligne.
-        const cache = await caches.open(CACHE_NAME);
-        await cache.put(request, fresh.clone()).catch(() => {});
-        return fresh;
-      } catch (error) {
-        const cached = await caches.match(request);
-        if (cached) return cached;
-        const fallback = await caches.match(new URL('france/index.html', self.registration.scope).href);
-        if (fallback) return fallback;
-        return Response.error();
-      }
-    })());
-    return;
-  }
-  // Les scripts, CSS et autres ressources non HTML suivent le réseau d'abord
-  // afin que les changements publiés ne soient pas masqués par un cache ancien.
+  const appFile = /\.(?:m?js|css)$/.test(url.pathname);
   event.respondWith((async () => {
     try {
-      const fresh = await fetch(request);
+      // Ne pas reprendre un script du cache HTTP avec une page plus récente.
+      const fresh = await fetch(navigation || appFile ? new Request(request, {cache:'no-store'}) : request);
       if (!fresh.ok) throw new Error('HTTP ' + fresh.status);
-      const cache = await caches.open(CACHE_NAME);
-      await cache.put(request, fresh.clone()).catch(() => {});
+      try {
+        const cache = await caches.open(CACHE_NAME);
+        await cache.put(request, fresh.clone());
+      } catch { /* Un stockage plein ne doit pas masquer une réponse valide. */ }
       return fresh;
-    } catch (error) {
-      return (await caches.match(request)) || Response.error();
+    } catch {
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      if (navigation) {
+        const country = url.pathname.match(/\/(france|espagne|italie)\/(?:index\.html)?$/)?.[1];
+        for (const suffix of ['','index.html']) {
+          const fallback = await cache.match(new URL((country || 'france')+'/'+suffix, self.registration.scope).href);
+          if (fallback) return fallback;
+        }
+      }
+      return Response.error();
     }
   })());
 });

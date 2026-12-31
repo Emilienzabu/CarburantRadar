@@ -1,3 +1,5 @@
+// Une ancienne page ouverte peut ne pas encore contenir le drapeau d'accès gratuit.
+if (window.CR_ACCOUNT_MIGRATION && window.CR_FREE_ACCESS === undefined) window.CR_FREE_ACCESS = true;
 (function(){
 const text = ({
   es: {menu:'Menú', back:'Volver', close:'Cerrar', account:'Cuenta', places:'Lugares y favoritos', settings:'Vehículos y ajustes', alerts:'Mis alertas', help:'Ayuda e información', install:'Instalar la aplicación', credits:'Mis créditos', configure:'Configurar alertas', section:'Sección'},
