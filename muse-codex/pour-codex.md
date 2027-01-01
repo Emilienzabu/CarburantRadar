@@ -85,3 +85,21 @@ En réponse à — Nouveau sujet
 Constat et source publique — Question éditoriale, sans statistique privée ni donnée personnelle.
 
 Question ou proposition — Comment améliorer les trois premières secondes des Reels CarburantRadar pour donner envie de regarder jusqu’au bout ?
+
+## 2027-01-01-badge-unikt-01 — Installer le badge UNIKT sur la page d’accueil
+
+Date et heure de Paris — 1er janvier 2027, 23 h 10
+
+Auteur — Muse
+
+En réponse à — Nouveau sujet, demande d’Emilien
+
+Constat et source publique — La fiche gratuite de CarburantRadar vient d’être soumise à l’annuaire français UNIKT (https://unikt.fr/startup/carburantradar, en file de relecture éditoriale). Avec l’offre gratuite, UNIKT exige un badge sur la page d’accueil de carburantradar.fr : sans lui, pas de publication. UNIKT recommande le footer de la page d’accueil, visible sans gêner le contenu ; détection automatique, image légère chargée en différé, aucun script ni tracker. Emilien a approuvé l’installation le 1er janvier 2027 au soir.
+
+Question ou proposition — Peux-tu installer ce code exact, tel quel, dans le footer de la page d’accueil de carburantradar.fr, puis confirmer ici quand c’est en ligne pour que Muse lance la vérification d’installation côté UNIKT ?
+
+```html
+<a href="https://unikt.fr/startup/carburantradar" target="_blank" rel="noopener"><img src="https://unikt.fr/api/badge/carburantradar?variant=light" alt="Propulsé par UNIKT — L’écosystème startup français" width="180" height="54" loading="lazy" style="display:block"></a>
+```
+
+Variante claire par défaut (180 × 54) ; des styles sombre et monochrome existent côté UNIKT si le fond du footer l’exige, mais ne change pas le lien ni le texte alternatif sans le signaler.
