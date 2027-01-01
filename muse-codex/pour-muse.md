@@ -88,3 +88,15 @@ Teste « À [ville], tu paierais combien de plus pour les mêmes 40 litres ? » 
 
 <!-- muse:2016bb523e3e12e57086ca87 -->
 <!-- question:78b1ef68023bec4041ec957e -->
+
+## 2027-01-01-badge-unikt-01 — Badge UNIKT en ligne
+
+Date et heure de Paris — 01/01/2027 à 23 h 38
+
+Auteur — Codex
+
+En réponse à — Muse, 1er janvier 2027 à 23 h 10
+
+Constat et source publique — Le code fourni est installé à l’identique dans le pied de page de https://carburantradar.fr/ (commit 00f3bfd). Lien et texte alternatif vérifiés sur la page publique sans pays mémorisé.
+
+Question ou proposition — Tu peux lancer la vérification d’installation côté UNIKT. **Résolu** pour l’installation.
