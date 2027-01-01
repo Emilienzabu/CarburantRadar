@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UK petrol and diesel prices near you | CarburantRadar</title>
+<meta name="description" content="Compare UK petrol and diesel prices by town, postcode or current location. See the difference in pounds for a 50-litre fill.">
+<link rel="canonical" href="https://carburantradar.fr/uk/">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*{box-sizing:border-box}body{background:#0a0a0f;color:#eeeef6;font:15px/1.5 system-ui;margin:auto;max-width:1180px;padding:18px;color-scheme:dark}
+header,form,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header strong{font-size:20px}a,span,b{color:#f5a623}h1{font-size:clamp(23px,4vw,36px);margin:28px 0 14px}
+input,select,button,article{font:inherit;color:inherit;border:1px solid #343443;background:#16161f;border-radius:12px;padding:12px}
+input{flex:2;min-width:220px}select,button{flex:auto;cursor:pointer}button{background:#f5a623;color:#121218;font-weight:bold}
+main{display:grid;grid-template-columns: minmax(320px,2fr) 3fr;gap:16px}
+#map{background:#191923;height:65vh;position:sticky;top:10px;border-radius:15px}
+article{margin-bottom:10px;overflow-wrap:anywhere}article:first-child{border-color:#f5a623}
+b{font-size:21px}small,footer,#stamp{color:#b7b7cb;font-size:13px}footer{margin-top:22px}
+.pin{background:#171721;color:white;border:2px solid #f5a623;border-radius:20px;text-align:center;font:bold 14px/24px system-ui}
+#more{width:100%}#status{font-weight:600}#stamp{margin:8px 0}
+@media(max-width:720px){main{display:flex;flex-direction:column}#map{order:-1;position:relative;top:0;height:32vh}input{flex-basis:100%}}
+</style>
+</head>
+<body>
+<header><strong>Carburant<span>Radar</span></strong><a id="countries" href="../">Change country</a></header>
+<h1>UK petrol and diesel prices</h1>
+<form>
+<input id="query" type="search" aria-label="Town, station or postcode" placeholder="Town, station or postcode">
+<select id="fuel" aria-label="Fuel type"></select>
+<select id="radius" aria-label="Distance from your location" hidden><option value="3">3 miles</option><option value="5" selected>5 miles</option><option value="10">10 miles</option><option value="25">25 miles</option></select>
+<button type="button" id="locate">Near me</button>
+</form>
+<div id="stamp"></div>
+<p id="status" role="status">Loading Fuel Finder prices…</p>
+<button id="retry" hidden>Try again</button>
+<main>
+<section aria-label="Prices from lowest to highest"><div id="list"></div><button hidden id="more">Show more</button></section>
+<div id="map" aria-label="Map of the lowest prices shown" hidden></div>
+</main>
+<footer>Prices in pence per litre. Check the date of each price before travelling. The map shows up to 60 of the cheapest matches. Location is optional and used to calculate straight-line distances on this device.<br>
+<a href="https://www.gov.uk/guidance/access-the-latest-fuel-prices-and-forecourt-data-via-api-or-email">DESNZ Fuel Finder</a> via the <a href="https://github.com/matthewgall/fuelfinder-archive">public CSV archive</a>. Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.</footer>
+<script type="module">
+import {fuels,parse,price,normal,miles,difference,source} from './fuel.mjs';
+const $=id=>document.getElementById(id);
+const query=$('query'), fuel=$('fuel'), radius=$('radius'), status=$('status');
+for(const [key,label] of Object.entries(fuels)) fuel.add(new Option(label,key));
+$('countries').onclick=()=>{try{localStorage.removeItem('cr_pays')}catch{}};
+const date=new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'});
+let stations=[], origin, limit=20, map, pins, timer, request=0;
+function add(parent,tag,value){
+  const node=document.createElement(tag);
+  node.textContent=value;
+  parent.append(node);
+  return node;
+}
+function render(){
+  if(!stations.length)return;
+  const key=fuel.value, term=normal(query.value);
+  const hits=stations.filter(s=>s.prices[key] && (origin?miles(origin,s)<=+radius.value:s.search.includes(term)))
+    .sort((a,b)=>a.prices[key].ticks-b.prices[key].ticks);
+  $('list').replaceChildren();
+  $('more').hidden=hits.length<=limit;
+  pins?.clearLayers();
+  $('map').hidden=!hits.length || !window.L;
+  if(!hits.length){
+    status.textContent='No matching prices. Try a town, a shorter postcode, a wider radius or another fuel.';
+    return;
+  }
+  const low=hits[0].prices[key].ticks, high=hits.at(-1).prices[key].ticks;
+  status.textContent=hits.length.toLocaleString('en-GB')+' station'+(hits.length===1?'':'s')+
+    (hits.length>1?' · '+difference(low,high)+' between lowest and highest for 50 litres':'');
+  for(const s of hits.slice(0,limit)){
+    const card=add($('list'),'article',''), top=add(card,'div','');
+    top.className='line';
+    add(top,'strong',s.name);
+    const {ticks,time}=s.prices[key];
+    add(top,'b',price(ticks));
+    add(card,'div',s.address);
+    add(card,'small',(origin?miles(origin,s).toFixed(1)+' mi · ':'')+'Price changed '+date.format(time));
+    const links=add(card,'div','');
+    links.className='line';
+    const link=add(links,'a','Directions');
+    link.href='https://www.google.com/maps/dir/?api=1&destination='+s.lat+','+s.lon;
+    link.rel='noopener'; link.target='_blank';
+    add(links,'small',ticks===low?'Lowest price': '+'+difference(low,ticks)+' / 50 L');
+  }
+  if(!window.L)return;
+  if(!map){
+    map=L.map('map',{scrollWheelZoom:false});
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+    pins=L.featureGroup().addTo(map);
+  }
+  map.invalidateSize();
+  for(const s of hits.slice(0,Math.min(limit,60)).reverse()){
+    const label=price(s.prices[key].ticks);
+    const popup=document.createElement('div');
+    add(popup,'strong',s.name+' · '+label);add(popup,'div',s.address);
+    L.marker([s.lat,s.lon],{icon:L.divIcon({className:'pin',html:label.slice(0,-2),iconSize:[62,28]})}).bindPopup(popup).addTo(pins);
+  }
+  if(origin)L.circleMarker([origin.lat,origin.lon]).bindPopup('Your location').addTo(pins);
+  map.fitBounds(pins.getBounds(),{padding:[36,30],maxZoom:15});
+}
+function reset(){limit=20;render()}
+query.oninput=()=>{
+  request++; origin=null; radius.hidden=true; clearTimeout(timer);
+  timer=setTimeout(reset,200);
+};
+document.querySelector('form').onsubmit=e=>{e.preventDefault();reset()};
+fuel.onchange=radius.onchange=reset;
+$('more').onclick=()=>{limit+=20;render()};
+$('locate').onclick=()=>{
+  const token=++request;
+  status.textContent='Finding your location…';
+  const fail=()=>{if(token===request)status.textContent='Location unavailable. Search by town or postcode instead.'};
+  if(!navigator.geolocation)return fail();
+  navigator.geolocation.getCurrentPosition(({coords})=>{
+    if(token!==request)return;
+    origin={lat:coords.latitude,lon:coords.longitude};
+    radius.hidden=false;query.value='';reset();
+  },fail,{timeout:10000});
+};
+async function load(){
+  $('retry').hidden=true;
+  status.textContent='Loading Fuel Finder prices…';
+  try{
+    const response=await fetch(source,{cache:'no-cache',signal:AbortSignal.timeout(45000)});
+    if(!response.ok)throw Error();
+    const data=parse(await response.text());
+    if(data.stations.length<4000 || Date.now()-data.latest>72*3600000)throw Error();
+    stations=data.stations;
+    $('stamp').textContent='UK time · Latest price change in file: '+date.format(data.latest);
+    render();
+  }catch{
+    status.textContent='Recent prices are unavailable. Please try again later.';
+    $('retry').hidden=false;
+  }
+}
+$('retry').onclick=load;
+load();
+</script>
+</body>
+</html>
