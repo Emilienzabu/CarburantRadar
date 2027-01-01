@@ -20,7 +20,7 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 | — dont GPL | 0 |
 | Pages hub (liste des villes France) | 1 |
 | Pages Espagne / Italie (pipeline inchangé) | 1277 villes, 159 hubs |
-| URLs dans le sitemap | 1725 |
+| URLs dans le sitemap | 1726 |
 | Stations analysées (jeu de données) | 9846 |
 | Jours d'historique enregistrés | 30 (du 2026-12-03 au 2027-01-01) |
 
@@ -65,7 +65,7 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 ## Maillage interne (pages France générées)
 
 - Liens internes distincts au total : 4857 ; moyenne par page : 10.2
-- Pages orphelines indexables : 0 ; pages noindex non liées : 4
+- Pages orphelines indexables : 0 ; pages noindex non liées : 3
 
 ## Pages les plus / moins riches (villes)
 
