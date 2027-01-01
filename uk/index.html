@@ -24,17 +24,91 @@ b{font-size:21px}small,footer,#stamp{color:#b7b7cb;font-size:13px}footer{margin-
 #more{width:100%}#status{font-weight:600}#stamp{margin:8px 0}
 @media(max-width:720px){main{display:flex;flex-direction:column}#map{order:-1;position:relative;top:0;height:32vh}input{flex-basis:100%}}
 </style>
+<style>
+[hidden]{display:none!important}
+:root{--accent:#f5a623;--panel:#16161f;--muted:#b7b7cb}
+body{padding-bottom:92px}
+header img{width:32px;vertical-align:middle;border-radius:9px;margin-right:8px}
+h1{font-size:clamp(21px,4vw,30px);margin:18px 0 12px}
+h2{font-size:18px;margin:6px 0}
+a{text-underline-offset:3px}
+nav,.tools,.stats{display:flex;gap:8px;margin:12px 0}
+nav,details,#analysis{background:var(--panel);border-radius:16px;padding:8px;border:1px solid #30303e}
+button,select,input{font-size:16px;min-width:0;padding:11px}
+button{color:#111117}button:disabled{opacity:.6}
+.secondary,nav button{background:#242431;color:#eeeef6}
+nav button{border:0;background:transparent;font-size:14px;color:var(--muted);padding:10px 6px}
+nav button[aria-pressed=true],.on{background:var(--accent);color:#171717}
+.tools>*{flex:1}
+.tools{flex-wrap:wrap}
+.tools select{flex:1 1 152px}
+form input{flex:2 1 200px;width:100%}
+#query{flex-basis:260px}
+details,#analysis{padding:14px;margin:12px 0}
+summary{cursor:pointer;font-weight:bold}
+label{display:flex;align-items:center;gap:6px;font-size:14px}
+label input[type=number]{width:75px;flex:none}
+input[type=checkbox]{accent-color:var(--accent);flex:none;width:18px;height:18px}
+.stats div{background:#191923;border-radius:12px;padding:12px;flex:1;text-align:center;font-size:13px;color:var(--muted)}
+.stats b{display:block;font-size:clamp(16px,3vw,23px)}
+#status{font-size:14px}
+article{padding:15px}
+article:first-child{border-color:#343443}
+article.best{border-color:#f5a623}
+article .line{margin:5px 0}
+article button{flex:none;padding:6px 10px;font-size:14px}
+article strong{flex:1;font-size:16px}
+#map{height:68vh}
+#analysis .bar{background:#323241;border-radius:5px;margin:5px 0 12px}
+.bar div{background:#f5a623;border-radius:5px;height:9px}
+body[data-mode=map] main{grid-template-columns:1fr}
+body[data-mode=map] #map{order:-1;position:relative;top:0;height:65vh}
+#message{color:#f5c070}
+@media(max-width:720px){
+ body{padding:14px 12px 96px}
+ nav{position:fixed;bottom:0;left:0;right:0;z-index:1100;margin:0;padding:9px 5px calc(9px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0}
+ #map{height:30vh}
+ body[data-mode=radar] #map,body[data-mode=analysis] #map{display:none}
+ .stats div{padding:9px 3px}
+ .tools{gap:6px}
+ header strong{font-size:17px}
+ header a{font-size:13px}
+}
+</style>
 </head>
-<body>
-<header><strong>Carburant<span>Radar</span></strong><a id="countries" href="../">Change country</a></header>
+<body data-mode="radar">
+<header><strong><img alt="" src="../icons/icon-96.png">Carburant<span>Radar</span></strong><a id="countries" href="../">Change country</a></header>
+<nav aria-label="Main"><button data-mode="map">Map</button><button data-mode="radar" aria-pressed="true">Radar</button><button data-mode="trip">Journey</button><button data-mode="analysis">Analysis</button></nav>
 <h1>UK petrol and diesel prices</h1>
-<form>
+<form id="search">
 <input id="query" type="search" aria-label="Town, station or postcode" placeholder="Town, station or postcode">
-<select id="fuel" aria-label="Fuel type"></select>
-<select id="radius" aria-label="Distance from your location" hidden><option value="3">3 miles</option><option value="5" selected>5 miles</option><option value="10">10 miles</option><option value="25">25 miles</option></select>
+<button type="submit" class="secondary">Search area</button>
 <button type="button" id="locate">Near me</button>
 </form>
-<label><input id="older" type="checkbox" style="min-width:auto"> Include prices unchanged for over 30 days</label>
+<form id="journey" hidden>
+<input id="start" aria-label="Starting point" placeholder="Start (blank for GPS)">
+<input id="end" aria-label="Destination" required placeholder="Destination or postcode">
+<button>Find stations on route</button>
+</form>
+<div class="tools">
+<select id="fuel" aria-label="Fuel type"></select>
+<select id="radius" aria-label="Search radius" hidden><option value="3">3 miles</option><option value="5" selected>5 miles</option><option value="10">10 miles</option><option value="30">30 miles</option></select>
+<select id="width" aria-label="Distance from route" hidden><option value="0.5">0.5 mi from route</option><option value="1" selected>1 mi from route</option><option value="3">3 mi from route</option></select>
+<select id="sort" aria-label="Sort stations"><option value="price">Lowest price</option><option value="near">Nearest first</option><option value="total">Including drive</option><option value="recent">Latest change</option></select>
+</div>
+<details><summary>Vehicle, favourites &amp; filters</summary>
+<div class="line"><label>Fill (litres) <input type="number" id="litres" min="1" max="200" value="50"></label>
+<label>UK mpg <input type="number" id="mpg" min="5" max="200" value="45"></label></div>
+<p><small>Including drive estimates a return trip using straight-line distance and your fuel economy. Road mileage can be higher.</small></p>
+<label><input id="saved" type="checkbox"> Only show favourite stations</label>
+<label><input id="older" type="checkbox"> Include prices unchanged for over 30 days</label>
+<label><input id="allDay" type="checkbox"> 24-hour fuel only</label>
+<label>Price alert (p/L) <input id="alertPrice" type="number" min="50" max="400" step="0.1" placeholder="Off"></label>
+<small>Matching prices are highlighted while the page is open. Preferences stay on this device.</small>
+</details>
+<div id="message" aria-live="polite"></div>
+<div class="stats"><div>Stations<b id="count">–</b></div><div>Lowest<b id="low">–</b></div><div>Average<b id="average">–</b></div></div>
+<section id="analysis" hidden><h2>Price comparison</h2><div id="chart"></div></section>
 <div id="stamp"></div>
 <p id="status" role="status">Loading Fuel Finder prices…</p>
 <button id="retry" hidden>Try again</button>
@@ -42,107 +116,8 @@ b{font-size:21px}small,footer,#stamp{color:#b7b7cb;font-size:13px}footer{margin-
 <section aria-label="Prices from lowest to highest"><div id="list"></div><button hidden id="more">Show more</button></section>
 <div id="map" aria-label="Map of the lowest prices shown" hidden></div>
 </main>
-<footer>Prices in pence per litre. Check the date of each price before travelling. The map shows up to 60 of the cheapest matches. Location is optional and used to calculate straight-line distances on this device.<br>
+<footer>Prices in pence per litre. Check the date of each price before travelling. The map shows the first 60 results. Distances are straight-line estimates. Search area and Journey use OpenStreetMap Nominatim for addresses. Journey sends coordinates to OSRM for routing. Directions open in Google Maps. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>.<br>
 <a href="https://www.gov.uk/guidance/access-the-latest-fuel-prices-and-forecourt-data-via-api-or-email">DESNZ Fuel Finder</a> via the <a href="https://github.com/matthewgall/fuelfinder-archive">public CSV archive</a>. Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.</footer>
-<script type="module">
-import {fuels,parse,price,normal,miles,difference,source} from './fuel.mjs';
-const $=id=>document.getElementById(id);
-const query=$('query'), fuel=$('fuel'), radius=$('radius'), status=$('status');
-for(const [key,label] of Object.entries(fuels)) fuel.add(new Option(label,key));
-$('countries').onclick=()=>{try{localStorage.removeItem('cr_pays')}catch{}};
-const date=new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'});
-let stations=[], origin, limit=20, map, pins, timer, request=0;
-function add(parent,tag,value){
-  const node=document.createElement(tag);
-  node.textContent=value;
-  parent.append(node);
-  return node;
-}
-function render(){
-  if(!stations.length)return;
-  const key=fuel.value, term=normal(query.value);
-  const hits=stations.filter(s=>s.prices[key] && ($('older').checked || Date.now()-s.prices[key].time<=30*86400000) && (origin?miles(origin,s)<=+radius.value:s.search.includes(term)))
-    .sort((a,b)=>a.prices[key].ticks-b.prices[key].ticks);
-  $('list').replaceChildren();
-  $('more').hidden=hits.length<=limit;
-  pins?.clearLayers();
-  $('map').hidden=!hits.length || !window.L;
-  if(!hits.length){
-    status.textContent='No matching prices. Try a town, a shorter postcode, a wider radius or another fuel.';
-    return;
-  }
-  const low=hits[0].prices[key].ticks, high=hits.at(-1).prices[key].ticks;
-  status.textContent=hits.length.toLocaleString('en-GB')+' station'+(hits.length===1?'':'s')+
-    (hits.length>1?' · '+difference(low,high)+' between lowest and highest for 50 litres':'');
-  for(const s of hits.slice(0,limit)){
-    const card=add($('list'),'article',''), top=add(card,'div','');
-    top.className='line';
-    add(top,'strong',s.name);
-    const {ticks,time}=s.prices[key];
-    add(top,'b',price(ticks));
-    add(card,'div',s.address);
-    add(card,'small',(origin?miles(origin,s).toFixed(1)+' mi · ':'')+'Price changed '+date.format(time));
-    const links=add(card,'div','');
-    links.className='line';
-    const link=add(links,'a','Directions');
-    link.href='https://www.google.com/maps/dir/?api=1&destination='+s.lat+','+s.lon;
-    link.rel='noopener'; link.target='_blank';
-    add(links,'small',ticks===low?'Lowest price': '+'+difference(low,ticks)+' / 50 L');
-  }
-  if(!window.L)return;
-  if(!map){
-    map=L.map('map',{scrollWheelZoom:false});
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
-    pins=L.featureGroup().addTo(map);
-  }
-  map.invalidateSize();
-  for(const s of hits.slice(0,Math.min(limit,60)).reverse()){
-    const label=price(s.prices[key].ticks);
-    const popup=document.createElement('div');
-    add(popup,'strong',s.name+' · '+label);add(popup,'div',s.address);
-    L.marker([s.lat,s.lon],{icon:L.divIcon({className:'pin',html:label.slice(0,-2),iconSize:[62,28]})}).bindPopup(popup).addTo(pins);
-  }
-  if(origin)L.circleMarker([origin.lat,origin.lon]).bindPopup('Your location').addTo(pins);
-  map.fitBounds(pins.getBounds(),{padding:[36,30],maxZoom:15});
-}
-function reset(){limit=20;render()}
-query.oninput=()=>{
-  request++; origin=null; radius.hidden=true; clearTimeout(timer);
-  timer=setTimeout(reset,200);
-};
-document.querySelector('form').onsubmit=e=>{e.preventDefault();reset()};
-$('older').onchange=fuel.onchange=radius.onchange=reset;
-$('more').onclick=()=>{limit+=20;render()};
-$('locate').onclick=()=>{
-  const token=++request;
-  status.textContent='Finding your location…';
-  const fail=()=>{if(token===request)status.textContent='Location unavailable. Search by town or postcode instead.'};
-  if(!navigator.geolocation)return fail();
-  navigator.geolocation.getCurrentPosition(({coords})=>{
-    if(token!==request)return;
-    origin={lat:coords.latitude,lon:coords.longitude};
-    radius.hidden=false;query.value='';reset();
-  },fail,{timeout:10000});
-};
-async function load(){
-  $('retry').hidden=true;
-  status.textContent='Loading Fuel Finder prices…';
-  try{
-    const response=await fetch(source,{cache:'no-cache',signal:AbortSignal.timeout(45000)});
-    if(!response.ok)throw Error();
-    const data=parse(await response.text());
-    if(data.stations.length<4000 || Date.now()-data.latest>72*3600000)throw Error();
-    stations=data.stations;
-    try{localStorage.setItem('cr_pays','uk')}catch{}
-    $('stamp').textContent='UK time · Latest price change in file: '+date.format(data.latest);
-    render();
-  }catch{
-    status.textContent='Recent prices are unavailable. Please try again later.';
-    $('retry').hidden=false;
-  }
-}
-$('retry').onclick=load;
-load();
-</script>
+<script type="module" src="./app.mjs"></script>
 </body>
 </html>

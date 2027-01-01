@@ -46,7 +46,7 @@ export function parse(csv) {
     ids.add(id);
     const name=read('trading_name')||read('brand_name')||'Petrol station';
     const address=['address_line_1','address_line_2','city','county','postcode'].map(loc).filter(Boolean).join(', ');
-    stations.push({name,address,lat,lon,prices,search:normal([name,read('brand_name'),address].join(' '))});
+    stations.push({id,postcode:loc('postcode'),allDay:read('amenities.twenty_four_hour_fuel')==='true',name,address,lat,lon,prices,search:normal([name,read('brand_name'),address].join(' '))});
   }
   return {stations,latest};
 }
