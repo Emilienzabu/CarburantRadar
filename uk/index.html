@@ -2,6 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
+<meta name="robots" content="noindex, follow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>UK petrol and diesel prices near you | CarburantRadar</title>
 <meta name="description" content="Compare UK petrol and diesel prices by town, postcode or current location. See the difference in pounds for a 50-litre fill.">
@@ -131,6 +132,7 @@ async function load(){
     const data=parse(await response.text());
     if(data.stations.length<4000 || Date.now()-data.latest>72*3600000)throw Error();
     stations=data.stations;
+    try{localStorage.setItem('cr_pays','uk')}catch{}
     $('stamp').textContent='UK time · Latest price change in file: '+date.format(data.latest);
     render();
   }catch{
