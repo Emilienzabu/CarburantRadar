@@ -1,3 +1,4 @@
+import {connectMenu,recordPrices,navURL} from './menu.mjs';
 import {fuels,parse,price,normal,miles,difference,source} from './fuel.mjs?v=2';
 import {locate,gps,route,along} from './journey.mjs';
 
@@ -18,7 +19,7 @@ function save(){
   for(const field of fields)prefs[field]=$(field).value;
   try{localStorage.setItem('cr_uk',JSON.stringify(prefs))}catch{}
 }
-$('countries').onclick=()=>{try{localStorage.removeItem('cr_pays')}catch{}};
+
 function add(parent,tag,value){
   const node=document.createElement(tag);
   node.textContent=value;
@@ -28,11 +29,15 @@ function add(parent,tag,value){
 let preferNear=false;
 function openFilters(){$('filters').showModal()}
 $('filtersOpen').onclick=$('summary').onclick=openFilters;
-$('menuOpen').onclick=()=>$('menu').showModal();
-$('menuPreferences').onclick=()=>{$('menu').close();openFilters()};
-$('menuSaved').onclick=()=>{
-  $('menu').close();query.value='';origin=null;$('saved').checked=true;display('radar');
-};
+connectMenu({
+  favourites,save,reset,stations:()=>stations,centre:()=>origin,
+  area(centre){
+    query.value='';origin=centre;$('saved').checked=false;display('radar');
+  },
+  onlySaved(){
+    query.value='';origin=null;$('saved').checked=true;display('radar');
+  }
+});
 for(const btn of document.querySelectorAll('.cr-radar-close'))btn.onclick=()=>btn.closest('dialog').close();
 $('apply').onclick=()=>{$('filters').close();reset()};
 $('manual').onclick=()=>{
@@ -77,6 +82,7 @@ function render(){
   radius.hidden=journey;
   const idle=!journey && !origin && !query.value.trim() && !$('saved').checked;
   $('ready').hidden=!idle;
+  $('saveArea').hidden=journey||!origin;
   $('results').hidden=idle && !loadError;
   $('cheap').setAttribute('aria-pressed',String(!preferNear&&$('sort').value==='price'));
   $('near').setAttribute('aria-pressed',String(preferNear));
@@ -165,11 +171,11 @@ function render(){
     const point=p=>p.lat+','+p.lon;
     url.search=new URLSearchParams({api:1,travelmode:'driving',destination:point(journey?trip.end:s),
       ...(journey?{origin:point(trip.start),waypoints:point(s)}:origin?{origin:point(origin)}:{})});
-    link.href=url.href;link.rel='noopener';link.target='_blank';
+    link.href=journey?url.href:navURL(s,url.href);link.rel='noopener';link.target='_blank';
     const star=add(links,'button',favourites.has(s.id)?'★ Saved':'☆ Save');star.className='secondary';
     star.onclick=()=>{
       if(favourites.has(s.id))favourites.delete(s.id);else favourites.add(s.id);
-      save();render();
+      save();recordPrices();render();
     };
   }
   drawMap(hits,journey);
@@ -190,7 +196,7 @@ function drawMap(hits,journey){
     const popup=document.createElement('div');
     add(popup,'strong',s.name+' · '+label);add(popup,'div',s.address);
     const go=add(popup,'a','Directions');
-    go.href='https://www.google.com/maps/dir/?api=1&destination='+s.lat+','+s.lon;
+    go.href=navURL(s,'https://www.google.com/maps/dir/?api=1&destination='+s.lat+','+s.lon);
     go.target='_blank';go.rel='noopener';
     L.marker([s.lat,s.lon],{icon:L.divIcon({className:'pin',html:label.slice(0,-2),iconSize:[62,28]})}).bindPopup(popup).addTo(pins);
   }
@@ -250,7 +256,7 @@ async function load(){
     if(!response.ok)throw Error();
     const data=parse(await response.text());
     if(data.stations.length<4000||Date.now()-data.latest>72*3600000)throw Error();
-    stations=data.stations;loadError=false;
+    stations=data.stations;loadError=false;recordPrices();
     try{localStorage.setItem('cr_pays','uk')}catch{}
     $('stamp').textContent='UK time · Latest price change in file: '+date.format(data.latest);
     measure();render();

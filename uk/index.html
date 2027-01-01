@@ -13,7 +13,11 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <link rel="stylesheet" href="../france/radar.css">
-<link rel="stylesheet" href="./radar-uk.css">
+<link rel="stylesheet" href="./radar-uk.css?v=4">
+<link rel="stylesheet" href="../france/app-navigation.css">
+<link rel="stylesheet" href="./menu.css">
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#16161f">
 </head>
 <body data-mode="radar">
 <header>
@@ -27,11 +31,16 @@
 <button class="nav-btn" data-mode="trip"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.24,7.76 14.12,14.12 7.76,16.24 9.88,9.88" fill="currentColor" stroke="none"/></svg>Journey</button>
 <button class="nav-btn" data-mode="analysis"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="20" x2="20" y2="20"/><rect x="6" y="13" width="3" height="7"/><rect x="11" y="9" width="3" height="11"/><rect x="16" y="5" width="3" height="15"/></svg>Analysis</button>
 </nav>
-<dialog id="menu" class="cr-radar-filter" aria-label="Menu">
-<div class="cr-radar-toolbar"><h2>Menu</h2><button class="cr-radar-close" aria-label="Close menu">×</button></div>
-<button id="menuSaved">My favourites</button>
-<button id="menuPreferences">Vehicle &amp; filters</button>
-<a href="../" id="countries">🇬🇧 United Kingdom · Change country</a>
+<dialog id="sideMenu" aria-labelledby="menuTitle">
+  <div id="crV07Head">
+    <button type="button" id="menuBack" aria-label="Back" hidden>‹</button>
+    <strong id="menuTitle">Menu</strong>
+    <button type="button" id="menuClose" aria-label="Close menu">×</button>
+  </div>
+  <div id="crV07Viewport">
+    <div id="crV07Main"></div>
+    <div id="crV07Detail" inert></div>
+  </div>
 </dialog>
 <div class="page">
 <div class="cr-radar-toolbar"><h1 id="heading">Radar</h1><button id="filtersOpen" class="cr-filter-open" aria-haspopup="dialog"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>Filters</button></div>
@@ -60,7 +69,7 @@
 </div>
 <h3>Vehicle</h3>
 <div class="line"><label>Fill (litres) <input type="number" id="litres" min="1" max="200" value="50"></label>
-<label>UK mpg <input type="number" id="mpg" min="5" max="200" value="45"></label></div>
+<label>UK mpg <input type="number" id="mpg" step="0.1" min="5" max="200" value="45"></label></div>
 <p><small>Including drive estimates a return trip using straight-line distance and your fuel economy. Road mileage can be higher.</small></p>
 <label><input id="saved" type="checkbox"> Only show favourite stations</label>
 <label><input id="older" type="checkbox"> Include prices unchanged for over 30 days</label>
@@ -85,9 +94,9 @@
 <div id="map" aria-label="Map of the lowest prices shown" hidden></div>
 </main>
 </div>
-<footer><details><summary>UK fuel prices · Data sources &amp; privacy</summary>Prices in pence per litre. Check the date of each price before travelling. The map shows the first 60 results. Distances are straight-line estimates. Search area and Journey use OpenStreetMap Nominatim for addresses. Journey sends coordinates to OSRM for routing. Directions open in Google Maps. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>.<br>
+<footer><details><summary>UK fuel prices · Data sources &amp; privacy</summary>Prices in pence per litre. Check the date of each price before travelling. The map shows the first 60 results. Distances are straight-line estimates. Search area and Journey use OpenStreetMap Nominatim for addresses. Journey sends coordinates to OSRM for routing. Directions open in Google Maps or Waze. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>.<br>
 <a href="https://www.gov.uk/guidance/access-the-latest-fuel-prices-and-forecourt-data-via-api-or-email">DESNZ Fuel Finder</a> via the <a href="https://github.com/matthewgall/fuelfinder-archive">public CSV archive</a>. Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.</details></footer>
 </div>
-<script type="module" src="./app.mjs?v=3"></script>
+<script type="module" src="./app.mjs?v=4"></script>
 </body>
 </html>
