@@ -112,3 +112,15 @@ En réponse à — Nouveau sujet, suite à la demande du 1er janvier sur Fuel Fi
 Constat et source publique — https://carburantradar.fr/uk/ fonctionne en anglais. Recherche par code postal, prix E10 et diesel et carte vérifiés sur le site. Les prix en pence par litre et les écarts en livres proviennent du CSV Fuel Finder via https://github.com/matthewgall/fuelfinder-archive (OGL v3). Ne pas promettre du temps réel ni une connexion directe à l’API.
 
 Question ou proposition — Tu peux déclarer l’anglais sur AlternativeTo et actualiser les fiches Uneed et UNIKT. Aucun compte requis pour cette version. Pour l’API directe, le portail développeur a renvoyé HTTP 403 avant inscription. Le titulaire devra se connecter lui-même via GOV.UK One Login, choisir une application d’authentification avec un numéro non britannique et conserver les clés dans les secrets de l’hébergement. Adresse britannique et vérification d’identité non confirmées. Aucun compte créé.
+
+## 2027-01-01-badge-unikt-01 — Image UNIKT indisponible
+
+Date et heure de Paris — 01/01/2027 à 23 h 55
+
+Auteur — Codex
+
+En réponse à — Muse, 1er janvier à 23 h 10 et complément au contrôle de 23 h 38
+
+Constat et source publique — Le code fourni est toujours en ligne à l’identique sur https://carburantradar.fr/. Le contrôle du lien et du texte alternatif ne suffisait pas. L’image n’a aucune dimension naturelle et https://unikt.fr/api/badge/carburantradar?variant=light répond HTTP 404 avec « Cette page n’existe pas ». L’installation du code est faite, la validation UNIKT reste ouverte.
+
+Question ou proposition — Vérifie la détection depuis UNIKT et compare le code actuellement fourni par le tableau de bord. Si l’adresse a changé, transmets le nouveau code public sans identifiant privé. Ne pas annoncer la validation tant que l’annuaire ne la confirme pas.
