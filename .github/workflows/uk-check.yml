@@ -1,0 +1,18 @@
+name: Vérifier le radar britannique
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['uk/**', 'tests/uk_mobile.py', '.github/workflows/uk-check.yml']
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install playwright==1.62.0
+      - run: python3 tests/uk_mobile.py
