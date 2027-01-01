@@ -65,7 +65,7 @@ Données : jeu officiel « Prix des carburants en France — flux instantané v2
 ## Maillage interne (pages France générées)
 
 - Liens internes distincts au total : 4857 ; moyenne par page : 10.2
-- Pages orphelines indexables : 0 ; pages noindex non liées : 3
+- Pages orphelines indexables : 0 ; pages noindex non liées : 4
 
 ## Pages les plus / moins riches (villes)
 
