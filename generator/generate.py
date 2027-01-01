@@ -538,6 +538,7 @@ def main():
     lastmod = latest.astimezone(__import__("datetime").timezone.utc).strftime("%Y-%m-%d")
     entries = [(f"{SITE_URL}/", "weekly", "1.0", None), (f"{SITE_URL}/france/", "weekly", "1.0", None),
                (f"{SITE_URL}/espagne/", "weekly", "1.0", None), (f"{SITE_URL}/italie/", "weekly", "1.0", None),
+               (f"{SITE_URL}/uk/", "daily", "1.0", None),
                (f"{SITE_URL}/guide/", "monthly", "0.8", None)]
 
     dep_list = [dep_info[k] for k in sorted(dep_pages, key=lambda k: dep_info[k]["name"])]

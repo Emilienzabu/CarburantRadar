@@ -20,6 +20,15 @@ function init(){
  const sections = {compte:account,lieux:favorites,vehicules:vehicles,perso:preferences,pays:countryLabel,
    infos:text.help,alertes:text.alerts,economies:savings,theme:appearance,navigation:'Google Maps / Waze',carburant:fuelLabel};
  const country = document.getElementById('paysSwitch');
+ if (country && !country.querySelector('[data-pays="uk"]')) {
+   const uk = document.createElement('button');
+   uk.type = 'button';
+   uk.className = 'rb';
+   uk.dataset.pays = 'uk';
+   uk.textContent = '🇬🇧 ' + ({fr:'Royaume-Uni',es:'Reino Unido',it:'Regno Unito'}[lang] || 'United Kingdom');
+   uk.onclick = () => changerPays('uk');
+   country.append(uk);
+ }
  const countryKey = {fr:'france',es:'espagne',it:'italie'}[lang];
  const settings = document.getElementById('settingsAcc');
  const fuelButtons = [...settings.querySelectorAll('[data-f]')];

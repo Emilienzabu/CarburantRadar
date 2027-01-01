@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta name="robots" content="noindex, follow">
+<meta name="robots" content="index, follow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>UK petrol and diesel prices near you | CarburantRadar</title>
 <meta name="description" content="Compare UK petrol and diesel prices by town, postcode or current location. See the difference in pounds for a 50-litre fill.">
@@ -34,6 +34,7 @@ b{font-size:21px}small,footer,#stamp{color:#b7b7cb;font-size:13px}footer{margin-
 <select id="radius" aria-label="Distance from your location" hidden><option value="3">3 miles</option><option value="5" selected>5 miles</option><option value="10">10 miles</option><option value="25">25 miles</option></select>
 <button type="button" id="locate">Near me</button>
 </form>
+<label><input id="older" type="checkbox" style="min-width:auto"> Include prices unchanged for over 30 days</label>
 <div id="stamp"></div>
 <p id="status" role="status">Loading Fuel Finder prices…</p>
 <button id="retry" hidden>Try again</button>
@@ -60,7 +61,7 @@ function add(parent,tag,value){
 function render(){
   if(!stations.length)return;
   const key=fuel.value, term=normal(query.value);
-  const hits=stations.filter(s=>s.prices[key] && (origin?miles(origin,s)<=+radius.value:s.search.includes(term)))
+  const hits=stations.filter(s=>s.prices[key] && ($('older').checked || Date.now()-s.prices[key].time<=30*86400000) && (origin?miles(origin,s)<=+radius.value:s.search.includes(term)))
     .sort((a,b)=>a.prices[key].ticks-b.prices[key].ticks);
   $('list').replaceChildren();
   $('more').hidden=hits.length<=limit;
@@ -110,7 +111,7 @@ query.oninput=()=>{
   timer=setTimeout(reset,200);
 };
 document.querySelector('form').onsubmit=e=>{e.preventDefault();reset()};
-fuel.onchange=radius.onchange=reset;
+$('older').onchange=fuel.onchange=radius.onchange=reset;
 $('more').onclick=()=>{limit+=20;render()};
 $('locate').onclick=()=>{
   const token=++request;

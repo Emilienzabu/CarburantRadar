@@ -13,6 +13,7 @@
 <link rel="alternate" hreflang="fr" href="https://carburantradar.fr/france/">
 <link rel="alternate" hreflang="es" href="https://carburantradar.fr/espagne/">
 <link rel="alternate" hreflang="it" href="https://carburantradar.fr/italie/">
+<link rel="alternate" hreflang="en-GB" href="https://carburantradar.fr/uk/">
 <link rel="alternate" hreflang="x-default" href="https://carburantradar.fr/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="CarburantRadar">
@@ -64,11 +65,12 @@ footer{margin-top:32px;font-size:11px;color:var(--text-muted)}
 <body>
 <img class="ico" src="icons/icon-192.png" alt="CarburantRadar" onerror="this.style.display='none'">
 <h1>Compare les prix du carburant avec Carburant<span>Radar</span></h1>
-<p>Retrouve les prix déclarés par les stations en France, en Espagne et en Italie. Choisis ton pays pour chercher une station près de chez toi.</p>
+<p>Retrouve les prix déclarés par les stations en France, en Espagne, en Italie et au Royaume-Uni. Choisis ton pays pour chercher une station près de chez toi.</p>
 <div class="pays-liste">
   <a class="pays-btn" href="france/" id="btnFrance"><span class="drapeau">🇫🇷</span> France <span class="defaut">Par défaut</span></a>
   <a class="pays-btn" href="espagne/" id="btnEspagne"><span class="drapeau">🇪🇸</span> Espagne</a>
   <a class="pays-btn" href="italie/" id="btnItalie"><span class="drapeau">🇮🇹</span> Italie</a>
+  <a class="pays-btn" href="uk/" id="btnUK" lang="en-GB"><span class="drapeau">🇬🇧</span> United Kingdom</a>
   <div class="pays-btn desactive"><span class="drapeau">🇵🇹</span> Portugal <span class="bientot">Bientôt disponible</span></div>
   <div class="pays-btn desactive"><span class="drapeau">🇩🇪</span> Allemagne <span class="bientot">Bientôt disponible</span></div>
 </div>
@@ -80,7 +82,8 @@ footer{margin-top:32px;font-size:11px;color:var(--text-muted)}
 // Si l'utilisateur a déjà choisi un pays, on le renvoie directement dessus
 try{
   var paysMemo=localStorage.getItem('cr_pays');
-  if(paysMemo==='france')window.location.replace('france/');
+  if(paysMemo==='uk')window.location.replace('uk/');
+  else if(paysMemo==='france')window.location.replace('france/');
   else if(paysMemo==='espagne')window.location.replace('espagne/');
   else if(paysMemo==='italie')window.location.replace('italie/');
 }catch(e){}
@@ -89,6 +92,9 @@ document.getElementById('btnFrance').addEventListener('click',function(){
 });
 document.getElementById('btnEspagne').addEventListener('click',function(){
   try{localStorage.setItem('cr_pays','espagne');}catch(e){}
+});
+document.getElementById('btnUK').addEventListener('click',function(){
+  try{localStorage.setItem('cr_pays','uk');}catch(e){}
 });
 document.getElementById('btnItalie').addEventListener('click',function(){
   try{localStorage.setItem('cr_pays','italie');}catch(e){}

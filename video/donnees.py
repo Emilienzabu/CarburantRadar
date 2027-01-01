@@ -83,6 +83,21 @@ FORMATS_POIDS = {"ville": 5, "classement": 3, "astuce": 2}
 
 # ---------- formats français ----------
 
+def comparaison_uk(prix_pence, litres=LITRES):
+    """Valeurs pour les visuels UK. Entrée en pence/L pour un même carburant."""
+    from decimal import Decimal, ROUND_HALF_UP
+
+    prix = [Decimal(str(p)) for p in prix_pence]
+    if len(prix) < 2 or not isinstance(litres, int) or litres <= 0:
+        raise ValueError("Deux prix et un volume entier positif sont nécessaires")
+    if any(not p.is_finite() or not 50 <= p <= 400 or p != p.quantize(Decimal("0.1")) for p in prix):
+        raise ValueError("Prix britannique invalide en pence par litre")
+    mini, maxi = min(prix), max(prix)
+    ecart = ((maxi - mini) * litres / 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return {"devise": "GBP", "litres": litres, "prix_min": f"{mini:.1f}p/L",
+            "prix_max": f"{maxi:.1f}p/L", "ecart_plein": f"£{ecart:.2f}"}
+
+
 def fr_prix3(p):
     return f"{p:.3f}".replace(".", ",")
 
