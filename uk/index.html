@@ -1,6 +1,8 @@
 <!doctype html>
-<html lang="en-GB">
+<html lang="en-GB" translate="no">
+
 <head>
+<meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="robots" content="index, follow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -10,93 +12,53 @@
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<style>
-*{box-sizing:border-box}body{background:#0a0a0f;color:#eeeef6;font:15px/1.5 system-ui;margin:auto;max-width:1180px;padding:18px;color-scheme:dark}
-header,form,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-header strong{font-size:20px}a,span,b{color:#f5a623}h1{font-size:clamp(23px,4vw,36px);margin:28px 0 14px}
-input,select,button,article{font:inherit;color:inherit;border:1px solid #343443;background:#16161f;border-radius:12px;padding:12px}
-input{flex:2;min-width:220px}select,button{flex:auto;cursor:pointer}button{background:#f5a623;color:#121218;font-weight:bold}
-main{display:grid;grid-template-columns: minmax(320px,2fr) 3fr;gap:16px}
-#map{background:#191923;height:65vh;position:sticky;top:10px;border-radius:15px}
-article{margin-bottom:10px;overflow-wrap:anywhere}article:first-child{border-color:#f5a623}
-b{font-size:21px}small,footer,#stamp{color:#b7b7cb;font-size:13px}footer{margin-top:22px}
-.pin{background:#171721;color:white;border:2px solid #f5a623;border-radius:20px;text-align:center;font:bold 14px/24px system-ui}
-#more{width:100%}#status{font-weight:600}#stamp{margin:8px 0}
-@media(max-width:720px){main{display:flex;flex-direction:column}#map{order:-1;position:relative;top:0;height:32vh}input{flex-basis:100%}}
-</style>
-<style>
-[hidden]{display:none!important}
-:root{--accent:#f5a623;--panel:#16161f;--muted:#b7b7cb}
-body{padding-bottom:92px}
-header img{width:32px;vertical-align:middle;border-radius:9px;margin-right:8px}
-h1{font-size:clamp(21px,4vw,30px);margin:18px 0 12px}
-h2{font-size:18px;margin:6px 0}
-a{text-underline-offset:3px}
-nav,.tools,.stats{display:flex;gap:8px;margin:12px 0}
-nav,details,#analysis{background:var(--panel);border-radius:16px;padding:8px;border:1px solid #30303e}
-button,select,input{font-size:16px;min-width:0;padding:11px}
-button{color:#111117}button:disabled{opacity:.6}
-.secondary,nav button{background:#242431;color:#eeeef6}
-nav button{border:0;background:transparent;font-size:14px;color:var(--muted);padding:10px 6px}
-nav button[aria-pressed=true],.on{background:var(--accent);color:#171717}
-.tools>*{flex:1}
-.tools{flex-wrap:wrap}
-.tools select{flex:1 1 152px}
-form input{flex:2 1 200px;width:100%}
-#query{flex-basis:260px}
-details,#analysis{padding:14px;margin:12px 0}
-summary{cursor:pointer;font-weight:bold}
-label{display:flex;align-items:center;gap:6px;font-size:14px}
-label input[type=number]{width:75px;flex:none}
-input[type=checkbox]{accent-color:var(--accent);flex:none;width:18px;height:18px}
-.stats div{background:#191923;border-radius:12px;padding:12px;flex:1;text-align:center;font-size:13px;color:var(--muted)}
-.stats b{display:block;font-size:clamp(16px,3vw,23px)}
-#status{font-size:14px}
-article{padding:15px}
-article:first-child{border-color:#343443}
-article.best{border-color:#f5a623}
-article .line{margin:5px 0}
-article button{flex:none;padding:6px 10px;font-size:14px}
-article strong{flex:1;font-size:16px}
-#map{height:68vh}
-#analysis .bar{background:#323241;border-radius:5px;margin:5px 0 12px}
-.bar div{background:#f5a623;border-radius:5px;height:9px}
-body[data-mode=map] main{grid-template-columns:1fr}
-body[data-mode=map] #map{order:-1;position:relative;top:0;height:65vh}
-#message{color:#f5c070}
-@media(max-width:720px){
- body{padding:14px 12px 96px}
- nav{position:fixed;bottom:0;left:0;right:0;z-index:1100;margin:0;padding:9px 5px calc(9px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0}
- #map{height:30vh}
- body[data-mode=radar] #map,body[data-mode=analysis] #map{display:none}
- .stats div{padding:9px 3px}
- .tools{gap:6px}
- header strong{font-size:17px}
- header a{font-size:13px}
-}
-</style>
+<link rel="stylesheet" href="../france/radar.css">
+<link rel="stylesheet" href="./radar-uk.css">
 </head>
 <body data-mode="radar">
-<header><strong><img alt="" src="../icons/icon-96.png">Carburant<span>Radar</span></strong><a id="countries" href="../">Change country</a></header>
-<nav aria-label="Main"><button data-mode="map">Map</button><button data-mode="radar" aria-pressed="true">Radar</button><button data-mode="trip">Journey</button><button data-mode="analysis">Analysis</button></nav>
-<h1>UK petrol and diesel prices</h1>
+<header>
+<img alt="" src="../icons/icon-96.png" width="36" height="36">
+<div><div class="h1 notranslate" translate="no">Carburant<span>Radar</span></div><div class="sub">STATION-REPORTED PRICES</div></div>
+<button id="menuOpen" class="menu-btn" aria-label="Menu" aria-haspopup="dialog"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+</header>
+<nav class="nav-bar" aria-label="Main">
+<button class="nav-btn" data-mode="map"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>Map</button>
+<button class="nav-btn" data-mode="radar" aria-pressed="true"><img src="../icons/icon-96.png" alt="" width="20" height="20">Radar</button>
+<button class="nav-btn" data-mode="trip"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.24,7.76 14.12,14.12 7.76,16.24 9.88,9.88" fill="currentColor" stroke="none"/></svg>Journey</button>
+<button class="nav-btn" data-mode="analysis"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="20" x2="20" y2="20"/><rect x="6" y="13" width="3" height="7"/><rect x="11" y="9" width="3" height="11"/><rect x="16" y="5" width="3" height="15"/></svg>Analysis</button>
+</nav>
+<dialog id="menu" class="cr-radar-filter" aria-label="Menu">
+<div class="cr-radar-toolbar"><h2>Menu</h2><button class="cr-radar-close" aria-label="Close menu">×</button></div>
+<button id="menuSaved">My favourites</button>
+<button id="menuPreferences">Vehicle &amp; filters</button>
+<a href="../" id="countries">🇬🇧 United Kingdom · Change country</a>
+</dialog>
+<div class="page">
+<div class="cr-radar-toolbar"><h1 id="heading">Radar</h1><button id="filtersOpen" class="cr-filter-open" aria-haspopup="dialog"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>Filters</button></div>
+<div class="cr-radar-modes" id="modes">
+<button id="cheap" aria-pressed="true"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="9" cy="6" rx="6" ry="3"/><path d="M3 6v5c0 1.7 2.7 3 6 3 .7 0 1.4-.1 2-.2M3 11v5c0 1.7 2.7 3 6 3 .7 0 1.4-.1 2-.2"/><ellipse cx="16.5" cy="12" rx="4.5" ry="2.5"/><path d="M12 12v5c0 1.4 2 2.5 4.5 2.5S21 18.4 21 17v-5"/></svg>Cheapest</button>
+<button id="near" aria-pressed="false"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.24,7.76 14.12,14.12 7.76,16.24 9.88,9.88" fill="currentColor" stroke="none"/></svg>Nearest</button>
+</div>
 <form id="search">
-<input id="query" type="search" aria-label="Town, station or postcode" placeholder="Town, station or postcode">
-<button type="submit" class="secondary">Search area</button>
-<button type="button" id="locate">Near me</button>
+<button type="button" id="locate"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 0v4M12 20v4M0 12h4M20 12h4"/></svg>Near me</button>
+<button type="button" id="manual" aria-expanded="false">Enter a town or postcode</button>
+<div id="address" hidden><input id="query" type="search" aria-label="Town, station or postcode" placeholder="Town, station or postcode"><button type="submit">Search area</button></div>
 </form>
 <form id="journey" hidden>
 <input id="start" aria-label="Starting point" placeholder="Start (blank for GPS)">
 <input id="end" aria-label="Destination" required placeholder="Destination or postcode">
 <button>Find stations on route</button>
 </form>
+
+<dialog id="filters" class="cr-radar-filter" aria-label="Filters">
+<div class="cr-radar-toolbar"><h2>Filters</h2><button class="cr-radar-close" aria-label="Close filters">×</button></div>
 <div class="tools">
 <select id="fuel" aria-label="Fuel type"></select>
-<select id="radius" aria-label="Search radius" hidden><option value="3">3 miles</option><option value="5" selected>5 miles</option><option value="10">10 miles</option><option value="30">30 miles</option></select>
+<select id="radius" aria-label="Search radius"><option value="3">3 miles</option><option value="5" selected>5 miles</option><option value="10">10 miles</option><option value="30">30 miles</option></select>
 <select id="width" aria-label="Distance from route" hidden><option value="0.5">0.5 mi from route</option><option value="1" selected>1 mi from route</option><option value="3">3 mi from route</option></select>
 <select id="sort" aria-label="Sort stations"><option value="price">Lowest price</option><option value="near">Nearest first</option><option value="total">Including drive</option><option value="recent">Latest change</option></select>
 </div>
-<details><summary>Vehicle, favourites &amp; filters</summary>
+<h3>Vehicle</h3>
 <div class="line"><label>Fill (litres) <input type="number" id="litres" min="1" max="200" value="50"></label>
 <label>UK mpg <input type="number" id="mpg" min="5" max="200" value="45"></label></div>
 <p><small>Including drive estimates a return trip using straight-line distance and your fuel economy. Road mileage can be higher.</small></p>
@@ -105,8 +67,14 @@ body[data-mode=map] #map{order:-1;position:relative;top:0;height:65vh}
 <label><input id="allDay" type="checkbox"> 24-hour fuel only</label>
 <label>Price alert (p/L) <input id="alertPrice" type="number" min="50" max="400" step="0.1" placeholder="Off"></label>
 <small>Matching prices are highlighted while the page is open. Preferences stay on this device.</small>
-</details>
+
+<button id="apply">Show results</button>
+</dialog>
+<div id="ready"><p>Find nearby petrol stations and compare prices for unleaded, super unleaded, diesel and premium diesel.</p>
+<div class="empty"><svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg><strong>Ready to start</strong>Tap Near me or enter a location</div></div>
 <div id="message" aria-live="polite"></div>
+<div id="results" hidden>
+<button id="summary" class="secondary"></button>
 <div class="stats"><div>Stations<b id="count">–</b></div><div>Lowest<b id="low">–</b></div><div>Average<b id="average">–</b></div></div>
 <section id="analysis" hidden><h2>Price comparison</h2><div id="chart"></div></section>
 <div id="stamp"></div>
@@ -116,8 +84,10 @@ body[data-mode=map] #map{order:-1;position:relative;top:0;height:65vh}
 <section aria-label="Prices from lowest to highest"><div id="list"></div><button hidden id="more">Show more</button></section>
 <div id="map" aria-label="Map of the lowest prices shown" hidden></div>
 </main>
-<footer>Prices in pence per litre. Check the date of each price before travelling. The map shows the first 60 results. Distances are straight-line estimates. Search area and Journey use OpenStreetMap Nominatim for addresses. Journey sends coordinates to OSRM for routing. Directions open in Google Maps. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>.<br>
-<a href="https://www.gov.uk/guidance/access-the-latest-fuel-prices-and-forecourt-data-via-api-or-email">DESNZ Fuel Finder</a> via the <a href="https://github.com/matthewgall/fuelfinder-archive">public CSV archive</a>. Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.</footer>
-<script type="module" src="./app.mjs"></script>
+</div>
+<footer><details><summary>UK fuel prices · Data sources &amp; privacy</summary>Prices in pence per litre. Check the date of each price before travelling. The map shows the first 60 results. Distances are straight-line estimates. Search area and Journey use OpenStreetMap Nominatim for addresses. Journey sends coordinates to OSRM for routing. Directions open in Google Maps. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>.<br>
+<a href="https://www.gov.uk/guidance/access-the-latest-fuel-prices-and-forecourt-data-via-api-or-email">DESNZ Fuel Finder</a> via the <a href="https://github.com/matthewgall/fuelfinder-archive">public CSV archive</a>. Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.</details></footer>
+</div>
+<script type="module" src="./app.mjs?v=3"></script>
 </body>
 </html>

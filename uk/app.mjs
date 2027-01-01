@@ -25,6 +25,30 @@ function add(parent,tag,value){
   parent.append(node);
   return node;
 }
+let preferNear=false;
+function openFilters(){$('filters').showModal()}
+$('filtersOpen').onclick=$('summary').onclick=openFilters;
+$('menuOpen').onclick=()=>$('menu').showModal();
+$('menuPreferences').onclick=()=>{$('menu').close();openFilters()};
+$('menuSaved').onclick=()=>{
+  $('menu').close();query.value='';origin=null;$('saved').checked=true;display('radar');
+};
+for(const btn of document.querySelectorAll('.cr-radar-close'))btn.onclick=()=>btn.closest('dialog').close();
+$('apply').onclick=()=>{$('filters').close();reset()};
+$('manual').onclick=()=>{
+  $('address').hidden=!$('address').hidden;
+  $('manual').setAttribute('aria-expanded',String(!$('address').hidden));
+  if(!$('address').hidden)query.focus();
+};
+function setOrder(near){
+  preferNear=near;
+  $('sort').value=near&&origin?'near':'price';
+  reset();
+  if(near&&!origin)$('message').textContent='Use Near me or search an area to sort by distance.';
+  else $('message').textContent='';
+}
+$('cheap').onclick=()=>setOrder(false);
+$('near').onclick=()=>setOrder(true);
 function reset(){limit=20;render()}
 function cancel(){
   request++;
@@ -34,6 +58,9 @@ function cancel(){
 function display(tab){
   cancel();
   mode=tab;
+  if(tab!=='trip'&&origin&&preferNear)$('sort').value='near';
+  $('heading').textContent=({map:'Map',radar:'Radar',trip:'Journey',analysis:'Analysis'})[tab];
+  $('modes').hidden=mode!=='radar';
   document.body.dataset.mode=mode;
   for(const btn of document.querySelectorAll('nav button'))btn.setAttribute('aria-pressed',String(btn.dataset.mode===mode));
   $('analysis').hidden=mode!=='analysis';
@@ -47,7 +74,14 @@ for(const btn of document.querySelectorAll('nav button'))btn.onclick=()=>display
 function render(){
   const journey=mode==='trip';
   $('radius').setAttribute('aria-label','Radius from search centre');
-  radius.hidden=journey||!origin;
+  radius.hidden=journey;
+  const idle=!journey && !origin && !query.value.trim() && !$('saved').checked;
+  $('ready').hidden=!idle;
+  $('results').hidden=idle && !loadError;
+  $('cheap').setAttribute('aria-pressed',String(!preferNear&&$('sort').value==='price'));
+  $('near').setAttribute('aria-pressed',String(preferNear));
+  $('summary').textContent=fuels[fuel.value]+' · '+$('litres').value+' L'+(origin&&!journey?' · '+radius.value+' mi':'')+($('saved').checked?' · Favourites':'')+' ›';
+  if(idle)return;
   const sort=$('sort');
   sort.options[1].disabled=journey?!trip:!origin;
   sort.options[2].disabled=journey||!origin;
@@ -82,7 +116,7 @@ function render(){
   $('low').textContent=hits.length?price(low):'–';
   $('average').textContent=hits.length?price(prices.reduce((a,b)=>a+b)/hits.length):'–';
   if(!hits.length){
-    status.textContent=journey&&!trip?'Enter a destination to compare stations along your route.':'No matching prices. Try a wider area or change the filters.';
+    status.textContent=$('saved').checked?'No favourite stations match. Turn off the favourites filter to see all stations.':journey&&!trip?'Enter a destination to compare stations along your route.':'No matching prices. Try a wider area or change the filters.';
     $('map').hidden=true;
     return;
   }
@@ -174,6 +208,7 @@ async function search(useGps){
     const centre=match?{lat:match.lat,lon:match.lon,label:'Near '+match.postcode}:await (useGps?gps():locate(query.value));
     if(token!==request)return;
     origin=centre;
+    if(preferNear)$('sort').value='near';
     if(useGps)query.value='';
     $('message').textContent='';reset();
   }catch(e){if(token===request)$('message').textContent=e.message}
@@ -200,10 +235,12 @@ for(const id of [...fields,'saved','older','sort','allDay']){
   $(id).onchange=()=>{
     if(!$(id).validity.valid||(!$(id).value&&id!=='alertPrice'))$(id).value=$(id).defaultValue;
     if(id==='width')measure();
+    if(id==='sort')preferNear=$('sort').value==='near';
     save();reset();
   };
 }
 $('more').onclick=()=>{limit+=20;render()};
+let loadError=false;
 async function load(){
   if(busy)return;
   busy=true;$('retry').hidden=true;
@@ -213,14 +250,14 @@ async function load(){
     if(!response.ok)throw Error();
     const data=parse(await response.text());
     if(data.stations.length<4000||Date.now()-data.latest>72*3600000)throw Error();
-    stations=data.stations;
+    stations=data.stations;loadError=false;
     try{localStorage.setItem('cr_pays','uk')}catch{}
     $('stamp').textContent='UK time · Latest price change in file: '+date.format(data.latest);
     measure();render();
   }catch{
     if(!stations.length)status.textContent='Recent prices are unavailable. Please try again later.';
     else $('stamp').textContent='Refresh failed. Showing previously loaded prices.';
-    $('retry').hidden=false;
+    loadError=true;$('results').hidden=false;$('retry').hidden=false;
   }finally{busy=false}
 }
 $('retry').onclick=load;
