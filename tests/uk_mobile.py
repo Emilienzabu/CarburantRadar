@@ -78,7 +78,14 @@ with sync_playwright() as runner:
     expect(drawer.locator('.cr-menu-group')).to_have_count(3)
     expect(drawer.locator('#crV07Main button')).to_have_count(8)
     def drawer_width():
-        assert drawer.evaluate('d => d.scrollWidth <= d.clientWidth && d.getBoundingClientRect().right <= innerWidth+1')
+        drawer.evaluate("d => Promise.all(d.getAnimations({subtree:true}).map(a => a.finished.catch(()=>{})))")
+        dimensions=drawer.evaluate("""d => {
+          const content=d.querySelector('#crV07Viewport > div:not([inert])');
+          return [d.scrollWidth,d.clientWidth,d.getBoundingClientRect().right,innerWidth,content.scrollWidth,content.clientWidth];
+        }""")
+        width, client, right, viewport, content, available=dimensions
+        print("Drawer measurements", dimensions)
+        assert width <= client and right <= viewport+1 and content <= available, dimensions
     drawer_width()
     click('My vehicles')
     page.get_by_label('Vehicle name',exact=True).fill('Test hatchback')
